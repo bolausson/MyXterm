@@ -710,6 +710,11 @@ kind = "plain"
 src = "Allow AI agents to use MyXterm"
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.09aa8080204fc93c]
+kind = "plain"
+src = '''couldn't start “{program}” ({e}); set {setting}. If the program's path has spaces, put it in double quotes, like "C:\Program Files\Editor\editor.exe" or "/Applications/My Editor.app/Contents/MacOS/editor"'''
+files = ["apps/desktop/src/platform.rs"]
+
 [msg.09e102d953c6f99a]
 kind = "plain"
 src = "this computer has no folder for MyXterm's data"

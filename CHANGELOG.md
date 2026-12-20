@@ -14,17 +14,13 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - **All saved logins in the session editor, in a list you can search (VAULT-101)**: "Sign in with" is a field now that opens a list; type on it and it filters at once, by name, user and every server a login is for. Logins for the typed server come first. Before, only the first 12 were shown. A login saved for other servers says that its password isn't sent to this one, and can be allowed for it there. The proxy's password uses the same list.
 - **Settings > Workspaces: Open sessions in a new tab (SESS-104)**: off by default. On, opening a session that is open already opens it once more, in a new tab, instead of going to its tab; in its menu, "Connect in a new tab" becomes "Go to its open tab". A session whose connection ended still goes on in its own tab; serial, VNC and web sessions are never open twice at the same time.
 
-
-### Fixed
-- Settings > Terminal: the note about MyXterm's fonts folder now wraps inside the card instead of running past its edge (issue #391).
-- **Windows portable: the in-app update closed the app and changed nothing (issue #435)**: the update helper decided which install a job belonged to from its own folder, where portable mode (`MyXterm.portable` next to the program) can't be seen, so it refused every portable update without a word. It now ties the job to the install it serves: it must run from that install's `updates\helper` folder, the job and the program being replaced must both point to the same updates folder, and every file it replaces must be in that program's folder. After a failed install the old version is started again if you chose Restart now, and a failed MSI install is reported too. Every refusal or failure now shows "The update could not be installed: …" at the next start and is written to `updates\helper.log`; a job no helper picked up is reported the same way. Updating from portable 0.1.3–0.1.5 to the next release works too, because the old version starts the new version's helper. Not verified on a real Windows machine yet.
-- The session editor keeps its top edge: it was centred, so it jumped with the height of each of its pages.
-- Settings > Terminal: the note about MyXterm's fonts folder now wraps inside the card instead of running past its edge (issue #391).
-- Edit with accepts a program path with spaces without quotes (issue #436). If a program can't be started and its path has spaces, the message now suggests double quotes.
-
 ### Changed
 - **A saved password that several sessions use is replaced only if you say so (VAULT-101)**: after a server refused it, the box "Update the saved password" starts unticked then, as it does in PROD sessions. Until now the new password replaced the old one for all of them, on other servers, too.
 
+### Fixed
+- Edit with accepts a program path with spaces without quotes (issue #436). If a program can't be started and its path has spaces, the message now suggests double quotes.
+- Settings > Terminal: the note about MyXterm's fonts folder now wraps inside the card instead of running past its edge (issue #391).
+- The session editor keeps its top edge: it was centred, so it jumped with the height of each of its pages.
 
 ## [0.1.5] - 2026-12-20
 
