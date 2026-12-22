@@ -1,0 +1,87 @@
+# My own builds of this fork (only on `personal` and `build/**`, never in a feature branch or upstream).
+# Windows x64 and Linux x64, the everyday `fast` profile, unsigned. No secrets, no releases, nothing is published:
+# the packages are downloads of the run, for 30 days.
+#
+# The version is 0.0.0-personal+<commit>: MyXterm never offers its own releases to a 0.0.0 build
+# (crates/update/src/version.rs), so an official release can't replace one of these.
+name: personal-build
+
+on:
+  push:
+    branches: [personal, "build/**"]
+    paths-ignore: ["**/*.md", "website/**", "scripts/website/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, label: windows-x86_64 }
+          # glibc 2.35: runs on Ubuntu 22.04, Debian 12 and newer.
+          - { os: ubuntu-22.04, label: linux-x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      # As in .cargo/config.toml: no Visual C++ runtime needed on the PC, Control Flow Guard on.
+      RUSTFLAGS: ${{ startsWith(matrix.os, 'windows') && '-C target-feature=+crt-static -C control-flow-guard=yes' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends pkg-config \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev \
+            libfontconfig-dev libfreetype-dev
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Version
+        run: |
+          commit=$(git rev-parse --short HEAD)
+          {
+            echo "MYXTERM_COMMIT=$commit"
+            echo "MYXTERM_VERSION=0.0.0-personal+$commit"
+            echo "PKG=myxterm-${{ matrix.label }}-$commit"
+          } >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          prefix-key: v0-personal
+      - name: Build
+        run: |
+          cargo build --profile fast -p myxterm-desktop -p myxterm-vnc-engine --locked
+          cargo build --profile fast --manifest-path engines/rdp-engine/Cargo.toml --target-dir target --locked
+      - name: Tests of what this fork adds
+        run: cargo test --profile fast -p myxterm-sessions -p myxterm-ssh --lib --locked
+      - name: Package
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          mkdir "$PKG"
+          for b in myxterm myxterm-rdp-engine myxterm-vnc-engine; do cp "target/fast/$b$exe" "$PKG/"; done
+          cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$PKG/"
+          "$PKG/myxterm$exe" --version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.PKG }}
+          path: ${{ env.PKG }}
+          retention-days: 30
+          if-no-files-found: error
