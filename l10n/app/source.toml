@@ -12601,6 +12601,11 @@ kind = "plain"
 src = "{folder} can't be read: {why}"
 files = ["apps/desktop/src/import_keys.rs"]
 
+[msg.b50ae0cd67683daf]
+kind = "plain"
+src = "Follow the system, or always dark, graphite (softer greys), light or high contrast."
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.b516193b123e95d3]
 kind = "button"
 ctx = "edited file"
