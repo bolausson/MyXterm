@@ -379,11 +379,11 @@ impl Scheme {
         Scheme::Night,
         Scheme::Day,
         Scheme::NightHc,
-        Scheme::Slate,
-        Scheme::Sand,
         Scheme::Graphite,
         Scheme::GraphiteBlack,
         Scheme::XTerm,
+        Scheme::Slate,
+        Scheme::Sand,
     ];
 
     /// The stable id written to settings.toml.

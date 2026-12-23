@@ -302,7 +302,7 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             SURFACE => 0x484A4F,
             RAISED => 0x404348,
             HOVER => 0x505359,
-            SEPARATOR => 0x2F3135,
+            SEPARATOR => 0x3C3F45,
             BORDER => 0x5C6069,
             SEPARATOR_STRONG => 0x9CA1AB,
             CONTROL_BORDER => 0xA0A5AF,

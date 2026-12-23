@@ -9796,6 +9796,11 @@ kind = "plain"
 src = "No saved workspaces yet. Open the tabs you work with, then Save open tabs."
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.8d868c8cb989bf84]
+kind = "plain"
+src = "Theme: follow system, dark, graphite, light, high contrast"
+files = ["apps/desktop/src/command_bar.rs"]
+
 [msg.8dd00ab8c7d67d76]
 kind = "safety"
 src = "Security update {v} available, high severity"
@@ -11264,11 +11269,6 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "plain"
 src = "size verified"
 files = ["apps/desktop/src/file_conn.rs"]
-
-[msg.a259411ac35a3a4c]
-kind = "plain"
-src = "Theme: follow system, dark, light, high contrast"
-files = ["apps/desktop/src/command_bar.rs"]
 
 [msg.a269a030cbf817de]
 kind = "plain"

@@ -175,11 +175,11 @@ impl TerminalScheme {
         TerminalScheme::Night,
         TerminalScheme::Day,
         TerminalScheme::NightHc,
-        TerminalScheme::Slate,
-        TerminalScheme::Sand,
         TerminalScheme::Graphite,
         TerminalScheme::GraphiteBlack,
         TerminalScheme::XTerm,
+        TerminalScheme::Slate,
+        TerminalScheme::Sand,
     ];
 
     /// The fixed scheme, or `None` for Automatic.
