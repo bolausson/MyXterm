@@ -1203,6 +1203,12 @@ kind = "plain"
 src = "entry path in the database, e.g. Network/core-switch"
 files = ["apps/desktop/src/credentials_view.rs"]
 
+[msg.122f44856b8797d2]
+kind = "plain"
+ctx = "setting search words"
+src = "color, colour, dark, light, mode, appearance, high contrast, night, graphite, grey, gray, dim, soft"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.12528f1e07234cce]
 kind = "plain"
 src_one = "Couldn't start the session: the system's open-file limit ({limit} open files) was reached with {n} terminal open. Close some tabs and try again."
@@ -1468,12 +1474,6 @@ files = ["apps/desktop/src/sidebar_tree.rs", "apps/desktop/src/workspaces_view.r
 kind = "plain"
 src = '"{label}" comes from a password manager, not used in runs yet'
 files = ["apps/desktop/src/run_on.rs"]
-
-[msg.158e71c27d7dff00]
-kind = "plain"
-ctx = "setting search words"
-src = "color, colour, dark, light, mode, appearance, high contrast, night"
-files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.1593dcf41b6bb667]
 kind = "plain"
@@ -14000,11 +14000,6 @@ kind = "plain"
 src = "{path} has no labels."
 files = ["apps/desktop/src/env_labels_page.rs"]
 
-[msg.c85a0cc9353cd679]
-kind = "plain"
-src = "Follow the system, or always dark, light or high contrast."
-files = ["apps/desktop/src/settings_page.rs"]
-
 [msg.c86eeb7d9f3b48d3]
 kind = "plain"
 ctx = "tab menu"
@@ -16755,6 +16750,12 @@ kind = "plain"
 src = "Session actions…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.ebe3b26148b60526]
+kind = "plain"
+ctx = "theme"
+src = "Graphite"
+files = ["apps/desktop/src/settings_page.rs", "apps/desktop/src/workspace.rs"]
+
 [msg.ebf886310cf8cc2c]
 kind = "safety"
 src = "The certificate of {address} is not the one you trusted. MyXterm stopped before sending anything."
@@ -17162,6 +17163,11 @@ files = ["apps/desktop/src/web_tab.rs"]
 kind = "plain"
 src = "Connect… (no saved session chosen, or it no longer exists)"
 files = ["apps/desktop/src/tab_menu_view.rs"]
+
+[msg.f2de70511ea5fae4]
+kind = "plain"
+src = "Theme: graphite"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.f2e866caa87b54fe]
 kind = "plain"

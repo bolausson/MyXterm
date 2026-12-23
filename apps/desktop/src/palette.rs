@@ -453,6 +453,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ThemeDark
         ),
+        // The View menu is full at 12 rows: the theme button and Settings have it, too.
+        p!(
+            "a-theme-graphite",
+            VIEW,
+            "eye",
+            tr!("Theme: graphite"),
+            "",
+            ThemeGraphite
+        ),
         c!(
             "a-theme-light",
             VIEW,

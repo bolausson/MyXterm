@@ -10,10 +10,12 @@ pub enum Theme {
     Dark,
     Light,
     HighContrast,
+    /// Mid greys and softer text: calmer than Dark.
+    Graphite,
 }
 
 impl Theme {
-    /// Dark chrome (Dark, High contrast): what the window's native title bar should match (BUG-058).
+    /// Dark chrome (Dark, Graphite, High contrast): what the window's native title bar should match (BUG-058).
     pub fn is_dark(self) -> bool {
         self != Theme::Light
     }
@@ -29,17 +31,19 @@ pub fn theme() -> Theme {
     match THEME.load(Ordering::Relaxed) {
         1 => Theme::Light,
         2 => Theme::HighContrast,
+        3 => Theme::Graphite,
         _ => Theme::Dark,
     }
 }
 
-/// The bundled terminal scheme that "Automatic" uses for a theme (MyXterm Night / Day / Night HC).
+/// The bundled terminal scheme that "Automatic" uses for a theme (MyXterm Night / Day / Night HC / Graphite Black).
 pub fn theme_scheme(t: Theme) -> myxterm_terminal::Scheme {
     use myxterm_terminal::Scheme;
     match t {
         Theme::Dark => Scheme::Night,
         Theme::Light => Scheme::Day,
         Theme::HighContrast => Scheme::NightHc,
+        Theme::Graphite => Scheme::GraphiteBlack,
     }
 }
 
@@ -137,7 +141,7 @@ pub fn c(role: u32) -> Hsla {
     Hsla::from(rgb(resolve(theme(), role)))
 }
 
-/// A role at tint strength over whatever plane it sits on (16 % dark, 10 % light). High contrast has no tints:
+/// A role at tint strength over whatever plane it sits on (16 % dark, 10 % light, 8 % graphite). High contrast has no tints:
 /// returns transparent, and callers draw a 2 px border in the role colour instead ([`tints`] is false).
 pub fn tint(role: u32) -> Hsla {
     let a = match theme() {
@@ -146,6 +150,8 @@ pub fn tint(role: u32) -> Hsla {
         Theme::Light if role == color::PROD => 0.14,
         Theme::Light => 0.10,
         Theme::HighContrast => 0.0,
+        // Text on its own tint must hold 4.5:1 on mid greys, too.
+        Theme::Graphite => 0.08,
     };
     Hsla { a, ..c(role) }
 }
@@ -287,6 +293,45 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             ENV_GREEN => 0x285C19,
             ENV_ORANGE => 0x82400D,
             ENV_SLATE => 0x4A5468,
+            other => other,
+        },
+        // The side panels are the lightest plane, the page and terminal area the darkest.
+        Theme::Graphite => match role {
+            TERMINAL => 0x2B2D31,
+            APP => 0x36383D,
+            SURFACE => 0x484A4F,
+            RAISED => 0x404348,
+            HOVER => 0x505359,
+            SEPARATOR => 0x2F3135,
+            BORDER => 0x5C6069,
+            SEPARATOR_STRONG => 0x9CA1AB,
+            CONTROL_BORDER => 0xA0A5AF,
+            TEXT => 0xE6E7EA,
+            TEXT_SECONDARY => 0xD0D3D9,
+            TEXT_TERTIARY => 0xC5C8CF,
+            ACCENT => 0xD0DAFF,
+            ACCENT_FILL => 0x4A63E0,
+            ON_ACCENT => 0xFFFFFF,
+            SELECTED => 0x3C4A6C,
+            OK => 0xB1E5CC,
+            WARN => 0xF6D49D,
+            ERROR => 0xFACFD0,
+            LOCAL => 0xA6ABB5,
+            PROD => 0xEE878A,
+            PROD_TEXT => 0xFFC3C4,
+            STG => 0xF5D4A4,
+            LAB => 0xA5E6DC,
+            BROADCAST => 0xFACDEB,
+            ON_FILL => 0x0B0C0F,
+            PROD_MARK => 0xEE878B,
+            STG_MARK => 0xE9A23C,
+            LAB_MARK => 0x35BFAB,
+            FOLDER => 0xA3ACC1,
+            ENV_BLUE => 0xC0DCFD,
+            ENV_VIOLET => 0xDFD3FF,
+            ENV_GREEN => 0xC0E3B0,
+            ENV_ORANGE => 0xFAD1B6,
+            ENV_SLATE => 0xD5DAE4,
             other => other,
         },
         Theme::HighContrast => match role {
@@ -452,6 +497,7 @@ mod tests {
     fn title_bar_darkness_follows_the_theme() {
         assert!(Theme::Dark.is_dark());
         assert!(Theme::HighContrast.is_dark());
+        assert!(Theme::Graphite.is_dark());
         assert!(!Theme::Light.is_dark());
         assert!(lum(myxterm_terminal::Palette::high_contrast().background) < 0.05);
     }
@@ -499,7 +545,12 @@ mod tests {
 
     #[test]
     fn button_labels_meet_contrast_on_their_fills() {
-        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+        for t in [
+            Theme::Dark,
+            Theme::Light,
+            Theme::HighContrast,
+            Theme::Graphite,
+        ] {
             let r = |role| resolve(t, role);
             for (fg, bg, what) in [
                 (TEXT, RAISED, "secondary"),
@@ -560,7 +611,12 @@ mod tests {
             roles.len(),
             "role values must be distinct: they are lookup keys"
         );
-        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+        for t in [
+            Theme::Dark,
+            Theme::Light,
+            Theme::HighContrast,
+            Theme::Graphite,
+        ] {
             let r = |role| resolve(t, role);
             let text_min = if t == Theme::HighContrast { 7.0 } else { 4.5 };
             // Rows hover and select (ENV_COLOUR_R1 §8.1): text roles, env marks and plates are checked on
@@ -659,6 +715,7 @@ mod tests {
                 let alpha = match (t, tint) {
                     (Theme::Light, PROD) => 0.14,
                     (Theme::Light, _) => 0.10,
+                    (Theme::Graphite, _) => 0.08,
                     _ => 0.16,
                 };
                 for plane in [TERMINAL, APP, SURFACE, RAISED, HOVER, SELECTED] {

@@ -1011,6 +1011,7 @@ fn apply_theme(choice: crate::app_settings::ThemeChoice, window: &Window) {
         ThemeChoice::Dark => Theme::Dark,
         ThemeChoice::Light => Theme::Light,
         ThemeChoice::HighContrast => Theme::HighContrast,
+        ThemeChoice::Graphite => Theme::Graphite,
         ThemeChoice::System => match window.appearance() {
             gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight => Theme::Light,
             _ => Theme::Dark,
@@ -6902,6 +6903,9 @@ impl Workspace {
             .on_action(cx.listener(|ws, _: &ThemeDark, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::Dark, window, cx)
             }))
+            .on_action(cx.listener(|ws, _: &ThemeGraphite, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::Graphite, window, cx)
+            }))
             .on_action(cx.listener(|ws, _: &ThemeLight, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::Light, window, cx)
             }))
@@ -9558,6 +9562,7 @@ impl Workspace {
                 Some(Tab::Terminal(t)) if t.pane().view.read(cx).log_state().is_some()),
             "a-theme-system" => self.theme_choice == T::System,
             "a-theme-dark" => self.theme_choice == T::Dark,
+            "a-theme-graphite" => self.theme_choice == T::Graphite,
             "a-theme-light" => self.theme_choice == T::Light,
             "a-theme-hc" => self.theme_choice == T::HighContrast,
             _ => false,
@@ -10714,6 +10719,7 @@ impl Workspace {
                         tr!(ctx = "theme menu", "System"),
                     ),
                     ("a-theme-dark", "moon", tr!(ctx = "theme menu", "Dark")),
+                    ("a-theme-graphite", "eye", tr!(ctx = "theme", "Graphite")),
                     ("a-theme-light", "sun", tr!(ctx = "theme menu", "Light")),
                     ("a-theme-hc", "contrast", tr!("High contrast")),
                 ] {
