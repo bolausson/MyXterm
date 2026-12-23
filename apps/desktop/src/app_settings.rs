@@ -164,10 +164,13 @@ pub enum TerminalScheme {
     Sand,
     Graphite,
     GraphiteBlack,
+    /// Not "x-term", what kebab-case makes of it.
+    #[serde(rename = "xterm")]
+    XTerm,
 }
 
 impl TerminalScheme {
-    pub const ALL: [TerminalScheme; 8] = [
+    pub const ALL: [TerminalScheme; 9] = [
         TerminalScheme::Auto,
         TerminalScheme::Night,
         TerminalScheme::Day,
@@ -176,6 +179,7 @@ impl TerminalScheme {
         TerminalScheme::Sand,
         TerminalScheme::Graphite,
         TerminalScheme::GraphiteBlack,
+        TerminalScheme::XTerm,
     ];
 
     /// The fixed scheme, or `None` for Automatic.
@@ -190,6 +194,7 @@ impl TerminalScheme {
             TerminalScheme::Sand => Some(S::Sand),
             TerminalScheme::Graphite => Some(S::Graphite),
             TerminalScheme::GraphiteBlack => Some(S::GraphiteBlack),
+            TerminalScheme::XTerm => Some(S::XTerm),
         }
     }
 }

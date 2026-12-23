@@ -236,6 +236,45 @@ impl Palette {
         }
     }
 
+    /// "XTerm": black, with the dark plain and vivid bright colours many know from other terminals. For habit, not for
+    /// contrast: plain red, green and magenta stay under 4.5:1.
+    pub fn xterm() -> Palette {
+        Palette {
+            foreground: 0xE5E5E5,
+            background: 0x000000,
+            cursor: 0x00FF00,
+            cursor_text: 0x000000,
+            selection: 0x2F4370,
+            search_match: 0x4A3D1C,
+            search_current: 0xE0A84A,
+            search_current_text: 0x101114,
+            ansi: [
+                0x000000, // black
+                0xBB0000, // red
+                0x006400, // green
+                0xC8AF00, // yellow
+                0x1E90F5, // blue
+                0xBB00BB, // magenta
+                0x00CDCD, // cyan
+                0xEBEBEB, // white
+                0x555555, // bright black
+                0xFF5555, // bright red
+                0x55FF55, // bright green
+                0xFFF555, // bright yellow
+                0x50BEFF, // bright blue
+                0xFF55FF, // bright magenta
+                0x55FFFF, // bright cyan
+                0xFFFFFF, // bright white
+            ],
+            black_text: 0x000000,
+            link: 0x50BEFF,
+            mark_error: 0xFF5555,
+            preedit_bg: 0x24262A,
+            scrollbar: 0x70757E,
+            scrollbar_active: 0xC5C8CF,
+        }
+    }
+
     /// "MyXterm Slate": a neutral, low-saturation dark scheme for long log reading (TERM-126). Original values: a
     /// blue-grey plane (not black, so the pane edge shows against dark chrome); the six hues sit at OKLCH angles
     /// 27° (red), 150° (green), 80° (yellow), 255° (blue), 325° (magenta) and 205° (cyan) with low chroma, each
@@ -332,10 +371,11 @@ pub enum Scheme {
     Sand,
     Graphite,
     GraphiteBlack,
+    XTerm,
 }
 
 impl Scheme {
-    pub const ALL: [Scheme; 7] = [
+    pub const ALL: [Scheme; 8] = [
         Scheme::Night,
         Scheme::Day,
         Scheme::NightHc,
@@ -343,6 +383,7 @@ impl Scheme {
         Scheme::Sand,
         Scheme::Graphite,
         Scheme::GraphiteBlack,
+        Scheme::XTerm,
     ];
 
     /// The stable id written to settings.toml.
@@ -355,6 +396,7 @@ impl Scheme {
             Scheme::Sand => "sand",
             Scheme::Graphite => "graphite",
             Scheme::GraphiteBlack => "graphite-black",
+            Scheme::XTerm => "xterm",
         }
     }
 
@@ -372,6 +414,7 @@ impl Scheme {
             Scheme::Sand => "MyXterm Sand",
             Scheme::Graphite => "MyXterm Graphite",
             Scheme::GraphiteBlack => "MyXterm Graphite Black",
+            Scheme::XTerm => "XTerm",
         }
     }
 
@@ -384,6 +427,7 @@ impl Scheme {
             Scheme::Sand => Palette::sand(),
             Scheme::Graphite => Palette::graphite(),
             Scheme::GraphiteBlack => Palette::graphite_black(),
+            Scheme::XTerm => Palette::xterm(),
         }
     }
 
@@ -940,7 +984,10 @@ mod tests {
         let mut names = Vec::new();
         for s in Scheme::ALL {
             assert_eq!(Scheme::from_id(s.id()), Some(s));
-            assert!(s.name().starts_with("MyXterm "), "an original scheme");
+            assert!(
+                s == Scheme::XTerm || s.name().starts_with("MyXterm "),
+                "an original scheme"
+            );
             names.push(s.name());
         }
         names.sort_unstable();
