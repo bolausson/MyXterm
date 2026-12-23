@@ -7,6 +7,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 ## [Unreleased]
 
 ### Added
+- **Move the session editor (SESS-002)**: drag New session / Edit session by its title row to see what is behind it; the veil gets lighter then. A double click on the title row puts it back. By keyboard: Ctrl+F7 (macOS: Command+F7) puts it to the right edge, to the left one, and back.
 - **Graphite theme (APP-002)**: a softer dark theme for long days: mid greys instead of near black, light grey text instead of white, and three clear levels (page, bars, side panels). Choose it in Settings > Appearance > Theme or with the theme button. Settings > Terminal > Colour scheme has two new schemes, **MyXterm Graphite Black** (what "Automatic" uses with the theme) and **MyXterm Graphite** (dark grey): plain colours recede and bold ones stand out, as in classic terminals.
 - **XTerm colour scheme (TERM-126)**: Settings > Terminal > Colour scheme has **XTerm**: black, dark plain colours, vivid bold ones and a green cursor.
 - **Import from Xshell (SESS-121)**: Session > Import from > Xshell (also behind Import on the Hosts page and in the command box) reads the `.xsh` files of Xshell's Sessions folder and keeps the folder tree. SSH and RDP sessions come in with host, port, user, description, keepalive, agent forwarding and port forwards (local and SOCKS, on this computer only). The question before the import names what comes along and what does not: login scripts, proxies and X11 forwarding are left out, other session types are skipped. On Windows agent forwarding is left out too, because the built-in SSH engine doesn't have it yet. SSH keys that the sessions use can be copied from Xshell's key store to `~/.ssh` in the same go: as OpenSSH keys, as they are (a key with a passphrase keeps it) or with one new passphrase for all, and never over an existing file. Passwords saved in the sessions come along if you type Xshell's master password in the last step: they go to the system's credential store, one credential per user and password, each for its own servers only; the master password is not stored. Importing the same folder again adds what is new and offers saved sessions the key or password they still lack. Worked out from session files of Xshell 7.1, 8.0 and 8.1; covered by automated tests, not yet checked by hand.
@@ -15,6 +16,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 
 
 ### Fixed
+- The session editor keeps its top edge: it was centred, so it jumped with the height of each of its pages.
 - Settings > Terminal: the note about MyXterm's fonts folder now wraps inside the card instead of running past its edge (issue #391).
 - Edit with accepts a program path with spaces without quotes (issue #436). If a program can't be started and its path has spaces, the message now suggests double quotes.
 

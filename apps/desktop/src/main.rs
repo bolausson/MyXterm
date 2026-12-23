@@ -83,6 +83,7 @@ mod session_forwards;
 mod session_icons;
 mod session_log;
 mod session_tree;
+mod sheet_move;
 mod shell_idle;
 mod shells;
 mod splits;
