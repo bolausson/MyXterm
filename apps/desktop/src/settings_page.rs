@@ -144,7 +144,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 54] = [
+pub(crate) const SETTINGS: [SettingDef; 55] = [
     SettingDef {
         id: "theme",
         section: "Appearance", // l10n: not-ui section key; shown through section_title()
@@ -818,11 +818,26 @@ pub(crate) const SETTINGS: [SettingDef; 54] = [
     },
     // Issue #356.
     SettingDef {
+        id: "open_in_new_tab",
+        section: "Workspaces", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Open sessions in a new tab").into()),
+        help: Msg(|| {
+            tr!("On: opening a session that is open already opens it once more, in a new tab. Off: MyXterm goes to its open tab; Shift+double-click or a middle click opens another. A terminal or RDP session whose connection ended goes on in its own tab either way. Serial, VNC and web sessions are never open twice at the same time.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "new tab, always, duplicate, twice, second, another, jump, switch, focus, double click, connect, session"
+            )
+        }),
+        needs: Needs::Now,
+    },
+    SettingDef {
         id: "plus_opens",
         section: "Workspaces", // l10n: not-ui section key; shown through section_title()
         label: Msg(|| tr!("New tab button (+)").into()),
         help: Msg(|| {
-            tr!("What a click on \u{201c}+\u{201d} in the tab strip opens: a local terminal, New session\u{2026}, Connect\u{2026} (pick a host), or one saved session, chosen below from the sessions you opened recently (an open one is shown, not opened twice). A right click on \u{201c}+\u{201d}, or the arrow next to it, offers all of these and your recent saved sessions, whatever this says.").into()
+            tr!("What a click on \u{201c}+\u{201d} in the tab strip opens: a local terminal, New session\u{2026}, Connect\u{2026} (pick a host), or one saved session, chosen below from the sessions you opened recently (an open one is shown, not opened twice, unless sessions open in a new tab). A right click on \u{201c}+\u{201d}, or the arrow next to it, offers all of these and your recent saved sessions, whatever this says.").into()
         }),
         synonyms: Syns(|| {
             tr!(
@@ -1144,6 +1159,7 @@ impl Workspace {
             "mouse_paste" => self.mouse_paste != d.mouse_paste,
             "ctrl_page_tabs" => self.ctrl_page_tabs != d.ctrl_page_switches_tabs,
             "confirm_close" => self.confirm_close != d.confirm_close_live,
+            "open_in_new_tab" => self.open_in_new_tab != d.open_in_new_tab,
             "ctrl_c_copies" => self.ctrl_c_copies != d.ctrl_c_copies,
             "ctrl_v_pastes" => self.ctrl_v_pastes != d.ctrl_v_pastes,
             "recent" => !self.recent.is_empty(),
@@ -1222,6 +1238,7 @@ impl Workspace {
                 window.refresh();
             }
             "confirm_close" => self.confirm_close = d.confirm_close_live,
+            "open_in_new_tab" => self.open_in_new_tab = d.open_in_new_tab,
             "ctrl_c_copies" => {
                 self.ctrl_c_copies = d.ctrl_c_copies;
                 crate::terminal_view::set_ctrl_c_copies(self.ctrl_c_copies);
@@ -1638,6 +1655,19 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.confirm_close = !ws.confirm_close;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "open_in_new_tab" => self
+                .switch(
+                    "set-open-in-new-tab",
+                    self.open_in_new_tab,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.open_in_new_tab = !ws.open_in_new_tab;
                         ws.save_settings();
                         cx.notify();
                     },
@@ -2679,7 +2709,7 @@ fn agents_switch_works(demo: bool) -> bool {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 54] = [
+const SETTING_RESET_IDS: [&str; 55] = [
     "reset-theme",
     "reset-ui-scale",
     "reset-ui-language",
@@ -2724,6 +2754,7 @@ const SETTING_RESET_IDS: [&str; 54] = [
     "reset-vnc-client",
     "reset-vnc-viewer",
     "reset-rdp-clipboard",
+    "reset-open-in-new-tab",
     "reset-plus",
     "reset-tab-width",
     "reset-restore-last",

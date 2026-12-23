@@ -633,6 +633,7 @@ pub(crate) enum ImportSource {
     MobaXterm,
     Putty,
     SecureCrt,
+    Xshell,
 }
 
 impl ImportSource {
@@ -641,6 +642,7 @@ impl ImportSource {
             ImportSource::MobaXterm => "MobaXterm",
             ImportSource::Putty => "PuTTY",
             ImportSource::SecureCrt => "SecureCRT",
+            ImportSource::Xshell => "Xshell", // l10n: not-ui product name
         }
     }
 }
@@ -654,7 +656,22 @@ struct ContextMenu {
     armed: Option<ProxyArm>,
     /// The window it is drawn in (Fable M6).
     win: strips::WinId,
+    /// The open side menu of its "Import from" row.
+    side: Option<SideMenu>,
 }
+
+/// The menu beside a menu's row. It stays open for a moment when the mouse is over another row: the way into it leads
+/// diagonally across them.
+#[derive(Clone, Default)]
+struct SideMenu {
+    /// Where it was drawn: a press there is not one outside the menu.
+    bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    /// Set while the mouse is over another row: it closes unless the mouse gets there first.
+    leaving: Option<std::time::Instant>,
+}
+
+/// How long a side menu waits for the mouse.
+const SIDE_MENU_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// A PROD "Open a SOCKS proxy" row pressed once (issue #335).
 #[derive(Clone, Copy, Debug)]
@@ -791,6 +808,10 @@ pub struct Workspace {
     menu_return: Option<FocusHandle>,
     /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
     menu_cursor: Option<usize>,
+    /// The "Import from" row of the Session menu: the keyboard returns to it from its side menu.
+    import_row: FocusHandle,
+    /// The first row of that side menu.
+    import_first: FocusHandle,
     /// Issue #391: which rows of the open pane menu do something, read when it opens (not per frame).
     pane_menu_on: [bool; PANE_MENU.len()],
     /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
@@ -803,6 +824,13 @@ pub struct Workspace {
         Entity<crate::password_change::PasswordSheet>,
         Option<FocusHandle>,
     )>,
+    /// The key step of an Xshell import, and the import waiting for it.
+    keys_sheet: Option<(
+        Entity<crate::import_keys::KeySheet>,
+        import_view::PendingImport,
+    )>,
+    /// The password step of an Xshell import, after its sessions were saved.
+    passwords_sheet: Option<Entity<crate::import_passwords::PasswordSheet>>,
     /// TERM-125: the Command history sheet, and what had focus before it.
     history_sheet: Option<(
         Entity<crate::cmd_history::HistorySheet>,
@@ -914,6 +942,8 @@ pub struct Workspace {
     /// "Confirm closing live sessions" (issue #227), on by default. Off: non-PROD live sessions close without the
     /// close sheet (see [`Self::close_asks`]).
     confirm_close: bool,
+    /// Settings: a saved session that is open already opens in another tab ([`Self::opens_another`]).
+    open_in_new_tab: bool,
     /// "Ctrl+C copies the selection" and "Ctrl+V pastes" (TERM-127), app-wide, both off by default.
     ctrl_c_copies: bool,
     ctrl_v_pastes: bool,
@@ -1249,10 +1279,14 @@ impl Workspace {
             menu_focus: cx.focus_handle(),
             menu_return: None,
             menu_cursor: None,
+            import_row: cx.focus_handle().tab_stop(true),
+            import_first: cx.focus_handle().tab_stop(true),
             pane_menu_on: [false; PANE_MENU.len()],
             menu_section: crate::tab_menu::Section::Main,
             menu_password: None,
             pw_sheet: None,
+            keys_sheet: None,
+            passwords_sheet: None,
             history_sheet: None,
             pending_disconnect: false,
             tab_bounds: Default::default(),
@@ -1345,6 +1379,7 @@ impl Workspace {
                 settings.ctrl_page_switches_tabs
             },
             confirm_close: settings.confirm_close_live,
+            open_in_new_tab: settings.open_in_new_tab,
             ctrl_c_copies: {
                 crate::terminal_view::set_ctrl_c_copies(settings.ctrl_c_copies);
                 settings.ctrl_c_copies
@@ -1621,6 +1656,7 @@ impl Workspace {
         }
         // Opening anything else ends a pending PROD web arming (code review S3).
         self.web.disarm();
+        let force_new = force_new || self.opens_another(entry, cx);
         if !force_new && let Some((i, pi)) = self.open_pane_of(&entry.id, cx) {
             // An open session is focused, never duplicated (UI_SPEC §3); Shift+double-click opens another. A dropped
             // one is also reconnected in place (issue #327): opening it is asking for it, as the Reconnect bar does,
@@ -1686,6 +1722,49 @@ impl Workspace {
             }
         }
         self.open_entry_ready(entry, window, cx);
+    }
+
+    /// "Open sessions in a new tab" is on, and `entry` is open and connected (or connecting): it opens in another tab.
+    /// One that ended goes on in its own tab. A serial port can't be shared, and VNC and web tabs open once.
+    fn opens_another(&self, entry: &Entry, cx: &App) -> bool {
+        let once = matches!(entry.kind, Kind::Serial | Kind::Vnc | Kind::Web);
+        self.open_in_new_tab && !once && self.live_tab_of(entry, cx).is_some()
+    }
+
+    /// The tab, and its pane, in which `entry` is open and hasn't ended.
+    fn live_tab_of(&self, entry: &Entry, cx: &App) -> Option<(usize, usize)> {
+        if matches!(entry.kind, Kind::Rdp | Kind::Vnc) {
+            let want = crate::rdp_view::Endpoint::of(entry);
+            let live = |t: &Tab| match t {
+                Tab::Rdp(v) => {
+                    self.rdp_session_is(v, &entry.id)
+                        && v.read(cx).is_live()
+                        && v.read(cx).endpoint() == &want
+                }
+                Tab::Vnc(v) => {
+                    self.vnc_ids.get(&v.entity_id()) == Some(&entry.id) && v.read(cx).is_live()
+                }
+                _ => false,
+            };
+            return self.tabs.iter().position(live).map(|i| (i, 0));
+        }
+        let (ti, pi) = self.open_pane_of(&entry.id, cx)?;
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
+            return None;
+        };
+        let v = t.panes.get(pi)?.view.read(cx);
+        (!v.link().is_down() && !v.exited()).then_some((ti, pi))
+    }
+
+    /// Goes to the tab in which `entry` is open.
+    fn show_open(&mut self, entry: &Entry, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((ti, pi)) = self.live_tab_of(entry, cx) else {
+            return self.open_entry(entry, false, window, cx);
+        };
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+            t.focused = pi;
+        }
+        self.activate(ti, window, cx);
     }
 
     /// The tab and pane where session `id` is open: a live pane first, else the first one (dropped or exited).
@@ -6967,6 +7046,9 @@ impl Workspace {
             .on_action(cx.listener(|ws, _: &ImportSecureCrt, window, cx| {
                 ws.import_sessions(ImportSource::SecureCrt, window, cx)
             }))
+            .on_action(cx.listener(|ws, _: &ImportXshell, window, cx| {
+                ws.import_sessions(ImportSource::Xshell, window, cx)
+            }))
             .on_action(cx.listener(|ws, _: &ShowHosts, window, cx| ws.activate(0, window, cx)))
             .on_action(
                 // R3 P4: one box. "Connect" opens it with a connect-first placeholder.
@@ -7085,6 +7167,17 @@ impl Render for Workspace {
             self.pw_sheet
                 .as_ref()
                 .map(|s| s.0.clone().into_any_element()),
+        );
+        overlays.extend(
+            self.keys_sheet
+                .as_ref()
+                .map(|s| s.0.clone().into_any_element()),
+        );
+        overlays.extend(
+            self.passwords_sheet
+                .clone()
+                .filter(|s| !s.read(cx).hidden())
+                .map(IntoElement::into_any_element),
         );
         overlays.extend(
             self.history_sheet_in(main)
@@ -7950,7 +8043,7 @@ impl Workspace {
             .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                 ws.selected = Some(entry.id.clone());
                 let keyboard = matches!(ev, gpui::ClickEvent::Keyboard(_));
-                if keyboard || ev.click_count() >= 2 {
+                if keyboard || ev.click_count() == 2 {
                     ws.open_entry(&entry, ev.modifiers().shift, window, cx);
                 } else {
                     window.focus(&ws.home_focus, cx);
@@ -8767,7 +8860,7 @@ impl Workspace {
                     // Same rule as the cards (owner decision D2): click selects, double-click / Enter connects.
                     .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                         ws.selected = Some(e1.id.clone());
-                        if matches!(ev, gpui::ClickEvent::Keyboard(_)) || ev.click_count() >= 2 {
+                        if matches!(ev, gpui::ClickEvent::Keyboard(_)) || ev.click_count() == 2 {
                             ws.open_entry(&e1, ev.modifiers().shift, window, cx);
                         } else {
                             window.focus(&ws.home_focus, cx);
@@ -8921,13 +9014,20 @@ impl Workspace {
         let consent = self.forward_consent.clone();
         let agents_on = self.agents_enabled;
         let editor = cx.new(|cx| {
-            let creds = crate::credentials_view::labels();
+            let proxy = |e: &Entry| e.ssh.proxy.as_ref()?.credential.clone();
+            let used = [
+                entry.as_ref().and_then(|e| e.credential.clone()),
+                entry.as_ref().and_then(proxy),
+            ];
+            let used: Vec<&str> = used.iter().flatten().map(String::as_str).collect();
+            let creds = crate::credentials_view::login_labels(&used);
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
             ed.set_tunnel_hosts(ssh_hosts, cx);
             ed.set_app_log(log_settings);
             ed.set_vnc_tab_possible(vnc_tab_possible);
             ed.set_agent_notes_allowed(cfg!(feature = "agents") && agents_on);
             ed.set_forward_consent(&consent);
+            ed.read_chosen_logins(cx);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
@@ -9206,6 +9306,10 @@ impl Workspace {
                     .desktops
                     .as_ref()
                     .map_or(0, |d| d.read(cx).tunnel_count()),
+            passwords: self
+                .passwords_sheet
+                .as_ref()
+                .is_some_and(|s| s.read(cx).busy()),
             ..Default::default()
         };
         let mut seen: Vec<gpui::EntityId> = Vec::new();
@@ -9324,6 +9428,7 @@ impl Workspace {
             mouse_paste: self.mouse_paste,
             ctrl_page_switches_tabs: self.ctrl_page_tabs,
             confirm_close_live: self.confirm_close,
+            open_in_new_tab: self.open_in_new_tab,
             ctrl_c_copies: self.ctrl_c_copies,
             ctrl_v_pastes: self.ctrl_v_pastes,
             recent: self.recent.clone(),
@@ -9496,6 +9601,7 @@ impl Workspace {
             at,
             armed: None,
             win,
+            side: None,
         });
         window.focus(&self.menu_focus, cx);
         cx.notify();
@@ -9614,6 +9720,7 @@ impl Workspace {
             at,
             armed: None,
             win: strips::WinId::MAIN,
+            side: None,
         });
         cx.notify();
     }
@@ -9818,6 +9925,207 @@ impl Workspace {
             )
     }
 
+    /// A menu's box: its rows go in as children.
+    fn menu_panel() -> gpui::Div {
+        div()
+            .p_1()
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .rounded(px(size::R_LG))
+            .shadow(theme::elevation(2))
+            .flex()
+            .flex_col()
+            // Clicks on the menu must never reach the card or row underneath (it would connect).
+            .occlude()
+    }
+
+    /// Opens the side menu, or keeps the open one.
+    fn open_side_menu(&mut self, cx: &mut Context<Self>) {
+        if let Some(m) = self.menu.as_mut() {
+            m.side.get_or_insert_default().leaving = None;
+            cx.notify();
+        }
+    }
+
+    /// The same from the keyboard, which moves to its first row.
+    fn enter_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_side_menu(cx);
+        window.focus(&self.import_first, cx);
+    }
+
+    /// Closes the side menu; the keyboard goes back to its row if it was in there.
+    fn close_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.import_row.contains_focused(window, cx) {
+            window.focus(&self.import_row, cx);
+        }
+        if let Some(m) = self.menu.as_mut() {
+            m.side = None;
+        }
+        cx.notify();
+    }
+
+    /// The mouse is over another row: the side menu closes unless the mouse reaches it soon.
+    fn leave_side_menu(&mut self, cx: &mut Context<Self>) {
+        let Some(side) = self.menu.as_mut().and_then(|m| m.side.as_mut()) else {
+            return;
+        };
+        let since = std::time::Instant::now();
+        side.leaving = Some(since);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SIDE_MENU_WAIT).await;
+            let _ = this.update(cx, |ws, cx| {
+                // Menus with a side menu are the main window's.
+                ws.in_main(cx, move |ws, window, cx| {
+                    let side = ws.menu.as_ref().and_then(|m| m.side.as_ref());
+                    if side.is_some_and(|s| s.leaving == Some(since)) {
+                        ws.close_side_menu(window, cx);
+                    }
+                });
+            });
+        })
+        .detach();
+    }
+
+    /// The programs sessions can be imported from, as rows of `menu`.
+    fn import_rows<E: ParentElement>(&self, menu: E, cx: &mut Context<Self>) -> E {
+        menu.child(
+            Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false) // l10n: not-ui product and file type
+                .track_focus(&self.import_first)
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::MobaXterm, window, cx)
+                })),
+        )
+        .child(
+            Self::menu_item("i-putty", "", tr!("PuTTY (.reg or folder)…").into(), false).on_click(
+                cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::Putty, window, cx)
+                }),
+            ),
+        )
+        .child(
+            Self::menu_item("i-crt", "", tr!("SecureCRT (XML or folder)…").into(), false).on_click(
+                cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::SecureCrt, window, cx)
+                }),
+            ),
+        )
+        .child(
+            Self::menu_item(
+                "i-xshell",
+                "",
+                tr!("Xshell (Sessions folder)…").into(),
+                false,
+            )
+            .debug_selector(|| "i-xshell".into())
+            .on_click(cx.listener(|ws, _, window, cx| {
+                ws.import_from_menu(ImportSource::Xshell, window, cx)
+            })),
+        )
+        .child(
+            div()
+                .px_3()
+                .py_1()
+                .text_size(px(size::CAPTION))
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(tr!(
+                    "Passwords: only from Xshell, with its master password."
+                )),
+        )
+    }
+
+    /// A row of [`Self::import_rows`]: the keyboard goes back to where it was, as after any command of a menu.
+    fn import_from_menu(
+        &mut self,
+        source: ImportSource,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        self.bar_peek = false;
+        self.refocus_active(window, cx);
+        self.import_sessions(source, window, cx);
+    }
+
+    /// The "Import from" row and, while it is open, the programs in a menu beside it.
+    fn import_row(&self, side: Option<&SideMenu>, cx: &mut Context<Self>) -> impl IntoElement {
+        let title = crate::palette::import_title().to_string();
+        let row = Self::menu_item("m-import", "", title, false)
+            .track_focus(&self.import_row)
+            .debug_selector(|| "m-import".into())
+            .aria_expanded(side.is_some())
+            .relative()
+            .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
+            .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                if *over {
+                    ws.open_side_menu(cx);
+                }
+            }))
+            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "right" && ws.import_row.is_focused(window) {
+                    ws.enter_side_menu(window, cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .on_click(
+                cx.listener(|ws, ev: &gpui::ClickEvent, window, cx| match ev {
+                    gpui::ClickEvent::Keyboard(_) => ws.enter_side_menu(window, cx),
+                    _ => ws.open_side_menu(cx),
+                }),
+            );
+        let Some(side) = side else {
+            return row;
+        };
+        let bounds = side.bounds.clone();
+        let menu = Self::menu_panel()
+            .id("m-import-side")
+            .debug_selector(|| "m-import-side".into())
+            .w(px(260.0))
+            .child(
+                gpui::canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                if *over {
+                    ws.open_side_menu(cx);
+                }
+            }))
+            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                match ev.keystroke.key.as_str() {
+                    "left" | "escape" => ws.close_side_menu(window, cx),
+                    k @ ("down" | "up") => {
+                        // It is drawn after everything else, so the next stop past its ends is anywhere: stay.
+                        let at = window.focused(cx);
+                        if k == "down" {
+                            window.focus_next(cx)
+                        } else {
+                            window.focus_prev(cx)
+                        }
+                        let inside = ws.import_row.contains_focused(window, cx)
+                            && !ws.import_row.is_focused(window);
+                        if let (false, Some(at)) = (inside, at) {
+                            window.focus(&at, cx);
+                        }
+                    }
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }));
+        let menu = gpui::anchored()
+            .snap_to_window()
+            .child(self.import_rows(menu, cx));
+        row.bg(c(color::HOVER)).child(
+            // Its first row is level with this one, its edge on the menu's edge, moved where the window ends.
+            div()
+                .absolute()
+                .top(px(-5.0))
+                .left_full()
+                .ml(px(5.0))
+                .child(gpui::deferred(menu).with_priority(2)),
+        )
+    }
+
     /// A menu row's shortcut, right-aligned keycaps.
     fn menu_shortcut(s: &'static str) -> gpui::Div {
         shortcut_caps(s).pl_4()
@@ -9839,19 +10147,9 @@ impl Workspace {
             _ => None,
         };
         // DES-007 §5.8 / R3 M1: as wide as its rows, 200 to 320 px.
-        let mut items = div()
+        let mut items = Self::menu_panel()
             .min_w(px(200.0))
             .max_w(px(320.0))
-            .p_1()
-            .bg(c(color::RAISED))
-            .border_1()
-            .border_color(c(color::BORDER))
-            .rounded(px(size::R_LG))
-            .shadow(theme::elevation(2))
-            .flex()
-            .flex_col()
-            // Clicks on the menu must never reach the card or row underneath (it would connect).
-            .occlude()
             .when(owns_keys, |d| {
                 // Key bindings run before key listeners: Tab and Shift+F10 must not move focus out of the open
                 // menu or open another one. Tab walks the rows, like the arrows.
@@ -9865,6 +10163,10 @@ impl Workspace {
                     .on_action(cx.listener(|_, _: &SessionActions, _, _| {}))
             })
             .on_mouse_down_out(cx.listener(move |ws, _, window, cx| {
+                let side = ws.menu.as_ref().and_then(|m| m.side.as_ref());
+                if side.is_some_and(|s| s.bounds.get().contains(&window.mouse_position())) {
+                    return;
+                }
                 if owns_keys {
                     // Focus goes back first; the click's own target then takes it if it is focusable.
                     return ws.dismiss_tab_menu(window, cx);
@@ -9885,8 +10187,20 @@ impl Workspace {
                     return ws.tab_menu_key(ev, window, cx);
                 }
                 match ev.keystroke.key.as_str() {
-                    "down" => window.focus_next(cx),
-                    "up" => window.focus_prev(cx),
+                    k @ ("down" | "up") => {
+                        if k == "down" {
+                            window.focus_next(cx)
+                        } else {
+                            window.focus_prev(cx)
+                        }
+                        // On another row the side menu has no business any more.
+                        if !ws.import_row.contains_focused(window, cx)
+                            && let Some(m) = ws.menu.as_mut()
+                        {
+                            m.side = None;
+                            cx.notify();
+                        }
+                    }
                     "escape" => {
                         ws.menu = None;
                         ws.bar_peek = false;
@@ -9901,6 +10215,7 @@ impl Workspace {
         match &m.target {
             MenuTarget::Session(id) => {
                 let e = self.entry_by_id(id)?.clone();
+                let another = self.opens_another(&e, cx);
                 let read_only = e.origin != myxterm_sessions::Origin::Saved;
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
                 // SESS-102: right-click inside a multi-selection offers the whole selection first.
@@ -10000,7 +10315,12 @@ impl Workspace {
                                 Self::menu_item(
                                     "m-new-tab",
                                     "",
-                                    tr!("Connect in a new tab").into(),
+                                    if another {
+                                        // "Connect" does that by itself: this row is the way to the open one.
+                                        tr!("Go to its open tab").into()
+                                    } else {
+                                        tr!("Connect in a new tab").into()
+                                    },
                                     false,
                                 ),
                                 "t",
@@ -10008,7 +10328,11 @@ impl Workspace {
                             .on_click(cx.listener(
                                 move |ws, _, window, cx| {
                                     ws.menu = None;
-                                    ws.open_entry(&e2, true, window, cx);
+                                    if another {
+                                        ws.show_open(&e2, window, cx);
+                                    } else {
+                                        ws.open_entry(&e2, true, window, cx);
+                                    }
                                 },
                             )),
                         )
@@ -10273,10 +10597,18 @@ impl Workspace {
                             .child(tr!("Pane: {title}", title = t.pane().view.read(cx).title())),
                     );
                 }
+                let mut imports = false;
                 for cmd in crate::palette::commands()
                     .into_iter()
-                    .filter(|c| c.section == name && c.menu)
+                    .filter(|c| c.section == name && (c.menu || c.import.is_some()))
                 {
+                    if cmd.import.is_some() {
+                        // One row for all of them, with the list behind the Hosts page's Import button beside it.
+                        if !std::mem::replace(&mut imports, true) {
+                            items = items.child(self.import_row(m.side.as_ref(), cx));
+                        }
+                        continue;
+                    }
                     let action = cmd.action;
                     let checked = self.command_checked(s, cmd.id, cx);
                     // DES-007 §5.8: the check sits in the left column; a command that can't run now is greyed and
@@ -10289,7 +10621,12 @@ impl Workspace {
                         cmd.label.to_string(),
                         false,
                     )
-                    .child(Self::menu_shortcut(cmd.shortcut));
+                    .child(Self::menu_shortcut(cmd.shortcut))
+                    .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                        if *over {
+                            ws.leave_side_menu(cx);
+                        }
+                    }));
                     items = items.child(match blocked {
                         Some(why) => row
                             .opacity(0.45)
@@ -10436,45 +10773,7 @@ impl Workspace {
                     );
                 }
             }
-            MenuTarget::Import => {
-                items = items
-                    .child(
-                        Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false) // l10n: not-ui product and file type
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.import_sessions(ImportSource::MobaXterm, window, cx)
-                            })),
-                    )
-                    .child(
-                        Self::menu_item(
-                            "i-putty",
-                            "",
-                            tr!("PuTTY (.reg or folder)…").into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.import_sessions(ImportSource::Putty, window, cx)
-                        })),
-                    )
-                    .child(
-                        Self::menu_item(
-                            "i-crt",
-                            "",
-                            tr!("SecureCRT (XML or folder)…").into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.import_sessions(ImportSource::SecureCrt, window, cx)
-                        })),
-                    )
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .text_size(px(size::CAPTION))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(tr!("Passwords are never imported.")),
-                    );
-            }
+            MenuTarget::Import => items = self.import_rows(items, cx),
             MenuTarget::Folder(path) => {
                 items = self.folder_menu_items(items, path, cx);
             }
@@ -12865,7 +13164,7 @@ fn close_setting_hint() -> &'static str {
 /// profile (HOME and the config folders of the test process point at a temporary directory; nextest runs each test
 /// in its own process).
 #[cfg(test)]
-mod hosts_ui_tests {
+pub(crate) mod hosts_ui_tests {
     use super::*;
     use gpui::{
         Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, VisualTestContext,
@@ -13359,6 +13658,101 @@ mod reopen_dropped_ui_tests {
 
     fn down(v: &Entity<TerminalView>, cx: &mut VisualTestContext) -> (bool, u32) {
         v.read_with(cx, |v, _| (v.link().is_down(), v.link().attempts()))
+    }
+
+    #[test]
+    fn an_open_session_opens_once_more_if_the_user_wants_that() {
+        in_profile("workspace::reopen_dropped_ui_tests::open_in_new_tab");
+    }
+
+    /// "Open sessions in a new tab": a connected session gets another tab, one that ended connects again in its own.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by an_open_session_opens_once_more_if_the_user_wants_that"]
+    fn open_in_new_tab(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let id = ws.update(cx, |ws, _| {
+            let e = Entry {
+                name: "sw1".into(),
+                host: "192.0.2.7".into(),
+                kind: Kind::Telnet,
+                ..Entry::default()
+            };
+            ws.store.as_mut().expect("store").add(e).expect("add")
+        });
+        reopen(&ws, &id, cx);
+        let first = pane(&ws, cx);
+        reopen(&ws, &id, cx);
+        assert_eq!(terminals(&ws, cx), 1, "off by default: its tab is shown");
+        ws.update(cx, |ws, _| ws.open_in_new_tab = true);
+        reopen(&ws, &id, cx);
+        assert_eq!(terminals(&ws, cx), 2, "another tab");
+        let second = pane(&ws, cx);
+        assert!(second != first, "and it is in front");
+        // By double-click and by the menu's Connect, too; its other row leads to an open tab.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.selected = Some(id.clone());
+            ws.open_selected(false, window, cx);
+            assert!(ws.session_menu_key(&id, "c", window, cx));
+        });
+        cx.run_until_parked();
+        assert_eq!(terminals(&ws, cx), 4);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.activate(0, window, cx);
+            assert!(ws.session_menu_key(&id, "t", window, cx));
+        });
+        cx.run_until_parked();
+        assert_eq!(terminals(&ws, cx), 4, "shown, not opened");
+        assert_eq!(pane(&ws, cx), first);
+        // A triple click opens one tab, and what is typed next goes there, not to the tree's filter.
+        let row = ws.read_with(cx, |ws, _| {
+            let key = crate::session_tree::Key::Session(id.clone());
+            (0..ws.tree.rows.len()).find(|&i| ws.key_at(i).as_ref() == Some(&key))
+        });
+        let row = format!("session-row-{}", row.expect("in the tree"));
+        let row = cx
+            .debug_bounds(Box::leak(row.into_boxed_str()))
+            .expect("drawn")
+            .center();
+        for click_count in 1..=3 {
+            cx.simulate_event(gpui::MouseDownEvent {
+                button: gpui::MouseButton::Left,
+                position: row,
+                modifiers: gpui::Modifiers::none(),
+                click_count,
+                first_mouse: false,
+            });
+            cx.simulate_event(gpui::MouseUpEvent {
+                button: gpui::MouseButton::Left,
+                position: row,
+                modifiers: gpui::Modifiers::none(),
+                click_count,
+            });
+            cx.run_until_parked();
+        }
+        assert_eq!(terminals(&ws, cx), 5, "one more");
+        let in_tree = cx.update(|window, cx| ws.read(cx).tree.focus.contains_focused(window, cx));
+        assert!(!in_tree, "the opened tab has the keyboard");
+        // All of them ended: it connects again where it was.
+        ws.update(cx, |ws, cx| {
+            for t in &ws.tabs {
+                if let Tab::Terminal(t) = t {
+                    t.pane().view.update(cx, |v, cx| v.drop_for_test(cx));
+                }
+            }
+        });
+        reopen(&ws, &id, cx);
+        assert_eq!(terminals(&ws, cx), 5, "no sixth tab");
+        assert_eq!(down(&pane(&ws, cx), cx), (false, 1), "reconnecting");
+        // A serial port can be open only once.
+        ws.read_with(cx, |ws, cx| {
+            let e = ws.entry_by_id(&id).cloned().expect("entry");
+            assert!(ws.opens_another(&e, cx));
+            let serial = Entry {
+                kind: Kind::Serial,
+                ..e
+            };
+            assert!(!ws.opens_another(&serial, cx));
+        });
     }
 
     #[gpui::test]
@@ -17101,6 +17495,142 @@ mod ui_scale_ui_tests {
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         assert_eq!(ws.read_with(cx, |ws, _| ws.tabs.len()), tabs);
+    }
+}
+
+#[cfg(test)]
+mod import_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_session_menu_leads_to_every_import() {
+        in_profile("workspace::import_menu_ui_tests::import_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_session_menu_leads_to_every_import"]
+    fn import_menu_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let session = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::SESSION)
+            .expect("menu");
+        ws.update(cx, |ws, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx)
+        });
+        cx.run_until_parked();
+        let open = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            (
+                cx.debug_bounds("m-import").is_some(),
+                cx.debug_bounds("i-xshell").is_some(),
+            )
+        };
+        assert_eq!(open(cx), (true, false));
+        let row = cx.debug_bounds("m-import").expect("Import from");
+        let none = Modifiers::none();
+        // Pointing at the row is enough; the programs are beside it, the menu stays.
+        cx.simulate_mouse_move(row.center(), None, none);
+        assert_eq!(open(cx), (true, true));
+        let side = cx.debug_bounds("m-import-side").expect("side menu");
+        assert!(side.left() >= row.right() && side.top() < row.center().y);
+        let first = cx.debug_bounds("i-xshell").expect("Xshell").center();
+        // On the way there across another row: it waits.
+        let below = row.center() + gpui::point(px(0.0), row.size.height * 2.0);
+        cx.simulate_mouse_move(below, None, none);
+        cx.simulate_mouse_move(first, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, true));
+        // A press in it is not one outside the menu.
+        cx.simulate_mouse_down(first, gpui::MouseButton::Left, none);
+        assert_eq!(open(cx), (true, true));
+        cx.simulate_mouse_up(below, gpui::MouseButton::Left, none);
+        // Staying on another row closes it.
+        cx.simulate_mouse_move(below, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, false));
+        // A click opens it, too; a press outside closes all.
+        cx.simulate_click(row.center(), none);
+        assert_eq!(open(cx), (true, true));
+        cx.simulate_click(gpui::point(px(900.0), px(500.0)), none);
+        assert_eq!(open(cx), (false, false));
+        // By keyboard: right goes in, left comes back, escape closes.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_menu(
+                MenuTarget::Menu(session),
+                gpui::point(px(10.0), px(40.0)),
+                cx,
+            );
+            window.focus(&ws.import_row, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right");
+        assert_eq!(open(cx), (true, true));
+        let on_row = |cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, _| ws.import_row.is_focused(window))
+        };
+        assert!(!on_row(cx), "in the side menu");
+        cx.simulate_keystrokes("down up");
+        assert!(ws.update_in(cx, |ws, window, _| ws.import_first.is_focused(window)));
+        cx.simulate_keystrokes("left");
+        assert_eq!(open(cx), (true, false));
+        assert!(on_row(cx));
+        // The arrows reach the row like any other.
+        cx.simulate_keystrokes("down");
+        assert!(!on_row(cx));
+        cx.simulate_keystrokes("up");
+        assert!(on_row(cx));
+        // Closed by the mouse while the keyboard is in it: the keyboard is on its row, not lost.
+        cx.simulate_keystrokes("right");
+        assert!(!on_row(cx));
+        cx.simulate_mouse_move(row.center(), None, none);
+        cx.simulate_mouse_move(below, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, false));
+        assert!(on_row(cx));
+        // The arrows stay in it, at both ends, and Left leads out.
+        for keys in ["right down down down down down", "up up up up up up"] {
+            cx.simulate_keystrokes(keys);
+            assert_eq!(open(cx), (true, true));
+            assert!(!on_row(cx), "{keys}");
+        }
+        assert!(ws.update_in(cx, |ws, window, _| ws.import_first.is_focused(window)));
+        cx.simulate_keystrokes("left down");
+        assert_eq!(open(cx), (true, false));
+        assert!(!on_row(cx));
+        cx.simulate_keystrokes("escape");
+        assert_eq!(open(cx), (false, false));
+        // A program chosen: the menus are gone, and the keyboard isn't left in them.
+        ws.update_in(cx, |ws, window, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx);
+            ws.bar_peek = true;
+            window.focus(&ws.import_row, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right");
+        ws.update_in(cx, |ws, window, cx| {
+            assert!(ws.import_first.is_focused(window));
+            ws.import_from_menu(ImportSource::Putty, window, cx);
+            assert!(ws.menu.is_none() && !ws.bar_peek);
+            assert!(!ws.import_first.is_focused(window) && !ws.import_row.is_focused(window));
+        });
+        // At the edge of a small window it stays inside.
+        cx.simulate_resize(gpui::size(px(480.0), px(300.0)));
+        ws.update_in(cx, |ws, _, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx);
+            ws.open_side_menu(cx);
+        });
+        cx.run_until_parked();
+        let last = cx.debug_bounds("i-xshell").expect("Xshell");
+        assert!(
+            last.right() <= px(480.0) && last.bottom() <= px(300.0),
+            "{last:?}"
+        );
     }
 }
 

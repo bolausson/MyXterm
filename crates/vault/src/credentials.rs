@@ -86,6 +86,43 @@ impl Credential {
         scope_allows(&self.hosts, host)
     }
 
+    /// Why the vault would not release it for `to` ([`CredentialStore::release_to`] uses the same rules).
+    pub fn refusal(&self, to: &Destination<'_>) -> Option<Refusal> {
+        refusal(&self.hosts, self.allow_unencrypted, to)
+    }
+
+    /// Whether a record with this scope and a secret of `secret` bytes fits in one OS credential: a new keychain
+    /// password whose host list is still growing. ([`CredentialStore::add`] refuses what doesn't fit.)
+    pub fn fits(&self, secret: usize) -> bool {
+        let text = |s: &String| 2 + s.len();
+        let user = self.username.as_ref().map_or(0, text);
+        let hosts: usize = self.hosts.iter().map(text).sum();
+        // Magic, kind, user flag, number of hosts, the longest form's source and flags, length of the secret.
+        let fixed = 4 + 1 + 1 + 2 + 2 + 4;
+        self.hosts.len() <= MAX_HOSTS && fixed + user + hosts + secret <= MAX_RECORD
+    }
+
+    /// Whether this can be a credential with `secret` in it, whatever the store says.
+    pub fn check(&self, secret: &Secret) -> Result<()> {
+        check_credential_secret(secret)?;
+        // A new one gets its id when it is stored.
+        let id = if self.id.is_empty() {
+            "c-new"
+        } else {
+            &self.id
+        };
+        let c = Credential {
+            id: id.into(),
+            ..self.clone()
+        };
+        c.validate()?;
+        if self.fits(secret.len()) {
+            Ok(())
+        } else {
+            Err(Error::Invalid("too much for one OS credential".into()))
+        }
+    }
+
     fn index_entry(&self) -> IndexEntry {
         IndexEntry {
             id: self.id.clone(),
@@ -192,6 +229,35 @@ pub struct Destination<'a> {
     pub exact_scope: bool,
 }
 
+/// Which rule keeps a credential from a [`Destination`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// Its scope doesn't name the host.
+    Host,
+    /// Any host is not enough for a PROD session.
+    AnyHostToProd,
+    /// It may not be sent unencrypted, or not there.
+    Unencrypted,
+    /// The host must be listed exactly.
+    NotExact,
+}
+
+fn refusal(hosts: &[String], allow_unencrypted: bool, to: &Destination<'_>) -> Option<Refusal> {
+    let host = to.host;
+    if !scope_allows(hosts, host) {
+        return Some(Refusal::Host);
+    }
+    let named = |p: &String| !wildcard_only(p) && host_matches(p, host);
+    if to.prod && !hosts.iter().any(named) {
+        return Some(Refusal::AnyHostToProd);
+    }
+    let exact = hosts.iter().any(|p| exact_pattern(p, host));
+    if !to.encrypted && (to.prod || !allow_unencrypted || !exact) {
+        return Some(Refusal::Unencrypted);
+    }
+    (to.exact_scope && !exact).then_some(Refusal::NotExact)
+}
+
 impl<'a> Destination<'a> {
     /// An encrypted, authenticated channel to a non-PROD session (the legacy `release_for_host` destination).
     pub(crate) fn legacy(host: &'a str) -> Destination<'a> {
@@ -274,6 +340,16 @@ pub fn default_label(username: Option<&str>, host: &str, port: Option<u16>) -> S
     s
 }
 
+/// `label` as a credential may have it: no control characters, and not too long.
+pub fn short_label(label: &str) -> String {
+    let label: String = label
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_LABEL)
+        .collect();
+    label.trim().to_string()
+}
+
 /// A release that passed the cheap, synchronous checks (rejected mark, record, scope, executable identity) and may
 /// now be fetched ([`CredentialStore::fetch`]) and finished ([`CredentialStore::finish_release`]).
 ///
@@ -321,9 +397,11 @@ impl PendingRelease {
     }
 }
 
-const MAX_LABEL: usize = 128;
+/// Characters of a label.
+pub const MAX_LABEL: usize = 128;
 const MAX_USERNAME: usize = 256;
-const MAX_HOSTS: usize = 64;
+/// Host patterns of one credential.
+pub const MAX_HOSTS: usize = 64;
 const MAX_PATTERN: usize = 255;
 /// Largest secret a credential may hold (passwords and passphrases are far smaller; OpenSSH's askpass reader keeps
 /// at most 1023 bytes anyway).
@@ -343,6 +421,11 @@ fn valid_pattern(p: &str) -> bool {
             b.is_ascii_alphanumeric()
                 || matches!(b, b'.' | b'-' | b'_' | b':' | b'[' | b']' | b'%' | b'*')
         })
+}
+
+/// Whether `host` names one host and can be the scope of a credential.
+pub fn is_exact_host(host: &str) -> bool {
+    !host.contains('*') && valid_pattern(host)
 }
 
 fn scope_allows(hosts: &[String], host: &str) -> bool {
@@ -971,32 +1054,27 @@ impl<S: SecretStore> CredentialStore<S> {
             return Err(Error::Rejected(id.to_string()));
         }
         let (entry, rec) = self.record(id)?;
-        if !scope_allows(&rec.hosts, host) {
-            return Err(Error::HostNotAllowed {
-                id: id.to_string(),
-                host: host.to_string(),
-            });
-        }
-        let exact = rec.hosts.iter().any(|p| exact_pattern(p, host));
-        if to.prod
-            && !rec
-                .hosts
-                .iter()
-                .any(|p| !wildcard_only(p) && host_matches(p, host))
-        {
-            return Err(Error::AnyHostToProd(id.to_string()));
-        }
-        if !to.encrypted && (to.prod || !rec.allow_unencrypted || !exact) {
-            return Err(Error::Unencrypted {
-                id: id.to_string(),
-                prod: to.prod,
-            });
-        }
-        if to.exact_scope && !exact {
-            return Err(Error::ScopeNotExact {
-                id: id.to_string(),
-                host: host.to_string(),
-            });
+        match refusal(&rec.hosts, rec.allow_unencrypted, to) {
+            None => {}
+            Some(Refusal::Host) => {
+                return Err(Error::HostNotAllowed {
+                    id: id.to_string(),
+                    host: host.to_string(),
+                });
+            }
+            Some(Refusal::AnyHostToProd) => return Err(Error::AnyHostToProd(id.to_string())),
+            Some(Refusal::Unencrypted) => {
+                return Err(Error::Unencrypted {
+                    id: id.to_string(),
+                    prod: to.prod,
+                });
+            }
+            Some(Refusal::NotExact) => {
+                return Err(Error::ScopeNotExact {
+                    id: id.to_string(),
+                    host: host.to_string(),
+                });
+            }
         }
         let executable = match &rec.source {
             Some(src) => {
@@ -1090,19 +1168,13 @@ impl<S: SecretStore> CredentialStore<S> {
     /// one exact name (a `*` would widen the scope) and never creates an any-host credential. Returns the new id.
     pub fn remember(&mut self, r: &Remember<'_>, secret: &Secret) -> Result<String> {
         let host = r.host.trim();
-        if host.is_empty() || host.contains('*') || !valid_pattern(host) {
+        if !is_exact_host(host) {
             return Err(Error::Invalid(format!(
                 "`{}` isn't one exact host name, so it can't be the scope of a remembered password",
                 host.escape_debug()
             )));
         }
-        let label: String = r
-            .label
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(MAX_LABEL)
-            .collect();
-        let mut c = Credential::new(label.trim(), Kind::Password);
+        let mut c = Credential::new(&short_label(r.label), Kind::Password);
         c.username = r
             .username
             .map(str::trim)
@@ -1447,6 +1519,48 @@ mod tests {
         fn delete(&self, id: &str) -> Result<bool> {
             self.inner.delete(id)
         }
+    }
+
+    /// [`Credential::fits`] says yes only to what [`CredentialStore::add`] takes, and is not far off.
+    #[test]
+    fn fits_agrees_with_what_is_stored() {
+        let mut c = Credential::new("l", Kind::Password);
+        c.username = Some("ops".into());
+        for secret in [1, 40, MAX_SECRET] {
+            c.hosts.clear();
+            loop {
+                c.hosts.push(format!("{:0>50}", c.hosts.len()));
+                let r = Record {
+                    kind: c.kind,
+                    username: c.username.clone(),
+                    hosts: c.hosts.clone(),
+                    source: None,
+                    allow_unencrypted: false,
+                    secret: Secret::new(vec![b'x'; secret]),
+                };
+                let taken = r.encode_checked().is_ok();
+                let fits = c.fits(secret);
+                assert!(taken || !fits, "{} hosts", c.hosts.len());
+                if !fits {
+                    let spare = MAX_RECORD.abs_diff(r.encode().len());
+                    assert!(spare < 60, "{spare}");
+                    break;
+                }
+            }
+        }
+        let secret = |n: usize| Secret::new(vec![b'x'; n]);
+        c.hosts = vec!["web1".into()];
+        assert!(
+            c.check(&secret(8)).is_ok(),
+            "not stored yet, so without an id"
+        );
+        assert!(c.check(&secret(0)).is_err() && c.check(&secret(MAX_SECRET + 1)).is_err());
+        c.username = Some("u".repeat(MAX_USERNAME + 1));
+        assert!(c.check(&secret(8)).is_err());
+        assert_eq!(
+            short_label(&format!(" a\n{}", "b".repeat(300))).len(),
+            MAX_LABEL - 1
+        );
     }
 
     #[test]

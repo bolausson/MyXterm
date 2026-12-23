@@ -4324,13 +4324,16 @@ dependencies = [
 name = "myxterm-sessions"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "idna",
  "myxterm-alloc-count",
  "myxterm-paths",
  "quick-xml",
  "serde",
+ "sha2 0.10.9",
  "toml 0.9.12+spec-1.1.0",
  "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -4347,6 +4350,7 @@ dependencies = [
  "myxterm-alloc-count",
  "myxterm-paths",
  "myxterm-ssh",
+ "rsa",
  "russh",
  "russh-sftp",
  "rustix",

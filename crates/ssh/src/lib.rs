@@ -36,6 +36,7 @@ mod error;
 mod forward;
 pub mod keys;
 mod known_hosts;
+pub mod nsssh;
 mod paths;
 pub mod proxy;
 pub mod x11;

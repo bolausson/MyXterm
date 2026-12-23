@@ -278,6 +278,9 @@ pub struct Settings {
     /// still ask (UI_SPEC §5).
     #[serde(default = "yes")]
     pub confirm_close_live: bool,
+    /// Opening a saved session that is open already opens it in another tab instead of going to its tab.
+    #[serde(default)]
+    pub open_in_new_tab: bool,
     /// "Ctrl+C copies the selection" (TERM-127, Windows Terminal style; Windows and Linux). Off by default. On: Ctrl+C
     /// with a selection copies it and sends nothing, so the next Ctrl+C interrupts; never in a PROD pane.
     #[serde(default)]
@@ -603,6 +606,7 @@ impl Default for Settings {
             mouse_paste: MousePaste::Off,
             ctrl_page_switches_tabs: true,
             confirm_close_live: true,
+            open_in_new_tab: false,
             ctrl_c_copies: false,
             ctrl_v_pastes: false,
             rdp_clipboard: true,
@@ -1090,6 +1094,17 @@ mod tests {
         assert!(!s.confirm_close_live);
         let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
         assert!(!back.confirm_close_live);
+    }
+
+    /// An open session is shown, not opened twice, unless the user wants that; an older file keeps the default.
+    #[test]
+    fn sessions_open_once_by_default_and_the_choice_round_trips() {
+        assert!(!Settings::default().open_in_new_tab);
+        let s: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(!s.open_in_new_tab);
+        let s: Settings = toml::from_str("open_in_new_tab = true").expect("on");
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert!(back.open_in_new_tab);
     }
 
     /// Discussion #90: copy on select and mouse paste are opt-in on every OS and round-trip.

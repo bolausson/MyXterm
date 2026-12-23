@@ -811,8 +811,6 @@ pub struct RdpView {
     /// "Update the saved password": shown instead of Remember while the saved credential is marked refused (the
     /// password was changed on the server). Ticked by default, except on PROD.
     update_saved: bool,
-    /// Saved sessions that use the session's credential (said on the card when more than one).
-    credential_users: usize,
     pending_remember: Option<PendingRemember>,
     /// When this connection's password may be read (see [`PasswordGate`]).
     gate: PasswordGate,
@@ -992,7 +990,19 @@ pub fn tab_title<'a>(
     }
 }
 
+/// How the "Update the saved password" box starts after the server refused it.
+fn update_starts_ticked(prod: bool, sessions: usize) -> bool {
+    use myxterm_vault::remember::{update_ticked, update_ticked_shared};
+    update_ticked_shared(update_ticked(prod), sessions)
+}
+
 impl RdpView {
+    /// Saved sessions that use this one's credential now.
+    fn sessions_using_it(&self) -> usize {
+        let id = self.credential.as_ref().map(|c| c.0.as_str());
+        id.map_or(0, crate::vault_io::sessions_using)
+    }
+
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
@@ -1080,8 +1090,7 @@ impl RdpView {
             use_credential: credential.is_some() && !refused,
             saved,
             remember: false,
-            update_saved: refused && myxterm_vault::remember::update_ticked(prod),
-            credential_users,
+            update_saved: refused && update_starts_ticked(prod, credential_users),
             pending_remember: None,
             gate: PasswordGate::new(Source::Typed),
             connect_user: String::new(),
@@ -2149,7 +2158,7 @@ impl RdpView {
         // A credential refused by a server in this run (maybe in another tab) is never released: type the new one.
         if self.use_credential && self.refused_credential().is_some() {
             self.use_credential = false;
-            self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+            self.update_saved = update_starts_ticked(self.prod, self.sessions_using_it());
             // The card now says it was refused and shows the password field.
             self.focus_field = true;
             cx.notify();
@@ -2856,7 +2865,8 @@ impl RdpView {
                     {
                         crate::ssh_tab::mark_rejected(id);
                         self.use_credential = false;
-                        self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+                        self.update_saved =
+                            update_starts_ticked(self.prod, self.sessions_using_it());
                         let note = tr!(
                             "The server rejected the saved credential “{label}”: it won't be used again until it is updated. Reconnect and type the new password: the card offers to update the saved one.",
                             label = label
@@ -3554,7 +3564,7 @@ impl RdpView {
                     |this, _| this.update_saved = !this.update_saved,
                     cx,
                 ));
-                if let Some(n) = myxterm_vault::remember::shared_text(self.credential_users) {
+                if let Some(n) = myxterm_vault::remember::shared_text(self.sessions_using_it()) {
                     body = body.child(Self::note(
                         tr!(
                             "It is {n}: all of them sign in with the new password.",

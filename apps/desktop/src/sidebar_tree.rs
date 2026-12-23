@@ -135,6 +135,8 @@ pub(super) struct TreeState {
     /// (review M7); the sheet shows them under the draft. `None` in English and for a reviewed translation.
     pub confirm_original: Option<(String, Vec<String>)>,
     pub confirm_focus: FocusHandle,
+    /// The question's lines scroll when the window is too low for them.
+    pub confirm_scroll: crate::page_scroll::PageScroll,
     /// The inline create / rename row.
     pub edit: Option<TreeEdit>,
     /// Undoable tree operations, oldest first.
@@ -185,6 +187,7 @@ impl TreeState {
             confirm: None,
             confirm_original: None,
             confirm_focus: cx.focus_handle(),
+            confirm_scroll: crate::page_scroll::PageScroll::new(),
             edit: None,
             undo: Vec::new(),
             undo_seq: 0,
@@ -793,6 +796,11 @@ impl Workspace {
                 self.menu = None;
                 self.open_tree_selection_split(key == "h", window, cx);
             }
+            // The row says "Go to its open tab" then.
+            "t" if self.opens_another(&e, cx) => {
+                self.menu = None;
+                self.show_open(&e, window, cx);
+            }
             "c" | "t" => {
                 self.menu = None;
                 self.open_entry(&e, key == "t", window, cx);
@@ -903,6 +911,8 @@ impl Workspace {
         self.menu = None;
         self.tree.confirm = Some(confirm);
         self.tree.confirm_original = None;
+        let top = gpui::Point::default();
+        self.tree.confirm_scroll.handle.set_offset(top);
         window.focus(&self.tree.confirm_focus, cx);
         cx.notify();
     }
@@ -962,7 +972,7 @@ impl Workspace {
                 } => self.open_split_now(&terminals, &desktops, shared, move_open, window, cx),
                 ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
-                ConfirmAction::Import(p) => self.finish_import(*p, cx),
+                ConfirmAction::Import(p) => self.import_confirmed(*p, window, cx),
             }
         }
         cx.notify();
@@ -978,7 +988,16 @@ impl Workspace {
         let prod = conf.prod > 0;
         let at = conf.at;
         let alt = conf.alt.clone();
-        let mut body = div().flex().flex_col().gap_1();
+        // Many lines scroll: the buttons stay in the window.
+        let mut body = div()
+            .id("tree-confirm-lines")
+            .min_h_0()
+            .overflow_y_scroll()
+            // Room for the scroll bar.
+            .pr(px(10.0))
+            .flex()
+            .flex_col()
+            .gap_1();
         for l in &conf.lines {
             body = body.child(div().text_color(c(color::TEXT_SECONDARY)).child(l.clone()));
         }
@@ -998,6 +1017,11 @@ impl Workspace {
                         .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
                                 "escape" => ws.close_confirm(Stop::Cancel, window, cx),
+                                k @ ("up" | "down" | "pageup" | "pagedown") => {
+                                    let down = k.ends_with("down");
+                                    ws.tree.confirm_scroll.step(down, k.starts_with("page"));
+                                    cx.notify();
+                                }
                                 k @ ("tab" | "left" | "right") => {
                                     let back =
                                         k == "left" || (k == "tab" && ev.keystroke.modifiers.shift);
@@ -1020,6 +1044,7 @@ impl Workspace {
                         }))
                         .w(px(480.0))
                         .max_w(gpui::relative(0.92))
+                        .max_h(gpui::relative(0.92))
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
@@ -1044,7 +1069,11 @@ impl Workspace {
                                 .when(prod, |d| d.child(env_plate("prod", true)))
                                 .child(conf.title.clone()),
                         )
-                        .child(body)
+                        .child(
+                            self.tree
+                                .confirm_scroll
+                                .wrap_in(div().w_full().min_h_0().flex().flex_col(), body),
+                        )
                         .when_some(original, |d, (title, lines)| {
                             d.child(
                                 div()
@@ -1687,9 +1716,14 @@ impl Workspace {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |ws, ev: &MouseDownEvent, window, cx| {
+                    // A third quick click belongs to the double-click that opened the session: it neither opens it
+                    // again nor takes the keyboard from its tab.
+                    if ev.click_count > 2 && !secondary(&ev.modifiers) {
+                        return window.prevent_default();
+                    }
                     ws.click_select(i, &ev.modifiers);
                     window.focus(&ws.tree.focus, cx);
-                    if ev.click_count >= 2 && !secondary(&ev.modifiers) {
+                    if ev.click_count == 2 && !secondary(&ev.modifiers) {
                         ws.open_selected(ev.modifiers.shift, window, cx);
                         // Opening is the user's act, so the opened tab keeps the keyboard (BUG-078). The list's
                         // `track_focus` runs after this row's handler in the same mouse-down and would take focus

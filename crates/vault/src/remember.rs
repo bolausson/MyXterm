@@ -15,7 +15,8 @@
 //!
 //! "Update the saved password" (the password was changed on the server): when a session's **own** stored password
 //! was refused by the server, the next password card offers to replace it instead of remembering a new one:
-//! - ticked by default ([`update_ticked`]), except on PROD, where nothing is written without the user's own tick;
+//! - ticked by default ([`update_ticked`]), except on PROD, where nothing is written without the user's own tick, and
+//!   for a password other sessions use, too ([`update_ticked_shared`]);
 //! - the typed secret is held in one [`HeldUpdate`] and written only after a successful sign-in with it, into the
 //!   **same** credential ([`replace_password`]: same id, so every session using it gets the new password); its
 //!   rejected mark goes with the old secret. A failed sign-in stores nothing. No credential is ever created here,
@@ -32,6 +33,12 @@ pub const DEFAULT_TICKED: bool = false;
 /// PROD session (nothing is written there without the user's own tick).
 pub fn update_ticked(prod: bool) -> bool {
     !prod
+}
+
+/// The same for a credential that `sessions` saved sessions use, `ticked` being [`update_ticked`]: a password that was
+/// changed on one server is not sent to the others unless the user says so.
+pub fn update_ticked_shared(ticked: bool, sessions: usize) -> bool {
+    ticked && sessions <= 1
 }
 
 /// The card's line when the saved password was refused: plain words, and the login it was for.
@@ -702,6 +709,10 @@ mod tests {
 
     #[test]
     fn update_texts_and_default_tick() {
+        for (sessions, want) in [(0, true), (1, true), (2, false), (64, false)] {
+            assert_eq!(update_ticked_shared(true, sessions), want, "{sessions}");
+            assert!(!update_ticked_shared(false, sessions));
+        }
         assert!(update_ticked(false));
         assert!(
             !update_ticked(true),

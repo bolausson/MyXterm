@@ -16,6 +16,13 @@ pub struct Cmd {
     pub action: fn() -> Box<dyn gpui::Action>,
     /// Shown in its menu. `false`: palette only (a menu is at its 12-row cap).
     pub menu: bool,
+    /// In the menu's "Import from" submenu, under this product name, instead of a row of its own (`menu` is `false`).
+    pub import: Option<&'static str>,
+}
+
+/// The title of the submenu of [`Cmd::import`] commands.
+pub fn import_title() -> &'static str {
+    tr!(ctx = "menu title", "Import from")
 }
 
 /// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
@@ -66,6 +73,7 @@ pub fn commands() -> Vec<Cmd> {
                 shortcut: $short,
                 action: || Box::new($action),
                 menu: true,
+                import: None,
             }
         };
     }
@@ -75,6 +83,15 @@ pub fn commands() -> Vec<Cmd> {
             Cmd {
                 menu: false,
                 ..c!($($t)*)
+            }
+        };
+    }
+    // In the "Import from" submenu under this product name.
+    macro_rules! i {
+        ($name:literal, $($t:tt)*) => {
+            Cmd {
+                import: Some($name),
+                ..p!($($t)*)
             }
         };
     }
@@ -153,7 +170,8 @@ pub fn commands() -> Vec<Cmd> {
             "⇧F10",
             SessionActions
         ),
-        c!(
+        i!(
+            "MobaXterm", // l10n: not-ui product name
             "a-imp-moba",
             SESSION,
             "import",
@@ -161,7 +179,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ImportMobaXterm
         ),
-        c!(
+        i!(
+            "PuTTY", // l10n: not-ui product name
             "a-imp-putty",
             SESSION,
             "import",
@@ -169,13 +188,23 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ImportPutty
         ),
-        c!(
+        i!(
+            "SecureCRT", // l10n: not-ui product name
             "a-imp-crt",
             SESSION,
             "import",
             tr!("Import from SecureCRT…"),
             "",
             ImportSecureCrt
+        ),
+        i!(
+            "Xshell", // l10n: not-ui product name
+            "a-imp-xshell",
+            SESSION,
+            "import",
+            tr!("Import from Xshell…"),
+            "",
+            ImportXshell
         ),
         c!(
             "a-reconnect",
@@ -1769,9 +1798,17 @@ mod tests {
             "every menu has commands, in menu-bar order"
         );
         for m in MENUS {
-            let n = cmds.iter().filter(|c| c.section == m && c.menu).count();
+            let rows = cmds.iter().filter(|c| c.section == m && c.menu).count();
+            let sub = cmds.iter().any(|c| c.section == m && c.import.is_some());
+            let n = rows + usize::from(sub);
             assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
         }
+        // One submenu, in one piece, with every program.
+        let at = |c: &Cmd| c.import.is_some() && c.section == SESSION && !c.menu;
+        let first = cmds.iter().position(at).expect("imports");
+        let names: Vec<_> = cmds[first..].iter().map_while(|c| c.import).collect();
+        assert_eq!(names, ["MobaXterm", "PuTTY", "SecureCRT", "Xshell"]);
+        assert_eq!(cmds.iter().filter(|c| c.import.is_some()).count(), 4);
         for c in &cmds {
             assert!(
                 c.label.chars().count() <= 28,

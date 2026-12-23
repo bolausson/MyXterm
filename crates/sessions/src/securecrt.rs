@@ -146,7 +146,17 @@ pub fn parse_ini_dir(dir: &Path) -> Result<Import, ImportError> {
         dir.to_path_buf()
     };
     let mut b = Builder::default();
-    walk(&mut b, &root, &mut Vec::new())?;
+    walk(
+        &mut b,
+        &root,
+        &mut Vec::new(),
+        ".ini",
+        &is_metadata,
+        &mut |b, folder, stem, text| {
+            let (fields, password) = ini_fields(text);
+            session(b, folder, stem, &fields, password);
+        },
+    )?;
     Ok(b.finish())
 }
 
@@ -340,7 +350,19 @@ fn ini_line(raw: &str) -> Option<(char, &str, &str)> {
     Some((kind.to_ascii_uppercase(), key, value))
 }
 
-fn walk(b: &mut Builder, dir: &Path, folder: &mut Vec<String>) -> Result<(), ImportError> {
+/// What [`walk`] calls for each session file: folder path, file name without the extension, decoded text.
+pub(crate) type OnSession<'a> = &'a mut dyn FnMut(&mut Builder, &[String], &str, &str);
+
+/// Reads every `ext` file (`.ini`, any case) below `dir`, sub-folders included, in name order, except those `skip`
+/// (folder path, file name without the extension) says are not sessions.
+pub(crate) fn walk(
+    b: &mut Builder,
+    dir: &Path,
+    folder: &mut Vec<String>,
+    ext: &str,
+    skip: &dyn Fn(&[String], &str) -> bool,
+    on_session: OnSession<'_>,
+) -> Result<(), ImportError> {
     let rd = std::fs::read_dir(dir).map_err(|e| ImportError::Io(dir.to_path_buf(), e))?;
     let mut names = Vec::new();
     for ent in rd {
@@ -381,9 +403,13 @@ fn walk(b: &mut Builder, dir: &Path, folder: &mut Vec<String>) -> Result<(), Imp
                 continue;
             }
             folder.push(fname.to_string());
-            let r = walk(b, &path, folder);
+            let r = walk(b, &path, folder, ext, skip, on_session);
             folder.pop();
-            r?;
+            if let Err(e) = r
+                && b.admit()
+            {
+                b.skip(fname, "malformed", format!("the folder can't be read: {e}"));
+            }
             continue;
         }
         if !meta.is_file() {
@@ -391,29 +417,26 @@ fn walk(b: &mut Builder, dir: &Path, folder: &mut Vec<String>) -> Result<(), Imp
         }
         let Some(stem) = fname
             .len()
-            .checked_sub(4)
-            .filter(|&i| fname.is_char_boundary(i) && fname[i..].eq_ignore_ascii_case(".ini"))
+            .checked_sub(ext.len())
+            .filter(|&i| fname.is_char_boundary(i) && fname[i..].eq_ignore_ascii_case(ext))
             .map(|i| &fname[..i])
         else {
             continue;
         };
-        if is_metadata(folder, stem) {
+        if skip(folder, stem) {
             continue;
         }
         if !b.admit() {
             return Ok(());
         }
         match read_bounded(&path, MAX_SESSION_FILE_BYTES) {
-            Ok(Some(bytes)) => {
-                let (fields, password) = ini_fields(&decode_text(&bytes));
-                session(b, folder, stem, &fields, password);
-            }
+            Ok(Some(bytes)) => on_session(b, folder, stem, &decode_text(&bytes)),
             Ok(None) => b.skip(
                 stem,
                 "malformed",
                 "session file is larger than 1 MiB and was ignored".into(),
             ),
-            Err(e) => return Err(ImportError::Io(path, e)),
+            Err(e) => b.skip(stem, "malformed", format!("the file can't be read: {e}")),
         }
     }
     Ok(())

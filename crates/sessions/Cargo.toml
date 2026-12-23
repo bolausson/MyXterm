@@ -16,6 +16,10 @@ quick-xml = { version = "0.41", default-features = false }
 # Web sessions (PROTO-008, review M7): the WHATWG URL parser and its IDNA crate, both already in the graph through GPUI.
 url = "2.5"
 idna = "1.1"
+# Saved passwords of Xshell sessions (SESS-121), all already in the graph.
+base64 = "0.22"
+sha2 = "0.10"
+zeroize = { version = "1.7", features = ["alloc"] }
 
 [dev-dependencies]
 myxterm-alloc-count = { path = "../alloc-count" }

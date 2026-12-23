@@ -6,6 +6,14 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 
 ## [Unreleased]
 
+### Added
+- **Import from Xshell (SESS-121)**: Session > Import from > Xshell (also behind Import on the Hosts page and in the command box) reads the `.xsh` files of Xshell's Sessions folder and keeps the folder tree. SSH and RDP sessions come in with host, port, user, description, keepalive, agent forwarding and port forwards (local and SOCKS, on this computer only). The question before the import names what comes along and what does not: login scripts, proxies and X11 forwarding are left out, other session types are skipped. On Windows agent forwarding is left out too, because the built-in SSH engine doesn't have it yet. SSH keys that the sessions use can be copied from Xshell's key store to `~/.ssh` in the same go: as OpenSSH keys, as they are (a key with a passphrase keeps it) or with one new passphrase for all, and never over an existing file. Passwords saved in the sessions come along if you type Xshell's master password in the last step: they go to the system's credential store, one credential per user and password, each for its own servers only; the master password is not stored. Importing the same folder again adds what is new and offers saved sessions the key or password they still lack. Worked out from session files of Xshell 7.1, 8.0 and 8.1; covered by automated tests, not yet checked by hand.
+- **All saved logins in the session editor, in a list you can search (VAULT-101)**: "Sign in with" is a field now that opens a list; type on it and it filters at once, by name, user and every server a login is for. Logins for the typed server come first. Before, only the first 12 were shown. A login saved for other servers says that its password isn't sent to this one, and can be allowed for it there. The proxy's password uses the same list.
+- **Settings > Workspaces: Open sessions in a new tab (SESS-104)**: off by default. On, opening a session that is open already opens it once more, in a new tab, instead of going to its tab; in its menu, "Connect in a new tab" becomes "Go to its open tab". A session whose connection ended still goes on in its own tab; serial, VNC and web sessions are never open twice at the same time.
+
+### Changed
+- **A saved password that several sessions use is replaced only if you say so (VAULT-101)**: after a server refused it, the box "Update the saved password" starts unticked then, as it does in PROD sessions. Until now the new password replaced the old one for all of them, on other servers, too.
+
 ## [0.1.5] - 2026-12-20
 
 ### Added

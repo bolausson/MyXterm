@@ -17,6 +17,8 @@ pub mod securecrt;
 pub mod ssh_config;
 pub mod web;
 pub mod workspaces;
+pub mod xshell;
+pub mod xshell_passwords;
 
 pub use agent_class::{EnvClass, LabelState, agent_class};
 
@@ -1720,6 +1722,48 @@ impl Store {
         Ok(true)
     }
 
+    /// Sets the key file of the sessions in `files` (id, path) that have none, in one write. All others stay as they
+    /// are. Returns how many changed. A key is tried before a saved password: whether a session with a credential
+    /// should get one is the caller's decision.
+    pub fn set_missing_keys(&mut self, files: &[(String, String)]) -> Result<usize, Error> {
+        self.set_missing(files, |e| &mut e.identity_file)
+    }
+
+    /// The same for the credential of sessions that have none: `credentials` holds (id, credential id).
+    pub fn set_missing_credentials(
+        &mut self,
+        credentials: &[(String, String)],
+    ) -> Result<usize, Error> {
+        self.set_missing(credentials, |e| &mut e.credential)
+    }
+
+    fn set_missing(
+        &mut self,
+        values: &[(String, String)],
+        field: impl Fn(&mut Entry) -> &mut Option<String>,
+    ) -> Result<usize, Error> {
+        self.writable()?;
+        let before = self.entries.clone();
+        let values: std::collections::HashMap<&str, &String> =
+            values.iter().map(|(id, v)| (id.as_str(), v)).collect();
+        let mut changed = 0;
+        for e in &mut self.entries {
+            if let (Some(value), None) = (values.get(e.id.as_str()), &*field(e)) {
+                *field(e) = Some(value.to_string());
+                changed += 1;
+            }
+        }
+        if changed > 0 {
+            self.revision = next_revision();
+            if let Err(e) = self.save() {
+                self.entries = before;
+                self.adopt_disk();
+                return Err(e);
+            }
+        }
+        Ok(changed)
+    }
+
     /// Copies a session as "<name> (copy)" next to the original. Returns the new id.
     pub fn duplicate(&mut self, id: &str) -> Result<Option<String>, Error> {
         let Some(mut e) = self.get(id).cloned() else {
@@ -2396,6 +2440,32 @@ mod tests {
             s.add(e).expect("add");
         }
         s
+    }
+
+    #[test]
+    fn credentials_are_added_only_where_there_is_none() {
+        let dir = std::env::temp_dir().join(format!("myxterm-cred-{}", std::process::id()));
+        let file = dir.join("sessions.toml");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut s = Store::load(&file).unwrap();
+        let mut add = |credential: Option<&str>| {
+            let e = Entry {
+                name: "s".into(),
+                host: "192.0.2.1".into(),
+                credential: credential.map(str::to_string),
+                identity_file: Some("~/.ssh/k".into()),
+                ..Entry::default()
+            };
+            s.add(e).unwrap()
+        };
+        let (none, own) = (add(None), add(Some("c-own")));
+        let new = [&none, &own].map(|id| (id.clone(), "c-new".to_string()));
+        assert_eq!(s.set_missing_credentials(&new).unwrap(), 1);
+        let s = Store::load(&file).unwrap();
+        let got = |id: &str| s.get(id).unwrap().credential.clone();
+        assert_eq!(got(&none).as_deref(), Some("c-new"), "also with a key");
+        assert_eq!(got(&own).as_deref(), Some("c-own"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

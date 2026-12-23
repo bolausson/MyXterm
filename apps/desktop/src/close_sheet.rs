@@ -234,6 +234,8 @@ pub(crate) struct Sharing {
     /// AI agent commands connecting or running: quitting disconnects them, and the command may keep running on the
     /// host (review 3e S10; design 6.2).
     pub agents_running: usize,
+    /// Passwords of an import are being put in the secret store: the rest would have to be imported again.
+    pub passwords: bool,
 }
 
 impl Sharing {
@@ -245,6 +247,7 @@ impl Sharing {
             && self.tunnels == 0
             && self.agents_waiting == 0
             && self.agents_running == 0
+            && !self.passwords
     }
 
     /// "the Files panel, Commander “x” and 2 transfers in progress": what stops, in one phrase.
@@ -306,6 +309,9 @@ impl Sharing {
                 one = "{n} AI agent command running (disconnected; it may keep running on the host)",
                 other = "{n} AI agent commands running (disconnected; they may keep running on the host)"
             ));
+        }
+        if self.passwords {
+            parts.push(tr!(safety, "storing the imported passwords").to_owned());
         }
         and_list(parts)
     }
@@ -619,6 +625,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn quitting_while_passwords_are_stored_asks() {
+        let work = Sharing {
+            passwords: true,
+            ..Sharing::default()
+        };
+        assert!(!work.is_empty());
+        let s = quit_sheet(&[], 0, &work);
+        assert!(
+            s.body.contains("storing the imported passwords"),
+            "{}",
+            s.body
+        );
+    }
+
     /// Issue #360 T8/T10: a closing ADMIN shell is named on the sheet (tag and words); it never makes the sheet a
     /// PROD sheet.
     #[test]
@@ -862,6 +883,7 @@ mod tests {
             tunnels: 0,
             agents_waiting: 0,
             agents_running: 0,
+            passwords: false,
         };
         let s = disconnect_sheet("db", &[ssh("db", "pg@db", None, Some("prod"))], &sharing);
         assert_eq!(s.title, "Disconnect \u{201c}db\u{201d} (PROD)?");

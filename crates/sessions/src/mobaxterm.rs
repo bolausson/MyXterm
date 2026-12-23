@@ -626,8 +626,14 @@ fn gateway_chain(hosts: &str, ports: &str, users: &str) -> Result<Option<String>
     Ok(Some(hops.join(",")))
 }
 
-/// `moba:` + 64-bit FNV-1a of folder path and name: identical across imports, so re-importing finds duplicates.
+/// `moba:` + [`path_hash`]: identical across imports, so re-importing finds duplicates.
 fn stable_id(folder: &[String], name: &str) -> String {
+    format!("moba:{:016x}", path_hash(folder, name))
+}
+
+/// 64-bit FNV-1a of folder path and name, for entry ids. Ids go to settings, workspace files and AI agents, which never
+/// get an address: none goes in here, not even hashed (an IPv4 address is found again by trying all of them).
+pub(crate) fn path_hash(folder: &[String], name: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |bytes: &[u8]| {
         for &b in bytes {
@@ -641,7 +647,7 @@ fn stable_id(folder: &[String], name: &str) -> String {
     }
     eat(&[0x1e]);
     eat(name.as_bytes());
-    format!("moba:{h:016x}")
+    h
 }
 
 /// Safe for the import summary: control characters replaced, at most [`MAX_DISPLAY_NAME`] chars.
