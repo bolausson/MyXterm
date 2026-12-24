@@ -569,6 +569,9 @@ pub(crate) struct FileConn {
     pub test_downloads: Vec<TestDownload>,
     #[cfg(test)]
     pub test_previews: std::cell::RefCell<Vec<(String, u64)>>,
+    /// Answers to questions about files that exist already (UI tests).
+    #[cfg(test)]
+    pub test_answers: Vec<ConflictChoice>,
     _task: Task<()>,
 }
 
@@ -612,6 +615,8 @@ impl FileConn {
             test_downloads: Vec::new(),
             #[cfg(test)]
             test_previews: Default::default(),
+            #[cfg(test)]
+            test_answers: Vec::new(),
             _task: Task::ready(()),
         };
         c.connect(cx);
@@ -649,6 +654,7 @@ impl FileConn {
             test_downloads: Vec::new(),
             #[cfg(test)]
             test_previews: Default::default(),
+            test_answers: Vec::new(),
             _task: Task::ready(()),
         }
     }
@@ -1113,6 +1119,8 @@ impl FileConn {
 
     /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3).
     pub(crate) fn resolve(&mut self, id: u64, choice: ConflictChoice, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        self.test_answers.push(choice);
         let all =
             self.transfers.apply_all && !(self.is_prod() && choice == ConflictChoice::Overwrite);
         if let Some(f) = &self.client {

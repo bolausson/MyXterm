@@ -707,23 +707,46 @@ pub(crate) fn nav_key(key: &str, shift: bool) -> NavKey {
     }
 }
 
+/// What a key press on a card asks for. `None`: nothing. The rest of a key that is held presses no button: it may have gone
+/// down before the card came up, or have pressed one already.
+pub(crate) fn card_key(ev: &KeyDownEvent) -> Option<NavKey> {
+    let k = &ev.keystroke;
+    let key = nav_key(k.key.as_str(), k.modifiers.shift);
+    let presses = matches!(key, NavKey::Press | NavKey::Cancel);
+    (!(ev.is_held && presses)).then_some(key)
+}
+
+/// Where the keyboard is while a card is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeysAt {
+    /// In the terminal or somewhere else in the window.
+    Elsewhere,
+    /// On the Files list: Tab and Esc are for the card, all other keys for the list.
+    List,
+    Card,
+}
+
 /// The key hint under a card. The keys work only while the keyboard is on the card or the Files list (a card never
 /// takes it from the terminal), so otherwise the hint says how to get them (S8.05).
-pub(crate) fn card_hint_text(prod: bool, keys_here: bool) -> &'static str {
-    match (keys_here, prod) {
-        (false, _) => {
+pub(crate) fn card_hint_text(prod: bool, keys: KeysAt) -> &'static str {
+    match (keys, prod) {
+        (KeysAt::Elsewhere, _) => {
             tr!(
                 safety,
                 "Click the card (or the file list) to answer from the keyboard; Esc is the safe choice."
             )
         }
-        (true, true) => {
+        (KeysAt::List, _) => tr!(
+            safety,
+            "Tab goes to the buttons of this card; Esc is the safe choice."
+        ),
+        (KeysAt::Card, true) => {
             tr!(
                 safety,
                 "Tab to choose, Enter or Space to press; destructive buttons need a second press on PROD. Esc is the safe choice."
             )
         }
-        (true, false) => {
+        (KeysAt::Card, false) => {
             tr!(
                 safety,
                 "Tab or arrows to choose, Enter or Space to press, Esc is the safe choice."
@@ -744,6 +767,19 @@ pub(crate) fn move_selection(selected: Option<usize>, delta: isize, n: usize) ->
         None => n - 1,
     };
     Some(next as usize)
+}
+
+/// Whether a key that arrives `now` was typed for what had the keyboard before a question took it at `came_up`: such a key
+/// answers nothing (as on a sign-in card). It lasts until nobody has typed for half a second. So keys that belong together
+/// answer all or not at all: "left, left, Enter" (Newer only) without its first key would be Overwrite.
+pub(crate) fn typed_ahead(
+    came_up: &mut Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    let ahead = came_up
+        .is_some_and(|t| now.saturating_duration_since(t) < crate::auth_card::TYPE_AHEAD_GRACE);
+    *came_up = ahead.then_some(now);
+    ahead
 }
 
 /// What pressing `action` does: on PROD a destructive button arms first and acts on the second press (B3).
@@ -773,9 +809,12 @@ struct CardNav {
     focus: FocusHandle,
     /// Move focus into the card at the next render, but only if the panel already has it (never steal focus).
     want_focus: bool,
-    /// At the last render the keyboard was on the card or the Files list, so Esc / Enter reach the card (its key
-    /// hint says so only then; otherwise it says to click the card).
-    keys_here: bool,
+    /// Where the keyboard was at the last render: the key hint says what works from there.
+    keys: KeysAt,
+    /// A question that came up by itself took the keyboard at this time.
+    came_up: Option<std::time::Instant>,
+    /// The user has just answered a question here: the next one takes keys at once, because they are meant for it.
+    answered: bool,
 }
 
 /// The permissions dialog: the bits as checkboxes plus an octal field, kept in sync.
@@ -1026,7 +1065,9 @@ impl FilesPanel {
                 armed: None,
                 focus: cx.focus_handle(),
                 want_focus: false,
-                keys_here: false,
+                keys: KeysAt::Elsewhere,
+                came_up: None,
+                answered: false,
             },
             had_list_focus: false,
             leftovers_armed: false,
@@ -1884,7 +1925,9 @@ impl FilesPanel {
         }
         self.had_list_focus = list_now;
         let top = self.top_card(cx);
+        let mut answered = false;
         if self.nav.id != top {
+            answered = std::mem::take(&mut self.nav.answered);
             let had_card_focus = self.nav.focus.is_focused(window);
             // A save found in the background never takes the keyboard (R1 M5, UI_SPEC §6).
             let quiet = matches!(top, Some(CardId::EditSave(_)));
@@ -1906,19 +1949,50 @@ impl FilesPanel {
                     .is_some_and(|c| c.field.focus.is_focused(window))
                 || self.nav.focus.is_focused(window);
             if panel_has_focus {
+                let by_itself =
+                    matches!(self.nav.id, Some(CardId::Conflict(_) | CardId::EditAsk(..)));
+                self.nav.came_up = (by_itself && !answered).then(|| cx.background_executor().now());
                 window.focus(&self.nav.focus, cx);
             }
         }
-        self.nav.keys_here = self.nav.id.is_some()
-            && (self.nav.focus.is_focused(window) || self.list_focus.is_focused(window));
+        self.nav.keys = if self.nav.focus.is_focused(window) {
+            KeysAt::Card
+        } else if self.list_focus.is_focused(window) {
+            KeysAt::List
+        } else {
+            KeysAt::Elsewhere
+        };
     }
 
-    fn card_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// The keyboard of the open card. Tab never arrives as a key press there: outside text fields and lists it is bound to
+    /// the two actions, which would leave the card.
+    fn card_keys(
+        &self,
+        card: gpui::Stateful<gpui::Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        card.track_focus(&self.nav.focus)
+            .on_action(cx.listener(|p, _: &crate::FocusNextControl, window, cx| {
+                p.card_nav(NavKey::Move(1), window, cx)
+            }))
+            .on_action(cx.listener(|p, _: &crate::FocusPrevControl, window, cx| {
+                p.card_nav(NavKey::Move(-1), window, cx)
+            }))
+            .on_key_down(
+                cx.listener(|p, ev: &KeyDownEvent, window, cx| match card_key(ev) {
+                    Some(key) => p.card_nav(key, window, cx),
+                    None => cx.stop_propagation(),
+                }),
+            )
+    }
+
+    fn card_nav(&mut self, key: NavKey, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.nav.id else { return };
         let actions = card_actions(id);
-        let k = &ev.keystroke;
-        match nav_key(k.key.as_str(), k.modifiers.shift) {
+        match key {
             NavKey::Ignored => return,
+            // Typed before anybody can have read the question.
+            _ if typed_ahead(&mut self.nav.came_up, cx.background_executor().now()) => {}
             NavKey::Move(d) => {
                 self.nav.selected = move_selection(self.nav.selected, d, actions.len());
                 self.nav.armed = None;
@@ -1997,6 +2071,7 @@ impl FilesPanel {
             (CardId::EditDiscard(k), _) => self.fc.update(cx, |c, cx| c.edit_keep(k, cx)),
         }
         self.nav.armed = None;
+        self.nav.answered = refocus && matches!(id, CardId::Conflict(_) | CardId::EditAsk(..));
         if refocus {
             window.focus(&self.list_focus, cx);
         }
@@ -2704,6 +2779,8 @@ impl FilesPanel {
             "home" => self.list.select(0),
             "end" => self.list.select(usize::MAX),
             "backspace" => self.go_up(cx),
+            // To the open card. The first Tab only goes there, so no button is pressed that nobody has looked at.
+            "tab" | "shift-tab" if self.nav.id.is_some() => window.focus(&self.nav.focus, cx),
             // A pending card (delete, chmod, conflict) is answered first with its safe button, even though the
             // keyboard is on the list and not on the card (S8.05); Enter never confirms it. Otherwise Esc clears the
             // selection.
@@ -3696,10 +3773,7 @@ impl FilesPanel {
     ) -> gpui::Stateful<gpui::Div> {
         div()
             .id(id)
-            .when(owns, |d| {
-                d.track_focus(&self.nav.focus)
-                    .on_key_down(cx.listener(Self::card_key))
-            })
+            .when(owns, |d| self.card_keys(d, cx))
             .flex_none()
             .mx_1()
             .px(px(8.0))
@@ -3736,7 +3810,7 @@ impl FilesPanel {
         div()
             .text_size(px(11.0))
             .text_color(c(color::TEXT_TERTIARY))
-            .child(card_hint_text(self.is_prod(), self.nav.keys_here))
+            .child(card_hint_text(self.is_prod(), self.nav.keys))
     }
 
     fn delete_row(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
@@ -4846,10 +4920,7 @@ impl FilesPanel {
         let owns = self.nav.id == Some(CardId::Conflict(id));
         let mut d = div()
             .id("conflict-card")
-            .when(owns, |d| {
-                d.track_focus(&self.nav.focus)
-                    .on_key_down(cx.listener(Self::card_key))
-            })
+            .when(owns, |d| self.card_keys(d, cx))
             .mx(px(6.0))
             .my(px(4.0))
             .px(px(8.0))
@@ -6515,11 +6586,19 @@ mod tests {
     #[test]
     fn the_card_hint_says_where_the_keys_work() {
         for prod in [false, true] {
-            assert!(card_hint_text(prod, true).contains("Esc is the safe choice"));
-            let away = card_hint_text(prod, false);
+            for keys in [KeysAt::Card, KeysAt::List] {
+                assert!(card_hint_text(prod, keys).contains("Esc is the safe choice"));
+            }
+            // Enter and the arrows are the list's own there.
+            let list = card_hint_text(prod, KeysAt::List);
+            assert!(
+                !list.contains("Enter") && !list.contains("arrows"),
+                "{list}"
+            );
+            let away = card_hint_text(prod, KeysAt::Elsewhere);
             assert!(away.starts_with("Click the card"), "{away}");
         }
-        assert!(card_hint_text(true, true).contains("second press on PROD"));
+        assert!(card_hint_text(true, KeysAt::Card).contains("second press on PROD"));
     }
 }
 
@@ -6543,8 +6622,13 @@ mod edit_ui_tests {
             div()
                 .size_full()
                 .flex()
+                // As in the window: outside text fields and lists Tab goes to its next control.
+                .key_context("Workspace")
+                .on_action(|_: &crate::FocusNextControl, window, cx| window.focus_next(cx))
+                .on_action(|_: &crate::FocusPrevControl, window, cx| window.focus_prev(cx))
                 .track_focus(&self.focus)
                 .child(self.panel.clone())
+                .child(crate::workspace::focusable(div().id("next-control")))
         }
     }
 
@@ -6964,6 +7048,255 @@ mod edit_ui_tests {
         run(o, &on, FileAct::Rename);
         let renaming = (o.panel).read_with(o.cx, |p, _| p.rename.as_ref().map(|r| r.0.clone()));
         assert_eq!(renaming.as_deref(), Some("c"));
+    }
+
+    /// Presses the keys one by one; the button that each of them selects. The card keeps the keyboard.
+    fn steps(o: &mut Open, steps: &[(&str, Option<usize>)]) {
+        for (key, want) in steps {
+            o.cx.simulate_keystrokes(key);
+            let (at, focus) = o
+                .panel
+                .read_with(o.cx, |p, _| (p.nav.selected, p.nav.focus.clone()));
+            assert_eq!(at, *want, "{key}");
+            assert!(o.cx.update(|window, _| focus.is_focused(window)), "{key}");
+        }
+    }
+
+    /// Tab outside a text field is the action `FocusNextControl`, not a key press: a card that only listened to the key
+    /// lost the keyboard to the next control of the window.
+    #[gpui::test]
+    fn tab_moves_between_the_buttons_of_a_card(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, true);
+        listed(o, &[("a", false)]);
+        o.cx.simulate_keystrokes(keys::SELECT_ALL);
+        o.cx.simulate_keystrokes(keys::DELETE);
+        assert!(matches!(top(o), Some(CardId::Delete(_))));
+        steps(
+            o,
+            &[
+                ("tab", Some(0)),
+                ("tab", Some(1)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(1)),
+                ("shift-tab", Some(0)),
+                ("right", Some(1)),
+            ],
+        );
+        // Enter presses that button. On PROD the first press arms it, and Tab takes that back.
+        let armed = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.nav.armed);
+        o.cx.simulate_keystrokes("enter");
+        assert_eq!(armed(o), Some(CardAction::Delete));
+        o.cx.simulate_keystrokes("tab");
+        assert_eq!(armed(o), None);
+        o.cx.simulate_keystrokes("escape");
+        assert_eq!(top(o), None);
+        // The one about permissions.
+        let panel = o.panel.clone();
+        o.cx.update(|window, cx| {
+            panel.update(cx, |p, cx| {
+                p.confirm_chmod = Some(ChmodConfirm {
+                    name: "a".into(),
+                    old: 0o644,
+                    new: 0o600,
+                });
+                window.focus(&p.nav.focus, cx);
+                cx.notify();
+            })
+        });
+        o.cx.run_until_parked();
+        assert_eq!(top(o), Some(CardId::Chmod));
+        steps(o, &[("tab", Some(0)), ("tab", Some(1)), ("tab", Some(0))]);
+    }
+
+    /// Questions about files that exist already, in a running transfer: Skip, Rename, Newer only, Overwrite.
+    fn conflicts(o: &mut Open, ids: std::ops::RangeInclusive<u64>) {
+        o.fc.update(o.cx, |c, cx| {
+            for id in ids {
+                c.transfers.active.push(crate::file_conn::Transfer {
+                    id,
+                    name: "app.conf".into(),
+                    upload: true,
+                    mode: myxterm_files::Mode::Copy,
+                    dir: "/srv".into(),
+                    done: 0,
+                    total: 1,
+                    batch: 1,
+                    folder: None,
+                    again: None,
+                });
+                c.transfers.conflicts.push(ConflictCard {
+                    id,
+                    name: "app.conf".into(),
+                    upload: true,
+                    target: "/srv/app.conf".into(),
+                    local: (1, None),
+                    remote: (2, None),
+                    folder: None,
+                });
+            }
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+    }
+
+    fn answers(o: &mut Open) -> Vec<ConflictChoice> {
+        o.fc.update(o.cx, |c, _| std::mem::take(&mut c.test_answers))
+    }
+
+    fn wait(o: &mut Open, ms: u64) {
+        o.cx.executor()
+            .advance_clock(std::time::Duration::from_millis(ms));
+    }
+
+    /// A question that comes up by itself takes the keyboard. What was typed for the list at that moment answers nothing;
+    /// Shift+Tab and Enter would have replaced the file.
+    #[gpui::test]
+    fn keys_typed_for_the_list_answer_no_question(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        conflicts(o, 1..=1);
+        for key in ["shift-tab", "enter", "up", "escape"] {
+            steps(o, &[(key, Some(0))]);
+            assert_eq!(top(o), Some(CardId::Conflict(1)), "{key}");
+        }
+        // Steady typing answers nothing either, not even its last keys.
+        for key in ["left", "left", "enter", "down", "enter"] {
+            wait(o, 300);
+            steps(o, &[(key, Some(0))]);
+        }
+        assert_eq!(answers(o), []);
+        wait(o, 500);
+        steps(
+            o,
+            &[
+                ("tab", Some(1)),
+                ("tab", Some(2)),
+                ("tab", Some(3)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(3)),
+            ],
+        );
+        // The rest of a key that is held presses nothing.
+        let held = |key: &'static str, o: &mut Open| {
+            o.cx.simulate_event(KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(key).expect("a key"),
+                is_held: true,
+                prefer_character_input: false,
+            });
+        };
+        for key in ["enter", "space", "escape"] {
+            held(key, o);
+            assert_eq!(top(o), Some(CardId::Conflict(1)), "{key}");
+        }
+        o.cx.simulate_keystrokes("enter");
+        assert_eq!(
+            (top(o), answers(o)),
+            (None, vec![ConflictChoice::Overwrite])
+        );
+
+        // The same for a question about an edited file.
+        let (key, _) = tracked(o);
+        o.fc.update(o.cx, |c, cx| {
+            let t = c.edits.get_mut(key).expect("tracked");
+            t.question = Some(EditAsk {
+                id: 7,
+                kind: EditQuestionKind::Missing,
+                path: "/srv/app/app.conf".into(),
+                detail: String::new(),
+            });
+            t.state = EditState::Asking;
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+        let asks = Some(CardId::EditAsk(key, AskKind::Missing));
+        assert_eq!(top(o), asks);
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        assert_eq!(top(o), asks);
+        wait(o, 500);
+        steps(o, &[("tab", Some(1))]);
+    }
+
+    /// Several files exist already, so one question follows the other. The user knows that by then: the same keys give each
+    /// of them the same answer, however fast they come.
+    #[gpui::test]
+    fn the_same_keys_answer_question_after_question(cx: &mut TestAppContext) {
+        use ConflictChoice::{NewerOnly, Overwrite, Rename, Skip};
+        cx.update(crate::bindings);
+        for (keys, want) in [
+            ("left left enter", NewerOnly),
+            ("shift-tab shift-tab enter", NewerOnly),
+            ("shift-tab enter", Overwrite),
+            ("tab enter", Rename),
+            ("enter", Skip),
+        ] {
+            let o = &mut open(cx, false);
+            listed(o, &[("a", false)]);
+            conflicts(o, 1..=4);
+            wait(o, 500);
+            for _ in 0..4 {
+                for key in keys.split(' ') {
+                    o.cx.simulate_keystrokes(key);
+                    wait(o, 100);
+                }
+            }
+            assert_eq!(answers(o), [want; 4], "{keys}");
+            // The next one comes up by itself again.
+            conflicts(o, 5..=5);
+            o.cx.simulate_keystrokes("shift-tab enter");
+            assert_eq!(answers(o), [], "{keys}");
+        }
+    }
+
+    /// Another question comes up while the user is on a card or in the permissions field: it takes no keys meant for that.
+    #[gpui::test]
+    fn a_question_over_another_card_waits_as_well(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        let (key, file) = tracked(o);
+        saved_in_editor(o, &file);
+        steps(o, &[("tab", Some(0))]);
+        assert_eq!(top(o), Some(CardId::EditSave(key)));
+        conflicts(o, 1..=2);
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        // The question goes away with its transfer, and the next one takes its place.
+        wait(o, 500);
+        o.fc.update(o.cx, |c, cx| {
+            c.transfers.conflicts.remove(0);
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+        assert_eq!(top(o), Some(CardId::Conflict(2)));
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        assert_eq!((answers(o), uploads(o, key)), (Vec::new(), 0));
+    }
+
+    /// The card of a save that was found in the background leaves the keyboard on the list. Tab goes there from the list,
+    /// as its hint says; the first one selects no other button.
+    #[gpui::test]
+    fn tab_leads_from_the_list_to_the_card(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        for (key, prod) in [("tab", false), ("shift-tab", true)] {
+            let o = &mut open(cx, prod);
+            listed(o, &[("a", false)]);
+            // Without a card Tab does nothing on the list.
+            let list = o.panel.read_with(o.cx, |p, _| p.list_focus.clone());
+            o.cx.simulate_keystrokes(key);
+            assert!(o.cx.update(|window, _| list.is_focused(window)));
+            let (id, file) = tracked(o);
+            saved_in_editor(o, &file);
+            assert_eq!(top(o), Some(CardId::EditSave(id)));
+            let keys = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.nav.keys);
+            assert_eq!(keys(o), KeysAt::List);
+            let first = (!prod).then_some(0);
+            steps(o, &[(key, first)]);
+            assert_eq!(keys(o), KeysAt::Card);
+            steps(o, &[("tab", Some(usize::from(!prod)))]);
+            o.cx.simulate_keystrokes("escape");
+            assert_eq!((top(o), uploads(o, id)), (None, 0));
+        }
     }
 
     /// F4 on a folder opens nothing (no copy, no editor) and says why.

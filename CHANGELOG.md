@@ -82,6 +82,9 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - **Clicks on a session that is already open (issue #466)**: one click in the Sessions sidebar shows the tab where the session is open, the last used one if there are several. It never connects, and the keyboard stays in the sidebar: Enter goes to the terminal. A double-click on a connected SSH, Telnet, Mosh or local session, in the sidebar or on the Hosts page, now opens another tab. A lost session is still reconnected in its own tab, and RDP, VNC and serial sessions still go to the open tab. Settings > Hosts > "Click an open session to go to its tab" turns the single click off.
 
 ### Fixed
+- Files panel and Commander: in the cards that ask (Delete, a file that exists already, permissions, an edited file) Tab and Shift+Tab now move between the buttons, as the hint says. Until now Tab left the card. From the file list of the Files panel Tab goes to an open card.
+- Files panel and Commander: a question that comes up by itself (a file that exists already, an edited file) takes no keys until nobody has typed for half a second, because they were meant for something else. The rest of a key that is held presses no button.
+- Commander: an open card or question has the keyboard again when you come back to its tab.
 - Questions about sessions (Delete, Open all, Import) and "Save workspace" under a name that exists: Tab and Shift+Tab now move between the buttons, as the hint says. Until now only the arrow keys did, and Enter after Tab pressed Cancel.
 - Session editor: a new password that is typed under "Change password…" is stored when you press Save, too (BUG-221). It was lost without a word unless you pressed "Save new password" first.
 - Password fields: the cursor of an empty field stands before the grey text, not behind it (BUG-222).
