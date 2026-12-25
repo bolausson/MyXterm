@@ -3631,6 +3631,11 @@ src = "Keep both: save the new one as “{renamed}” (or the next free name)"
 tgt = "Оставить оба: сохранить новый как «{renamed}» (или под следующим свободным именем)"
 draft = "machine"
 
+[msg.28857042be3da1d1]
+src = "They are stored in the {store}, each for its own servers only, and MyXterm asks before it sends one for the first time. The master password is used once and not stored."
+tgt = "Они хранятся в {store}, каждый только для своих серверов, и MyXterm спрашивает, прежде чем отправить пароль в первый раз. Мастер-пароль используется один раз и не сохраняется."
+draft = "machine"
+
 [msg.289c58affcdb1fa1]
 ctx = "tunnel form title"
 src = "Edit tunnel"
@@ -6744,11 +6749,6 @@ draft = "machine"
 [msg.4ca0cc8b606f0924]
 src = "No earlier prompt (needs shell integration, OSC 133)"
 tgt = "Нет более раннего приглашения (нужна интеграция с оболочкой, OSC 133)"
-draft = "machine"
-
-[msg.4cbd2815ce123aee]
-src = "They are stored in the {store}, each for its own servers only. The master password is used once and not stored."
-tgt = "Они сохраняются в {store}, каждый только для своих серверов. Мастер-пароль используется один раз и не сохраняется."
 draft = "machine"
 
 [msg.4cca47de1e1b496c]

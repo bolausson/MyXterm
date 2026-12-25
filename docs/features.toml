@@ -3942,7 +3942,7 @@ acceptance = '''
 3. An .xts file is refused with the way out (unpack it and choose the folder). [all]
 4. Hostile or damaged files never crash the import (REG-025); one that can't be read doesn't stop the others; importing again adds nothing twice and offers saved sessions the key or password they still lack. [all]
 5. Keys of Xshell's key store are copied to ~/.ssh only in a step of their own, never over a file; Cancel there saves no session. [all]
-6. Saved passwords come along only with +1 explicit choice, Xshell's master password, each for its own servers. [all]
+6. Saved passwords come along only with +1 explicit choice, Xshell's master password, each for its own servers, and MyXterm asks before it sends one until a server has accepted it. [all]
 '''
 
 [[feature]]

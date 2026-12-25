@@ -3556,6 +3556,11 @@ src = "Keep both: save the new one as “{renamed}” (or the next free name)"
 tgt = "两者都保留：将新的保存为“{renamed}”（或下一个可用名称）"
 draft = "machine"
 
+[msg.28857042be3da1d1]
+src = "They are stored in the {store}, each for its own servers only, and MyXterm asks before it sends one for the first time. The master password is used once and not stored."
+tgt = "它们会保存在 {store} 中，每个密码仅用于自己的服务器，MyXterm 会在首次发送某个密码之前询问。主密码只使用一次，不会保存。"
+draft = "machine"
+
 [msg.289c58affcdb1fa1]
 ctx = "tunnel form title"
 src = "Edit tunnel"
@@ -6607,11 +6612,6 @@ draft = "machine"
 [msg.4ca0cc8b606f0924]
 src = "No earlier prompt (needs shell integration, OSC 133)"
 tgt = "没有更早的提示符（需要 Shell 集成，OSC 133）"
-draft = "machine"
-
-[msg.4cbd2815ce123aee]
-src = "They are stored in the {store}, each for its own servers only. The master password is used once and not stored."
-tgt = "密码保存在 {store} 中，每个密码仅用于其对应的服务器。主密码只使用一次，不会保存。"
 draft = "machine"
 
 [msg.4cca47de1e1b496c]

@@ -8,7 +8,9 @@
 //! - The master password leaves its [`SecureInput`] once, as a zeroizing string for the background job, and is stored
 //!   nowhere. The passwords exist opened only in that job, in zeroizing strings, and go to the OS secret store and
 //!   nowhere else. Neither is shown or logged.
-//! - One credential per user and password, only for the hosts of its sessions, never for any host.
+//! - One credential per user and password, only for the hosts of its sessions, never for any host. Each is marked as
+//!   imported: MyXterm asks before it sends one, until a server has accepted it
+//!   ([`myxterm_vault::credentials::IndexEntry::imported`]).
 
 use crate::secure_input::{SecureInput, problem_text};
 use crate::theme::{self, c, color, size};
@@ -24,7 +26,7 @@ use myxterm_sessions::xshell_passwords::{Master, Sealed};
 use myxterm_vault::credentials::{
     Credential, CredentialStore, Kind, MAX_LABEL, default_label, is_exact_host, short_label,
 };
-use myxterm_vault::{Secret, SecretStore};
+use myxterm_vault::{Secret, SecretStore, store_import};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -167,40 +169,71 @@ fn can_be_stored(credential: &Credential, secret: &Secret) -> bool {
     credential.check(secret).is_ok()
 }
 
-/// Puts the groups in the secret store. One that can't be a credential is left out; a store that fails ends it. `done`
-/// counts them. Blocking: only inside the step's job.
+/// Puts the groups in the secret store, as one import. One that can't be a credential is left out; a store that fails
+/// ends it. `done` counts them. Blocking: only inside the step's job.
 fn store_all<S: SecretStore>(
     store: &mut CredentialStore<S>,
     groups: Groups,
     count: &AtomicUsize,
-) -> Stored {
+) -> Result<Stored, String> {
     let mut done = Stored {
         sealed: groups.sealed,
         refused: groups.no_scope,
         ..Stored::default()
     };
+    let (mut list, mut sessions) = (Vec::new(), Vec::new());
     for g in groups.out {
-        let mut credential = g.credential;
         let secret = Secret::from_slice(g.password.as_bytes());
-        match store.add(credential.clone(), &secret) {
-            Ok(id) => {
-                credential.id = id.clone();
-                crate::vault_io::remember_details(&credential);
-                count.fetch_add(g.ids.len(), Ordering::Relaxed);
-                let ids = g.ids.into_iter();
-                done.links.extend(ids.map(|session| (session, id.clone())));
-            }
-            // The credential itself, not the store: a user name or a password no credential can have.
-            Err(myxterm_vault::Error::Invalid(_)) if !can_be_stored(&credential, &secret) => {
-                done.refused += g.ids.len()
-            }
-            Err(e) => {
-                done.failed = Some(e.to_string());
-                break;
-            }
+        // The credential itself, not the store: a user name or a password no credential can have.
+        if can_be_stored(&g.credential, &secret) {
+            list.push((g.credential, secret));
+            sessions.push(g.ids);
+        } else {
+            done.refused += g.ids.len();
         }
     }
-    done
+    if list.is_empty() {
+        return Ok(done);
+    }
+    let batch = batch_id()?;
+    let items = match store.begin_import(&batch, &list) {
+        Ok(items) => items,
+        Err(e) => {
+            done.failed = Some(e.to_string());
+            return Ok(done);
+        }
+    };
+    let mut stored = Vec::new();
+    for (item, ids) in items.iter().zip(&sessions) {
+        let (id, refused) = store_import(store.secrets(), std::slice::from_ref(item));
+        stored.extend(id);
+        if let Some(e) = refused {
+            done.failed = Some(e.to_string());
+            break;
+        }
+        count.fetch_add(ids.len(), Ordering::Relaxed);
+    }
+    let (kept, orphan) = store.finish_import(&batch, &stored);
+    done.failed = done.failed.or(orphan.map(|e| e.to_string()));
+    for ((item, ids), (mut credential, _)) in items.iter().zip(sessions).zip(list) {
+        let id = item.id().to_string();
+        if kept.contains(&id) {
+            credential.id = id.clone();
+            crate::vault_io::remember_details(&credential);
+            done.links
+                .extend(ids.into_iter().map(|session| (session, id.clone())));
+        }
+    }
+    Ok(done)
+}
+
+/// A name for this import's credentials, of its own.
+fn batch_id() -> Result<String, String> {
+    let secs = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH))
+        .map_or(0, |d| d.as_secs());
+    let mut unique = [0u8; 4];
+    getrandom::fill(&mut unique).map_err(|e| e.to_string())?;
+    Ok(format!("xshell-{secs}-{:08x}", u32::from_le_bytes(unique)))
 }
 
 /// Deletes credentials this import made and no session uses.
@@ -446,7 +479,7 @@ impl PasswordSheet {
             }
             let _one_at_a_time = crate::vault_io::write_lock();
             let mut store = open_store()?;
-            Ok(store_all(&mut store, groups, &count))
+            store_all(&mut store, groups, &count)
         };
         self._task = Some(crate::password_change::run_job(
             window,
@@ -576,7 +609,7 @@ impl Render for PasswordSheet {
             }
             body = body.child(text(
                 tr!(
-                    "They are stored in the {store}, each for its own servers only. The master password is used once and not stored.",
+                    "They are stored in the {store}, each for its own servers only, and MyXterm asks before it sends one for the first time. The master password is used once and not stored.",
                     store = crate::credentials_view::store_name()
                 ),
                 color::TEXT_SECONDARY,
@@ -724,7 +757,7 @@ mod tests {
 
     fn stored(store: &mut CredentialStore<myxterm_vault::MemoryStore>, logins: &[Login]) -> Stored {
         let groups = groups(logins, &Master::new(MASTER));
-        store_all(store, groups, &AtomicUsize::new(0))
+        store_all(store, groups, &AtomicUsize::new(0)).expect("a name for the import")
     }
 
     /// The password goes to the server and user of its file, never to what the session was changed to.
@@ -812,10 +845,25 @@ mod tests {
         assert_eq!((c.label.as_str(), c.hosts.len()), ("ops@web1 +1", 2));
         assert_eq!(c.username.as_deref(), Some("ops"));
         assert!(c.allows_host("web2") && !c.allows_host("db1") && !c.allow_unencrypted);
-        let sent = |id: &str, host: &str| {
-            let r = store.release_for_host(id, host);
-            r.map(|r| r.secret.expose().to_vec()).ok()
+        let send = |id: &str, host: &str, confirmed: bool| {
+            let to = myxterm_vault::Destination {
+                host,
+                encrypted: true,
+                prod: false,
+                exact_scope: false,
+                confirmed,
+            };
+            store
+                .release_to(id, &to)
+                .map(|r| r.secret.expose().to_vec())
         };
+        let sent = |id: &str, host: &str| send(id, host, true).ok();
+        // Nothing goes out by itself before a server has accepted it.
+        assert!(store.list().iter().all(|c| c.asks_first()));
+        assert!(matches!(
+            send(&a, "web2", false),
+            Err(myxterm_vault::Error::NotAccepted(_))
+        ));
         assert_eq!(sent(&a, "web2").as_deref(), Some(&b"sample-1"[..]));
         assert_eq!(sent(&a, "db1"), None, "only to its own hosts");
         let e = of("e").unwrap();

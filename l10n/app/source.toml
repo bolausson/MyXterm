@@ -3548,6 +3548,11 @@ kind = "plain"
 src = "Keep both: save the new one as “{renamed}” (or the next free name)"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.28857042be3da1d1]
+kind = "plain"
+src = "They are stored in the {store}, each for its own servers only, and MyXterm asks before it sends one for the first time. The master password is used once and not stored."
+files = ["apps/desktop/src/import_passwords.rs"]
+
 [msg.289c58affcdb1fa1]
 kind = "plain"
 ctx = "tunnel form title"
@@ -6601,11 +6606,6 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "plain"
 src = "No earlier prompt (needs shell integration, OSC 133)"
 files = ["apps/desktop/src/terminal_view.rs"]
-
-[msg.4cbd2815ce123aee]
-kind = "plain"
-src = "They are stored in the {store}, each for its own servers only. The master password is used once and not stored."
-files = ["apps/desktop/src/import_passwords.rs"]
 
 [msg.4cca47de1e1b496c]
 kind = "plain"
