@@ -11,12 +11,24 @@
 #![cfg_attr(not(feature = "update-checker"), allow(dead_code, unused_imports))]
 
 use super::*;
+use crate::select_text::{SelectText, list_text, page_text, select_text};
 use crate::updates::{Indicator, OfferRow, Phase, Prepared, SheetAction, SheetButton};
 use myxterm_l10n::trn;
 use myxterm_update::decision::Snooze;
 use myxterm_update::schedule::{Consent, Frequency, Trigger};
 use myxterm_update::target::Method;
 use std::time::Duration;
+
+/// The texts that can be selected on the page, each card for itself, and in the restart sheet.
+const PAGE: &str = "updates";
+const STATUS: &str = "updates-status";
+const OFFER: &str = "updates-offer";
+const SETTINGS: &str = "updates-settings";
+const PREVIOUS: &str = "updates-previous";
+const SKIPPED: &str = "updates-skipped";
+const SENT: &str = "updates-sent";
+const KEYS: &str = "updates-keys";
+const SHEET: &str = "updates-sheet";
 
 /// What the restart sheet is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -497,7 +509,7 @@ impl Workspace {
         card
     }
 
-    fn upd_fact(label: &'static str, value: impl Into<gpui::SharedString>) -> gpui::AnyElement {
+    fn upd_fact(label: SelectText, value: SelectText) -> gpui::AnyElement {
         div()
             .flex()
             .gap_4()
@@ -513,12 +525,12 @@ impl Workspace {
                     .flex_1()
                     .min_w_0()
                     .text_color(c(color::TEXT))
-                    .child(value.into()),
+                    .child(value),
             )
             .into_any_element()
     }
 
-    fn upd_section(title: &'static str, card: gpui::Div) -> gpui::Div {
+    fn upd_section(region: &'static str, title: &'static str, card: gpui::Div) -> gpui::Div {
         div()
             .flex()
             .flex_col()
@@ -527,7 +539,7 @@ impl Workspace {
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
-                    .child(title),
+                    .child(select_text(region, 0, title)),
             )
             .child(card)
     }
@@ -554,13 +566,16 @@ impl Workspace {
                             .text_size(px(20.0))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(color::TEXT))
-                            .child(tr!(ctx = "updates page", "Updates")),
+                            .child(page_text(PAGE, tr!(ctx = "updates page", "Updates"))),
                     )
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
-                        "{} {} · {}",
-                        about::NAME,
-                        about::version(),
-                        method_line(&u.method())
+                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(page_text(
+                        PAGE,
+                        format!(
+                            "{} {} · {}",
+                            about::NAME,
+                            about::version(),
+                            method_line(&u.method())
+                        ),
                     ))),
             );
 
@@ -568,15 +583,15 @@ impl Workspace {
         let mut status: Vec<gpui::AnyElement> = Vec::new();
         if let myxterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
             status.push(Self::upd_fact(
-                tr!(ctx = "updates page", "Policy"),
-                why.clone(),
+                page_text(STATUS, tr!(ctx = "updates page", "Policy")),
+                page_text(STATUS, why.clone()),
             ));
         }
         if let Some(why) = &u.unavailable {
             status.push(
                 div()
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(why.clone())
+                    .child(page_text(STATUS, why.clone()))
                     .into_any_element(),
             );
         } else {
@@ -595,30 +610,45 @@ impl Workspace {
                     frequency = frequency_label(u.state.frequency)
                 ),
             };
-            status.push(Self::upd_fact(tr!(ctx = "updates page", "Checks"), consent));
             status.push(Self::upd_fact(
-                tr!("Last check"),
-                match &u.state.last_result {
-                    Some(r) => format!("{} · {}", local_time(r.at), r.text),
-                    None => tr!(ctx = "last update check", "Never").into(),
-                },
+                page_text(STATUS, tr!(ctx = "updates page", "Checks")),
+                page_text(STATUS, consent),
             ));
             status.push(Self::upd_fact(
-                tr!("Next check"),
-                match u.next_due() {
-                    Some(t) => local_time(t.max(myxterm_update::now_secs())),
-                    None => tr!("Only when you ask").into(),
-                },
+                page_text(STATUS, tr!("Last check")),
+                page_text(
+                    STATUS,
+                    match &u.state.last_result {
+                        Some(r) => format!("{} · {}", local_time(r.at), r.text),
+                        None => tr!(ctx = "last update check", "Never").into(),
+                    },
+                ),
+            ));
+            status.push(Self::upd_fact(
+                page_text(STATUS, tr!("Next check")),
+                page_text(
+                    STATUS,
+                    match u.next_due() {
+                        Some(t) => local_time(t.max(myxterm_update::now_secs())),
+                        None => tr!("Only when you ask").into(),
+                    },
+                ),
             ));
             if let Some(contact) = &u.policy.contact {
-                status.push(Self::upd_fact(tr!("Managed by"), contact.clone()));
+                status.push(Self::upd_fact(
+                    page_text(STATUS, tr!("Managed by")),
+                    page_text(STATUS, contact.clone()),
+                ));
             }
             if !u.policy.mirrors.is_empty() {
                 status.push(Self::upd_fact(
-                    tr!(ctx = "update source", "Source"),
-                    tr!(
-                        "Mirror only: {mirrors}",
-                        mirrors = u.policy.mirrors.join(", ")
+                    page_text(STATUS, tr!(ctx = "update source", "Source")),
+                    page_text(
+                        STATUS,
+                        tr!(
+                            "Mirror only: {mirrors}",
+                            mirrors = u.policy.mirrors.join(", ")
+                        ),
                     ),
                 ));
             }
@@ -641,7 +671,10 @@ impl Workspace {
                 Phase::Failed(e) => Some(e.clone()),
             };
             if let Some(p) = phase_line {
-                status.push(Self::upd_fact(tr!(ctx = "update progress", "Now"), p));
+                status.push(Self::upd_fact(
+                    page_text(STATUS, tr!(ctx = "update progress", "Now")),
+                    page_text(STATUS, p),
+                ));
             }
             status.push(
                 div()
@@ -687,6 +720,7 @@ impl Workspace {
             );
         }
         page = page.child(Self::upd_section(
+            STATUS,
             tr!(ctx = "updates page", "Status"),
             Self::upd_card(status),
         ));
@@ -695,6 +729,7 @@ impl Workspace {
         #[cfg(feature = "update-checker")]
         if let Some(f) = &u.found {
             page = page.child(Self::upd_section(
+                OFFER,
                 tr!(ctx = "updates page", "Available"),
                 Self::upd_card(self.updates_offer_rows(f, cx)),
             ));
@@ -716,7 +751,7 @@ impl Workspace {
                 .child(
                     div()
                         .text_color(c(color::TEXT))
-                        .child(tr!("Check for updates")),
+                        .child(page_text(SETTINGS, tr!("Check for updates"))),
                 )
                 .child(self.segments(
                     "upd-freq",
@@ -743,13 +778,13 @@ impl Workspace {
                         .child(
                             div()
                                 .text_color(c(color::TEXT))
-                                .child(tr!("Include preview builds")),
+                                .child(page_text(SETTINGS, tr!("Include preview builds"))),
                         )
                         .child(
                             div()
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(previews_help()),
+                                .child(page_text(SETTINGS, previews_help())),
                         ),
                 )
                 .child(self.switch(
@@ -771,7 +806,7 @@ impl Workspace {
                 .child(
                     div()
                         .text_color(c(color::TEXT))
-                        .child(tr!("When an update is found")),
+                        .child(page_text(SETTINGS, tr!("When an update is found"))),
                 )
                 .child(self.segments(
                     "upd-auto",
@@ -790,6 +825,7 @@ impl Workspace {
                 .into_any_element(),
         ];
         page = page.child(Self::upd_section(
+            SETTINGS,
             tr!(ctx = "updates page", "Settings"),
             Self::upd_card(settings),
         ));
@@ -802,14 +838,14 @@ impl Workspace {
             let until = local_time(rec.at + myxterm_update::boot::KEEP);
             let armed = u.revert_on_quit;
             page = page.child(Self::upd_section(
+                PREVIOUS,
                 tr!(ctx = "updates page", "Previous version"),
                 Self::upd_card(vec![
                     div()
                         .flex()
                         .items_center()
                         .gap_4()
-                        .child(div().flex_1().min_w_0().text_color(c(color::TEXT)).child(
-                            if armed {
+                        .child(div().flex_1().min_w_0().text_color(c(color::TEXT)).child(page_text(PREVIOUS, if armed {
                                 tr!("Reverts to {version} when you quit.", version = rec.from)
                             } else {
                                 tr!(
@@ -817,15 +853,14 @@ impl Workspace {
                                     version = rec.from,
                                     until = until
                                 )
-                            },
-                        ))
+                            })))
                         .child(if u.elevated {
                             // M2: a revert runs in the helper, which never runs elevated.
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(tr!(
+                                .child(page_text(PREVIOUS, tr!(
                                     "Reverting works the next time MyXterm starts normally (not as administrator)."
-                                ))
+                                )))
                                 .into_any_element()
                         } else if armed {
                             Self::button_kind(
@@ -866,12 +901,13 @@ impl Workspace {
         {
             // BUG-062: an MSI update is Windows Installer's; say why there is no Revert instead of showing nothing.
             page = page.child(Self::upd_section(
+                PREVIOUS,
                 tr!(ctx = "updates page", "Previous version"),
                 Self::upd_card(vec![
                     div()
                         .min_w_0()
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(why)
+                        .child(page_text(PREVIOUS, why))
                         .into_any_element(),
                 ]),
             ));
@@ -898,7 +934,7 @@ impl Workspace {
                                 .flex_1()
                                 .min_w_0()
                                 .font_family(theme::MONO_FONT)
-                                .child(v.clone()),
+                                .child(list_text(SKIPPED, i, v.clone())),
                         )
                         .child(
                             focusable_flat(div().id(("upd-unskip", i)))
@@ -918,6 +954,7 @@ impl Workspace {
                 })
                 .collect();
             page = page.child(Self::upd_section(
+                SKIPPED,
                 tr!("Skipped versions"),
                 Self::upd_card(rows),
             ));
@@ -939,24 +976,26 @@ impl Workspace {
         };
         page = page
             .child(Self::upd_section(
+                SENT,
                 tr!("What is sent"),
                 Self::upd_card(vec![
                     div()
                         .font_family(theme::MONO_FONT)
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(what_is_sent())
+                        .child(page_text(SENT, what_is_sent()))
                         .into_any_element(),
                 ]),
             ))
             .child(Self::upd_section(
+                KEYS,
                 tr!(ctx = "updates page", "Signing keys"),
                 Self::upd_card(vec![
                     div()
                         .font_family(theme::MONO_FONT)
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(keys)
+                        .child(page_text(KEYS, keys))
                         .into_any_element(),
                 ]),
             ));
@@ -998,8 +1037,9 @@ impl Workspace {
         );
         layout
             .into_iter()
-            .map(|row| match row {
-                OfferRow::Title => self.updates_offer_title(f),
+            .enumerate()
+            .map(|(i, row)| match row {
+                OfferRow::Title => self.updates_offer_title(i, f),
                 OfferRow::Security => {
                     let mut line = tr!(
                         safety,
@@ -1023,19 +1063,19 @@ impl Workspace {
                         .gap_2()
                         .text_color(c(color::WARN))
                         .child(icon("lock", 14.0, color::WARN))
-                        .child(line)
+                        .child(list_text(OFFER, i, line))
                         .into_any_element()
                 }
                 // M5: rolled back here; reported (security releases keep the indicator), installed only after a click.
                 OfferRow::FailedHere => div()
                     .text_color(c(color::WARN))
-                    .child(tr!(
+                    .child(list_text(OFFER, i, tr!(
                         safety,
                         "{version} failed to start on this computer and was rolled back.",
                         version = r.version
-                    ))
+                    )))
                     .into_any_element(),
-                OfferRow::Actions => self.updates_offer_actions(f, failed_here, cx),
+                OfferRow::Actions => self.updates_offer_actions(i, f, failed_here, cx),
                 OfferRow::Notes {
                     shown,
                     total,
@@ -1043,8 +1083,9 @@ impl Workspace {
                 } => {
                     // Signed plain text only; never HTML or remote content.
                     let mut notes = div().flex().flex_col().gap_1().text_color(c(color::TEXT));
-                    for l in r.notes.lines().take(shown) {
-                        notes = notes.child(div().min_h(px(16.0)).child(l.to_string()));
+                    for (n, l) in r.notes.lines().take(shown).enumerate() {
+                        let line = list_text(OFFER, i, l.to_string()).nth(n);
+                        notes = notes.child(div().min_h(px(16.0)).child(line));
                     }
                     let expanded = u.notes_expanded;
                     notes
@@ -1082,25 +1123,31 @@ impl Workspace {
 .mx(px(-4.0))
                         .cursor_pointer()
                         .text_color(c(color::ACCENT))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s)))
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            // A drag over it selects.
+                            if !crate::select_text::in_use(OFFER, cx) {
+                                cx.open_url(&s)
+                            }
+                        }))
                         .min_w_0()
                         .flex()
                         .flex_col()
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(tr!("Full notes on the web:")),
+                                .child(list_text(OFFER, i, tr!("Full notes on the web:")).link()),
                         )
-                        .child(div().min_w_0().child(url))
+                        .child(div().min_w_0().child(list_text(OFFER, i, url).link()))
                         .into_any_element()
                 }
             })
             .collect()
     }
 
-    /// Version, release date, size, and the verification line.
+    /// Version, release date, size, and the verification line. `i`: which row of the card, as in
+    /// [`Self::updates_offer_actions`].
     #[cfg(feature = "update-checker")]
-    fn updates_offer_title(&self, f: &myxterm_update::check::Found) -> gpui::AnyElement {
+    fn updates_offer_title(&self, i: usize, f: &myxterm_update::check::Found) -> gpui::AnyElement {
         let r = &f.verified.release;
         let u = &self.upd;
         div()
@@ -1112,9 +1159,9 @@ impl Workspace {
                     .text_size(px(16.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
-                    .child(format!("{} {}", about::NAME, r.version)),
+                    .child(list_text(OFFER, i, format!("{} {}", about::NAME, r.version))),
             )
-            .child(div().text_color(c(color::TEXT_SECONDARY)).child({
+            .child(div().text_color(c(color::TEXT_SECONDARY)).child(list_text(OFFER, i, {
                 let date = myxterm_update::metadata::rfc3339(r.date)
                     .get(..10)
                     .unwrap_or_default()
@@ -1132,12 +1179,12 @@ impl Workspace {
                         have = about::version()
                     ),
                 }
-            }))
+            })))
             .child(
                 div()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::OK))
-                    .child(tr!(
+                    .child(list_text(OFFER, i, tr!(
                         safety,
                         "Signed by the MyXterm release key …{key} · verified {when} · source: {source}",
                         key = f.verified.signer.short,
@@ -1148,7 +1195,7 @@ impl Workspace {
                             .map(|o| local_time(o.verified_at))
                             .unwrap_or_default(),
                         source = f.source
-                    )),
+                    ))),
             )
             .into_any_element()
     }
@@ -1158,6 +1205,7 @@ impl Workspace {
     #[cfg(feature = "update-checker")]
     fn updates_offer_actions(
         &self,
+        i: usize,
         f: &myxterm_update::check::Found,
         failed_here: bool,
         cx: &mut Context<Self>,
@@ -1226,7 +1274,7 @@ impl Workspace {
                                 .rounded(px(size::R_SM))
                                 .bg(c(color::APP))
                                 .font_family(theme::MONO_FONT)
-                                .child(cmd),
+                                .child(list_text(OFFER, i, cmd)),
                         )
                         .child(
                             Self::button_kind(
@@ -1261,7 +1309,11 @@ impl Workspace {
                 }
             }
             Method::Managed(why) | Method::Blocked(why) => {
-                actions = actions.child(div().text_color(c(color::TEXT_SECONDARY)).child(*why));
+                actions = actions.child(
+                    div()
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(list_text(OFFER, i, *why)),
+                );
             }
         }
         actions
@@ -1374,7 +1426,7 @@ impl Workspace {
                     .when(focus == b, |d| d.shadow(theme::focus_ring()))
             };
         let mut hosts = div().flex().flex_col().gap_1();
-        for h in &text.hosts {
+        for (i, h) in text.hosts.iter().enumerate() {
             hosts = hosts.child(
                 div()
                     .flex()
@@ -1388,7 +1440,20 @@ impl Workspace {
                             .flex_none()
                             .when_some(h.env.as_deref(), |d, e| d.child(env_plate(e, true))),
                     )
-                    .child(hop_chain(&h.address, h.jump.as_deref())),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(size::UI_SECONDARY))
+                            .child(select_text(
+                                SHEET,
+                                1 + i,
+                                hop_text(&h.address, h.jump.as_deref()),
+                            )),
+                    ),
             );
         }
         if text.more > 0 {
@@ -1396,7 +1461,7 @@ impl Workspace {
                 div()
                     .pl(px(52.0))
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child(tr!("and {n} more", n = text.more)),
+                    .child(page_text(SHEET, tr!("and {n} more", n = text.more))),
             );
         }
         Some(
@@ -1423,6 +1488,12 @@ impl Workspace {
                             if a != SheetAction::Nothing {
                                 ws.sheet_act(a, window, cx);
                                 cx.stop_propagation();
+                                return;
+                            }
+                            // Ctrl+C without a selection copies the whole sheet, as in every question.
+                            let view = cx.entity_id();
+                            if crate::select_text::box_key(view, SHEET, ev, window, cx) {
+                                cx.stop_propagation();
                             }
                         }))
                         .w(px(520.0))
@@ -1441,7 +1512,7 @@ impl Workspace {
                                 .text_size(px(14.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
-                                .child(match (n, revert) {
+                                .child(select_text(SHEET, 0, match (n, revert) {
                                     (0, true) => {
                                         tr!(safety, "Reverting stops what is running").to_string()
                                     }
@@ -1460,38 +1531,32 @@ impl Workspace {
                                         one = "Restarting will close {n} session",
                                         other = "Restarting will close {n} sessions"
                                     ),
-                                }),
+                                })),
                         )
                         .child(hosts)
                         .when(n > 0 && !text.tail.is_empty(), |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(text.tail.clone()))
+                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(page_text(SHEET, text.tail.clone())))
                         })
                         .when(!work.is_empty(), |d| {
-                            d.child(div().text_color(c(color::WARN)).child(tr!(safety, "Also stops: {stops}.", stops = work)))
+                            d.child(div().text_color(c(color::WARN)).child(page_text(SHEET, tr!(safety, "Also stops: {stops}.", stops = work))))
                         })
                         .when(n > 0, |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                                tr!(
+                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(page_text(SHEET, tr!(
                                     safety,
                                     "Sessions will be closed, not suspended. They reopen as cold tabs; nothing reconnects by itself."
-                                ),
-                            ))
+                                ))))
                         })
                         .when(revert, |d| {
-                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(
-                                tr!(
+                            d.child(div().text_color(c(color::TEXT_SECONDARY)).child(page_text(SHEET, tr!(
                                     safety,
                                     "Reverting restores the session store from the snapshot taken before the update: changes made since then are lost unless you export them first."
-                                ),
-                            ))
+                                ))))
                         })
                         .when(unsaved, |d| {
-                            d.child(div().text_color(c(color::WARN)).child(
-                                tr!(
+                            d.child(div().text_color(c(color::WARN)).child(page_text(SHEET, tr!(
                                     safety,
                                     "The session editor has unsaved changes: save or close it before restarting."
-                                ),
-                            ))
+                                ))))
                         })
                         .child(
                             div()
@@ -1552,5 +1617,100 @@ impl Workspace {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use crate::select_text::testing::mark_and_copy;
+
+    #[test]
+    fn texts_of_the_page_can_be_selected_and_copied() {
+        in_profile("workspace::update_view::tests::selected_child");
+    }
+
+    /// The version, the notes and the link to them; the link opens by a click, not at the end of a drag.
+    #[cfg(feature = "update-checker")]
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by texts_of_the_page_can_be_selected_and_copied"]
+    fn selected_child(cx: &mut gpui::TestAppContext) {
+        use myxterm_update::{check, metadata, url::HttpsUrl, verify, version};
+        let (ws, cx) = open(cx, 0);
+        cx.simulate_resize(gpui::size(px(1200.0), px(2400.0)));
+        let url = "https://example.org/notes";
+        let release = metadata::Release {
+            channel: metadata::Channel::Stable,
+            version: version::parse("9.8.7").expect("version"),
+            date: 0,
+            expires: 0,
+            notes: "First note\n\nSecond note".into(),
+            notes_url: Some(HttpsUrl::parse(url).expect("url")),
+            severity: metadata::Severity::None,
+            advisories: Vec::new(),
+            min_safe_version: None,
+            targets: Default::default(),
+            provenance: None,
+        };
+        let signer = verify::Signer {
+            fingerprint: "f".into(),
+            short: "f".into(),
+            seq: 1,
+        };
+        let found = check::Found {
+            verified: verify::Verified {
+                release,
+                signer,
+                new_key_state: None,
+                trusted_comment: String::new(),
+            },
+            metadata: Vec::new(),
+            signature: String::new(),
+            source: "example.org".into(),
+            target_id: None,
+            failed_here: false,
+        };
+        ws.update_in(cx, |ws, window, cx| {
+            ws.upd.found = Some(std::boxed::Box::new(found));
+            ws.open_updates(window, cx);
+        });
+        for text in ["MyXterm 9.8.7", "First note", "Second note", url] {
+            assert_eq!(mark_and_copy(text, cx), text);
+        }
+        assert_eq!(cx.opened_url(), None, "a drag is no click");
+    }
+
+    #[test]
+    fn the_restart_sheet_can_be_copied() {
+        in_profile("workspace::update_view::tests::sheet_child");
+    }
+
+    /// A marked text, and with nothing marked all of the sheet.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_restart_sheet_can_be_copied"]
+    fn sheet_child(cx: &mut gpui::TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.upd_sheet = Some(UpdateSheet {
+                mode: SheetMode::Revert,
+                focus: SheetButton::InstallOnQuit,
+            });
+            window.focus(&ws.close_focus, cx);
+            cx.notify();
+        });
+        let title = "Reverting stops what is running";
+        assert_eq!(mark_and_copy(title, cx), title);
+        cx.simulate_keystrokes(crate::platform::key("cmd-c", "ctrl-c"));
+        let all = cx.read_from_clipboard().and_then(|c| c.text());
+        let all = all.expect("copied");
+        assert!(
+            all.starts_with(title) && all.contains("session store"),
+            "{all}"
+        );
+        assert!(
+            ws.read_with(cx, |ws, _| ws.upd_sheet.is_some()),
+            "still open"
+        );
     }
 }

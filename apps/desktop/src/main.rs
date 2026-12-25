@@ -88,6 +88,7 @@ mod run_on;
 mod run_on_view;
 mod secret_hint;
 mod secure_input;
+mod select_text;
 mod self_check;
 mod session_editor;
 mod session_forwards;

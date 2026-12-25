@@ -522,11 +522,14 @@ impl Workspace {
                 .max_w_full()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(if saved.is_empty() {
-                    tr!("Your Downloads folder").to_string()
-                } else {
-                    saved
-                })
+                .child(super::settings_page::setting_value(
+                    "download_folder",
+                    if saved.is_empty() {
+                        tr!("Your Downloads folder").to_string()
+                    } else {
+                        saved
+                    },
+                ))
                 .into_any_element();
         }
         let typed = self
@@ -587,7 +590,7 @@ impl Workspace {
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::ERROR))
-                        .child(e),
+                        .child(super::settings_page::setting_value("download_folder", e)),
                 )
             })
             .into_any_element()
@@ -653,7 +656,10 @@ impl Workspace {
                         .pt_1()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(tr!("Another editor for these file types:")),
+                        .child(super::settings_page::setting_value(
+                            "files_edit_with",
+                            tr!("Another editor for these file types:"),
+                        )),
                 )
             })
             .children(rules)
@@ -712,6 +718,7 @@ impl Workspace {
             let ring = theme::focus_ring_for(&mut d);
             if on { d.shadow(ring) } else { d }
         };
+        let say = |at: usize, text: String| crate::select_text::select_text("edits", at, text);
         Some(
             div()
                 .absolute()
@@ -758,7 +765,12 @@ impl Workspace {
                                     let i = g.selected;
                                     ws.edits_guard_press(i, window, cx);
                                 }
-                                _ => return,
+                                _ => {
+                                    let view = cx.entity_id();
+                                    if !crate::select_text::box_key(view, "edits", ev, window, cx) {
+                                        return;
+                                    }
+                                }
                             }
                             cx.stop_propagation();
                             cx.notify();
@@ -787,9 +799,9 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .when(g.prod, |d| d.child(env_plate("prod", true)))
-                                .child(title),
+                                .child(say(0, title)),
                         )
-                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(body))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(say(1, body)))
                         .child(
                             div()
                                 .flex()
@@ -798,7 +810,13 @@ impl Workspace {
                                 .font_family(theme::MONO_FONT)
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::TEXT))
-                                .children(g.lines.iter().take(MAX_LINES).cloned())
+                                .children(
+                                    g.lines
+                                        .iter()
+                                        .take(MAX_LINES)
+                                        .enumerate()
+                                        .map(|(i, l)| say(2 + i, l.clone())),
+                                )
                                 .when(more > 0, |d| d.child(tr!("and {more} more", more = more))),
                         )
                         .child(

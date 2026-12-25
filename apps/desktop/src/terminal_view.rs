@@ -4566,7 +4566,18 @@ impl TerminalView {
         if self.notes.is_empty() {
             return None;
         }
-        let mut col = div().flex().flex_col().flex_none();
+        let mut col = div()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    // A press on the bar puts the keyboard on this pane's terminal, like one on the grid.
+                    window.focus(&this.focus, cx);
+                    window.prevent_default();
+                }),
+            )
+            .flex()
+            .flex_col()
+            .flex_none();
         for (i, n) in self.notes.iter().enumerate() {
             let warn = n.level == NoteLevel::Warn;
             col = col.child(
@@ -4606,7 +4617,7 @@ impl TerminalView {
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .tooltip(crate::files_panel::tip(n.text.clone(), &[]))
-                            .child(n.text.clone()),
+                            .child(crate::select_text::select_text("notes", i, n.text.clone())),
                     )
                     .when(n.action == Some(NoteAction::StartXQuartz), |d| {
                         d.child(
@@ -5501,7 +5512,7 @@ impl TerminalView {
                                     color::TEXT_TERTIARY
                                 }))
                                 .tooltip(crate::files_panel::tip(detail.trim_start().to_string(), &[]))
-                                .child(detail),
+                                .child(crate::select_text::select_text("strip-detail", 0, detail)),
                         )
                     })
                     // B45 review M2: the kind is the first word to go when the host would go below its floor.
@@ -5649,7 +5660,7 @@ impl TerminalView {
                             None => note
                                 .line_clamp(NOTE_LINES)
                                 .text_ellipsis()
-                                .child(n.display()),
+                                .child(crate::select_text::select_text("strip-note", 0, n.display())),
                             Some(short) => note
                                 .flex()
                                 .flex_col()
@@ -6621,6 +6632,14 @@ impl TerminalView {
         let label = myxterm_l10n::tr!(button, ctx = "reconnect bar", "Continue");
         div()
             .id("auto-held-bar")
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    // A press on the bar puts the keyboard on this pane's terminal, like one on the grid.
+                    window.focus(&this.focus, cx);
+                    window.prevent_default();
+                }),
+            )
             .debug_selector(|| "auto-held-bar".into())
             .min_h(px(28.0))
             .pt(px(3.0))
@@ -6651,7 +6670,11 @@ impl TerminalView {
                     .min_w(px(RECONNECT_DETAIL_MIN))
                     .flex_1()
                     .text_color(c(color::TEXT))
-                    .child(crate::auto_reconnect::held_text(&at)),
+                    .child(crate::select_text::select_text(
+                        "held",
+                        0,
+                        crate::auto_reconnect::held_text(&at),
+                    )),
             )
             .child(
                 crate::workspace::focusable_flat(div().id("auto-held-continue"))
@@ -6802,6 +6825,14 @@ impl TerminalView {
         // it all. The pane has exited, so a taller bar costs rows of output only, never a live session's size.
         div()
             .id("reconnect-bar")
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    // A press on the bar puts the keyboard on this pane's terminal, like one on the grid.
+                    window.focus(&this.focus, cx);
+                    window.prevent_default();
+                }),
+            )
             .debug_selector(|| "reconnect-bar".into())
             .min_h(px(28.0))
             // 3 + 20 + 4 with the 1 px top border: one line is the bar's old 28 px.
@@ -6841,7 +6872,7 @@ impl TerminalView {
                     .whitespace_nowrap()
                     .text_ellipsis()
                     .text_color(c(detail_col))
-                    .child(detail),
+                    .child(crate::select_text::select_text("reconnect", 1, detail)),
             )
             .when(attempts > 0 && link.phase() == Phase::Dropped, |d| {
                 d.child(div().flex_none().text_color(c(color::TEXT_TERTIARY)).child(
@@ -7190,7 +7221,7 @@ pub(crate) fn set_copy_on_select(on: bool) {
     COPY_ON_SELECT.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn copy_on_select() -> bool {
+pub(crate) fn copy_on_select() -> bool {
     COPY_ON_SELECT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
@@ -7882,7 +7913,8 @@ fn strip_text(
                 d
             }
         })
-        .child(text)
+        // Each part for itself: together they would be copied as one line for each.
+        .child(crate::select_text::select_text(id, 0, text))
 }
 
 /// "as {user}" after an ADMIN shell's text on its strip, with the separator.
@@ -9835,6 +9867,15 @@ mod strip_ui_tests {
             "Mouse paste is off in PROD sessions: use\u{a0}Ctrl+Shift+V"
         );
         assert_eq!(StripNote::new("BREAK sent", false).display(), "BREAK sent");
+    }
+
+    /// The host on the strip can be marked and copied, alone: not in one with what is beside it.
+    #[gpui::test]
+    fn the_host_can_be_selected_and_copied(cx: &mut TestAppContext) {
+        cx.update(crate::select_text::init);
+        let (_, cx) = prod_ssh_pane(cx, "admin@fw-edge-01.lab", 1600.0);
+        let host = "fw-edge-01.lab";
+        assert_eq!(crate::select_text::testing::mark_and_copy(host, cx), host);
     }
 }
 

@@ -3971,6 +3971,23 @@ acceptance = '''
 '''
 
 [[feature]]
+id = "APP-130"
+name = "Select and copy the text of pages, questions, notifications, errors and sign-in cards"
+area = "app"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-23"
+acceptance = '''
+1. Dragging selects, from one text of a box into the next; a double click takes a word (a host, path or fingerprint whole), a third click the text. A text that is cut short is copied whole. [all]
+2. Ctrl+C (macOS Command+C) copies the selection and ends it; the next one goes to the terminal. Another key, or a press elsewhere, ends it, too, and does what it always did. Nothing takes the keyboard from the terminal or a button. [all]
+3. The right button opens a menu: Copy, Copy the whole message. In a question that has the keyboard, Ctrl+C with nothing selected copies all of it. [all]
+4. A notification stays while its text is selected. [all]
+5. The texts of a page belong together: titles, values, results and explanations. What stands on one line is copied as one line. A link still opens by a click, but not at the end of a drag. With "Copy on select" the mouse is enough. [all]
+'''
+notes = "2026-12-24: implemented (select_text.rs). Used by the close, tree and unsaved-edits questions, toasts, banners, the pane's notes and reconnect bar, sign-in, host-key, RDP, VNC and file cards, and the error lines of forms. Then the pages: About, Settings, SSH keys, network tools, tunnels, credentials, updates with the restart sheet, Run on hosts, workspaces, the status bar and the identity strip. Not: rows that act on a click, buttons, plates, centred texts of empty pages."
+
+[[feature]]
 id = "TERM-129"
 name = "Tab groups: the window in parts, each with its own tab bar"
 area = "terminal"

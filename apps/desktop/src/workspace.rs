@@ -11,6 +11,7 @@ use crate::keys_view::KeysView;
 use crate::multi_input::{self, Broadcast, Guard, Member, Why};
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
+use crate::select_text::page_text;
 use crate::session_editor::{EditorEvent, SessionEditor};
 use crate::session_icons::Glyph;
 use crate::splits::Splits;
@@ -1214,6 +1215,7 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
 
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+        crate::select_text::init(cx);
         let side_filter = cx.new(|cx| {
             TextInput::new(tr!("Filter this tree"), "", cx)
                 .bare()
@@ -4072,6 +4074,7 @@ impl Workspace {
         // Review M7: an unreviewed translation shows with its English original under it.
         let sheet = crate::close_sheet::shown(|| self.close_sheet_text(&tabs, cx));
         let prod = sheet.prod;
+        let say = |at: usize, text: String| crate::select_text::select_text("close", at, text);
         Some(
             div()
                 .absolute()
@@ -4129,7 +4132,12 @@ impl Workspace {
                                         ws.activate(ws.active_in(window), window, cx);
                                     }
                                 }
-                                _ => return,
+                                _ => {
+                                    let view = cx.entity_id();
+                                    if !crate::select_text::box_key(view, "close", ev, window, cx) {
+                                        return;
+                                    }
+                                }
                             }
                             cx.stop_propagation();
                         }))
@@ -4163,12 +4171,12 @@ impl Workspace {
                                 .when(sheet.admin > 0, |d| {
                                     d.child(admin_plate().debug_selector(|| "close-admin".into()))
                                 })
-                                .child(sheet.title.clone()),
+                                .child(say(0, sheet.title.clone())),
                         )
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(sheet.body.clone()),
+                                .child(say(1, sheet.body.clone())),
                         )
                         // One line per remote target: its own environment plate, then the hop chain to `user@host`.
                         .when(!sheet.hosts.is_empty(), |d| {
@@ -4180,7 +4188,7 @@ impl Workspace {
                                 .flex()
                                 .flex_col()
                                 .gap_1();
-                            for h in &sheet.hosts {
+                            for (i, h) in sheet.hosts.iter().enumerate() {
                                 list = list.child(
                                     div()
                                         .flex_none()
@@ -4196,7 +4204,19 @@ impl Workspace {
                                                     d.child(env_plate(e, true))
                                                 }),
                                         )
-                                        .child(hop_chain(&h.address, h.jump.as_deref()))
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .font_family(theme::MONO_FONT)
+                                                .text_size(px(size::UI_SECONDARY))
+                                                .child(say(
+                                                    2 + i,
+                                                    hop_text(&h.address, h.jump.as_deref()),
+                                                )),
+                                        )
                                         .when(h.panes > 1, |d| {
                                             d.child(
                                                 div()
@@ -4225,7 +4245,7 @@ impl Workspace {
                             d.child(
                                 div()
                                     .text_color(c(color::TEXT_SECONDARY))
-                                    .child(sheet.tail.clone()),
+                                    .child(say(usize::MAX, sheet.tail.clone())),
                             )
                         })
                         .when_some(sheet.original.clone(), |d, o| {
@@ -7121,7 +7141,7 @@ impl Workspace {
                         left = left.child(mono_cut(format!("{host}:{port}"))).child(
                             div()
                                 .text_color(c(color::WARN))
-                                .child(tr!("TELNET · unencrypted")),
+                                .child(page_text(STATUS_BAR, tr!("TELNET · unencrypted"))),
                         );
                     }
                     Identity::Mosh { label, .. } => {
@@ -7135,7 +7155,7 @@ impl Workspace {
                     .child(
                         div()
                             .font_family(theme::MONO_FONT)
-                            .child(format!("{cols}×{rows}")),
+                            .child(page_text(STATUS_BAR, format!("{cols}×{rows}"))),
                     )
                     .child("UTF-8"); // l10n: not-ui encoding name
             }
@@ -7167,7 +7187,9 @@ impl Workspace {
                     Some((n, of)) => tr!("Queued: {n} of {of}", n = n, of = of),
                     None => tr!(ctx = "tab title", "Not connected").into(),
                 };
-                left = left.child(mono_cut(self.cold_hosts(t))).child(state);
+                left = left
+                    .child(mono_cut(self.cold_hosts(t)))
+                    .child(page_text(STATUS_BAR, state));
             }
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
@@ -7182,16 +7204,19 @@ impl Workspace {
                             left = left.child(env_plate(env, true));
                         }
                         left = left
-                            .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
+                            .child(
+                                div()
+                                    .text_color(c(color::TEXT))
+                                    .child(page_text(STATUS_BAR, e.name.clone())),
+                            )
                             .child(hop_chain(&e.label(), e.jump.as_deref()));
                     }
                     None => {
                         let total = self.store.as_ref().map_or(0, |s| s.entries().len())
                             + self.imported.len();
-                        left = left.child(trn!(
-                            n = total,
-                            one = "{n} session",
-                            other = "{n} sessions"
+                        left = left.child(page_text(
+                            STATUS_BAR,
+                            trn!(n = total, one = "{n} session", other = "{n} sessions"),
                         ));
                     }
                 }
@@ -7902,6 +7927,7 @@ impl Render for Workspace {
         overlays.extend(self.name_sheet_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.move_picker_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.icon_picker_box().map(IntoElement::into_any_element));
+        overlays.extend(crate::select_text::menu_box(Some(&self.focus), window, cx));
         if self.palette.as_ref().is_none_or(|p| p.win == main) {
             overlays.extend(
                 self.palette_box(window, cx)
@@ -7933,6 +7959,7 @@ impl Render for Workspace {
             // Inherited by every text below: no ligatures anywhere (hosts, ports and commands are facts).
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
+            .capture_key_up(|_, _, cx| crate::select_text::key_up(cx))
             .key_context(self.key_context(self.strip_in(window)));
         Self::bind_actions(root, cx)
             .children(bar)
@@ -8113,6 +8140,14 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
         "lab" | "dev" | "test" => (color::LAB, Pattern::Dotted),
         _ => (color::TEXT_TERTIARY, Pattern::Dotted),
     })
+}
+
+/// The way to a host in one line of text: `bastion > ops@db1`, as [`hop_chain`] draws it.
+fn hop_text(label: &str, jump: Option<&str>) -> String {
+    let hops = jump.into_iter().flat_map(|j| j.split(',')).map(str::trim);
+    let mut way: Vec<&str> = hops.filter(|h| !h.is_empty()).collect();
+    way.push(label);
+    way.join(" > ")
 }
 
 /// One drawing of "how you get there" (DES-007 R2 S2): jump hosts, then `user@host`, mono 12 — `user@` tertiary,
@@ -8478,10 +8513,14 @@ fn paged_offset(offset: f32, max: f32, page: f32, down: bool) -> f32 {
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
 const RECENT_SHORTCUT_MIN: usize = 8;
 
+/// The status bar's texts that can be selected.
+const STATUS_BAR: &str = "status-bar";
+
 /// A fact in the status bar (address, shell, port, size): mono, secondary. Prose stays in the UI font (R2 D17).
 /// A [`mono_fact`] that is cut with an ellipsis when its row is narrow (the status bar's host, B45).
+#[track_caller]
 fn mono_cut(text: impl Into<gpui::SharedString>) -> gpui::Div {
-    mono_fact(text)
+    mono_fact(page_text(STATUS_BAR, text))
         .debug_selector(|| "status-host".into())
         .min_w_0()
         .overflow_hidden()
@@ -8489,11 +8528,11 @@ fn mono_cut(text: impl Into<gpui::SharedString>) -> gpui::Div {
         .text_ellipsis()
 }
 
-fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
+fn mono_fact(text: impl IntoElement) -> gpui::Div {
     div()
         .font_family(theme::MONO_FONT)
         .text_color(c(color::TEXT_SECONDARY))
-        .child(text.into())
+        .child(text)
 }
 
 pub(crate) fn keycap(k: &'static str) -> gpui::Div {
@@ -9899,8 +9938,13 @@ impl Workspace {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .debug_selector(|| "banner-text".into())
                     .when(!data, |d| d.overflow_hidden().text_ellipsis())
-                    .child(text),
+                    .child(crate::select_text::select_text(
+                        if data { "data-notice" } else { "banner" },
+                        0,
+                        text,
+                    )),
             )
             .child(
                 focusable_flat(div().id(if data {
@@ -9948,7 +9992,12 @@ impl Workspace {
             .bg(c(color::SURFACE))
             .text_color(c(color::TEXT))
             .child(icon("info", 14.0, color::TEXT_SECONDARY))
-            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(crate::select_text::select_text("crash", 0, text)),
+            )
             .child(
                 Self::button_kind(
                     "crash-show",
@@ -15577,6 +15626,121 @@ mod update_disclosure_ui_tests {
         ws.update(cx, |ws, cx| ws.updates_run(Trigger::Timer, cx));
         cx.run_until_parked();
         assert!(frames() > before, "the open Updates page is redrawn");
+    }
+}
+
+/// APP-130: the texts of questions and notifications can be selected and copied, in the real window.
+#[cfg(test)]
+mod select_text_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
+
+    #[test]
+    fn questions_and_notifications_can_be_copied() {
+        in_profile("workspace::select_text_ui_tests::copied");
+    }
+
+    const COPY: &str = if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    };
+
+    fn clipboard(cx: &mut VisualTestContext) -> String {
+        let item = cx.read_from_clipboard();
+        item.and_then(|i| i.text()).unwrap_or_default()
+    }
+
+    /// Where the pointer is a text pointer, from the left, in the row at `y`.
+    fn drag(from: Point<Pixels>, to: Point<Pixels>, cx: &mut VisualTestContext) {
+        let none = Modifiers::none();
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, MouseButton::Left, none);
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by questions_and_notifications_can_be_copied"]
+    fn copied(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        // A question: Ctrl+C takes all of it, and it stays open; Escape still answers it.
+        ws.update_in(cx, |ws, window, cx| {
+            let confirm = sidebar_tree::Confirm {
+                title: "Delete 2 sessions?".into(),
+                lines: vec!["db-1.example".into(), "db-2.example".into()],
+                prod: 0,
+                button: "Delete".into(),
+                alt: None,
+                action: sidebar_tree::ConfirmAction::OpenAll(Vec::new()),
+                at: sidebar_tree::Stop::Cancel,
+            };
+            ws.ask(confirm, window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(
+            clipboard(cx),
+            "Delete 2 sessions?\ndb-1.example\ndb-2.example"
+        );
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()));
+        cx.simulate_keystrokes("escape");
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
+        // Selecting in the warning bar leaves the keyboard where it is.
+        ws.update_in(cx, |ws, window, cx| {
+            window.focus(&ws.tree.focus, cx);
+            ws.banner = Some("Couldn't save web-1.example".into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let b = cx.debug_bounds("banner-text").expect("drawn");
+        let y = b.center().y;
+        drag(
+            gpui::point(b.left() + px(0.5), y),
+            gpui::point(b.right(), y),
+            cx,
+        );
+        assert!(ws.update_in(cx, |ws, window, _| ws.tree.focus.is_focused(window)));
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(clipboard(cx), "Couldn't save web-1.example");
+        cx.update(|_, cx| crate::select_text::key_up(cx));
+        ws.update(cx, |ws, _| ws.banner = None);
+        // A notification stays while its text is selected, and goes when it isn't any more.
+        ws.update(cx, |ws, cx| {
+            // Not the one about update checks, and no check while the clock of this test runs on.
+            ws.toasts.clear();
+            ws.upd_timer = None;
+            ws.info = Some("Copied 3 files to web-1.example".into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let shown = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, _| ws.toasts.len());
+        assert_eq!(shown(cx), 1);
+        let b = cx.debug_bounds("toast-text").expect("drawn");
+        drag(
+            b.origin + gpui::point(px(0.5), px(4.0)),
+            b.bottom_right(),
+            cx,
+        );
+        cx.simulate_mouse_move(gpui::point(px(700.0), px(300.0)), None, Modifiers::none());
+        for _ in 0..4 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+        }
+        assert_eq!(shown(cx), 1, "selected: it stays");
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(clipboard(cx), "Copied 3 files to web-1.example");
+        for _ in 0..3 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+        }
+        assert_eq!(shown(cx), 0);
     }
 }
 

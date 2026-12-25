@@ -254,7 +254,7 @@ impl Workspace {
             );
         let value =
             match target {
-                Some(target) if !editing => focusable(value)
+                Some(target) if !editing => focusable_flat(value)
                     .cursor_text()
                     .hover(|s| s.bg(c(color::HOVER)))
                     .on_click(cx.listener(move |ws, _, window, cx| {
@@ -265,7 +265,7 @@ impl Workspace {
         // The way to everything else, on the first line.
         let more = id.filter(|_| i == 0).map(|id| {
             let id = id.to_string();
-            focusable(div().id("detail-more"))
+            focusable_flat(div().id("detail-more"))
                 .debug_selector(|| "detail-more".into())
                 .flex_none()
                 .size(px(ROW - 4.0))

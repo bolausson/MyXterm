@@ -46,10 +46,16 @@ pub fn card_frame(prod: bool, title: String, body: gpui::Div) -> gpui::Div {
 
 /// A line of secondary text in colour `col`.
 pub fn note(text: impl Into<gpui::SharedString>, col: u32) -> gpui::Div {
+    let text: gpui::SharedString = text.into();
     div()
         .text_size(px(size::UI_SECONDARY))
         .text_color(c(col))
-        .child(text.into())
+        // Each note of a card is a text of its own; its name is what it says.
+        .child(crate::select_text::select_text(
+            format!("note-{text}"),
+            0,
+            text,
+        ))
 }
 
 /// A small bordered button for the identity strip.

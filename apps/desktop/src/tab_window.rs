@@ -636,6 +636,7 @@ impl Workspace {
             .text_color(c(color::TEXT))
             .font_features(theme::no_ligatures())
             .when_some(self.strips[s].focus.clone(), |d, f| d.track_focus(&f))
+            .capture_key_up(|_, _, cx| crate::select_text::key_up(cx))
             .key_context(self.key_context(s));
         let edges = self.csd_resize_edges(window);
         Self::bind_actions(root, cx)
@@ -670,6 +671,11 @@ impl Workspace {
             .children(self.context_menu(s, cx))
             .children(self.arm_clear_layer(cx))
             .children(self.toast_stack(None, cx))
+            .children(crate::select_text::menu_box(
+                self.strips[s].focus.as_ref(),
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 }

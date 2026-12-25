@@ -7,6 +7,7 @@
 //! Idle cost is zero: no timers, no animation; the RTT bars and the sparkline are static shapes.
 
 use crate::assets::icon;
+use crate::select_text::{SelectText, list_text, page_text};
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::workspace::{Workspace, keycap};
@@ -19,6 +20,11 @@ use myxterm_l10n::{tr, trn};
 use myxterm_nettools::{
     self as nt, Event, Hop, Outcome, PingEvent, PingOptions, PingSummary, PortState, Run,
 };
+
+/// The page's texts that can be selected: its head, the form and the results, each for itself.
+const PAGE: &str = "nettools";
+const FORM: &str = "nettools-form";
+const RESULTS: &str = "nettools-results";
 
 /// Most result rows kept per tool (the engine already bounds every tool below this).
 const MAX_ROWS: usize = 400;
@@ -375,7 +381,7 @@ impl NettoolsView {
     }
 
     fn form(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let row = |label: &'static str, control: gpui::AnyElement| {
+        let row = |label: SelectText, control: gpui::AnyElement| {
             div()
                 .flex()
                 .items_center()
@@ -390,7 +396,7 @@ impl NettoolsView {
                 )
                 .child(div().flex_1().min_w_0().child(control))
         };
-        let caption = |text: &'static str| {
+        let caption = |text: SelectText| {
             div()
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT_TERTIARY))
@@ -407,13 +413,13 @@ impl NettoolsView {
             .gap_2();
         if self.tool != Tool::Wol {
             d = d.child(row(
-                tr!(ctx = "network tools form", "Target"),
+                page_text(FORM, tr!(ctx = "network tools form", "Target")),
                 self.target.clone().into_any_element(),
             ));
             if let Some(host) = self.suggestion.clone() {
                 let h = host.clone();
                 d = d.child(row(
-                    "",
+                    page_text(FORM, ""),
                     div()
                         .id("nt-suggest")
                         .flex()
@@ -438,14 +444,15 @@ impl NettoolsView {
         match self.tool {
             Tool::Ping => {
                 d = d.child(row(
-                    tr!(ctx = "network tools form", "Count"),
+                    page_text(FORM, tr!(ctx = "network tools form", "Count")),
                     div()
                         .flex()
                         .items_center()
                         .gap_2()
                         .child(div().w(px(64.0)).child(self.count.clone()))
-                        .child(caption(tr!(
-                            "echo requests (1\u{2013}100), 2 s wait for each reply"
+                        .child(caption(page_text(
+                            FORM,
+                            tr!("echo requests (1\u{2013}100), 2 s wait for each reply"),
                         )))
                         .into_any_element(),
                 ));
@@ -453,26 +460,26 @@ impl NettoolsView {
             Tool::Ports => {
                 d = d
                     .child(row(
-                        tr!(ctx = "network tools form", "Ports"),
+page_text(FORM, tr!(ctx = "network tools form", "Ports")),
                         self.ports.clone().into_any_element(),
                     ))
                     .child(row(
-                        "",
-                        caption(tr!("Up to 64 ports, 16 at a time, 3 s each. A reachability check with a full TCP connect, not a port scanner: no SYN scans, no host ranges."))
+page_text(FORM, ""),
+                        caption(page_text(FORM, tr!("Up to 64 ports, 16 at a time, 3 s each. A reachability check with a full TCP connect, not a port scanner: no SYN scans, no host ranges.")))
                             .into_any_element(),
                     ));
             }
             Tool::Dns => {
                 d = d.child(row(
-                    "",
-                    caption(tr!("A and AAAA records from this computer's resolver (hosts file, VPN DNS included). Reverse (PTR) lookup isn't available yet."))
+page_text(FORM, ""),
+                    caption(page_text(FORM, tr!("A and AAAA records from this computer's resolver (hosts file, VPN DNS included). Reverse (PTR) lookup isn't available yet.")))
                         .into_any_element(),
                 ));
             }
             Tool::Trace => {
                 let on = self.resolve_names;
                 d = d.child(row(
-                    "",
+page_text(FORM, ""),
                     div()
                         .flex()
                         .flex_col()
@@ -501,23 +508,23 @@ impl NettoolsView {
                                 )
                                 .child(tr!("Resolve hop names (slower)")),
                         )
-                        .child(caption(tr!("Up to 30 hops, 3 probes per hop, 2 s wait, using this computer's traceroute.")))
+                        .child(caption(page_text(FORM, tr!("Up to 30 hops, 3 probes per hop, 2 s wait, using this computer's traceroute."))))
                         .into_any_element(),
                 ));
             }
             Tool::Wol => {
                 d = d
                     .child(row(
-                        tr!("MAC address"),
+page_text(FORM, tr!("MAC address")),
                         self.mac.clone().into_any_element(),
                     ))
                     .child(row(
-                        tr!("Broadcast"),
+page_text(FORM, tr!("Broadcast")),
                         self.broadcast.clone().into_any_element(),
                     ))
                     .child(row(
-                        "",
-                        caption(tr!("Sends 3 magic packets to UDP port 9. Reaches the local network (or a directed broadcast such as 192.0.2.255 that your router forwards)."))
+page_text(FORM, ""),
+                        caption(page_text(FORM, tr!("Sends 3 magic packets to UDP port 9. Reaches the local network (or a directed broadcast such as 192.0.2.255 that your router forwards).")))
                             .into_any_element(),
                     ));
             }
@@ -525,7 +532,7 @@ impl NettoolsView {
         let running = self.state().run.is_some();
         let has_rows = !self.state().rows.is_empty();
         d.when_some(self.error.clone(), |d, e| {
-            d.child(div().text_color(c(color::ERROR)).child(e))
+            d.child(div().text_color(c(color::ERROR)).child(page_text(FORM, e)))
         })
         .child(
             div()
@@ -610,8 +617,9 @@ impl NettoolsView {
                 .gap_2()
                 .text_color(c(color::TEXT_TERTIARY))
                 .child(icon(TOOLS[self.tool.index()].2, 28.0, color::TEXT_TERTIARY))
-                .child(tr!(
-                    "Results appear here. Nothing runs until you press Run."
+                .child(page_text(
+                    RESULTS,
+                    tr!("Results appear here. Nothing runs until you press Run."),
                 ))
                 .into_any_element();
         }
@@ -640,35 +648,36 @@ impl NettoolsView {
                         div()
                             .text_color(c(label_color))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(label),
+                            .child(page_text(RESULTS, label)),
                     ),
             );
-        for row in &st.rows {
-            list = list.child(self.row_view(row, st));
+        for (i, row) in st.rows.iter().enumerate() {
+            list = list.child(self.row_view(i, row, st));
         }
         if st.truncated {
-            list = list.child(
-                div()
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child(tr!("(more results were not kept)")),
-            );
+            list = list.child(div().text_color(c(color::TEXT_TERTIARY)).child(list_text(
+                RESULTS,
+                st.rows.len(),
+                tr!("(more results were not kept)"),
+            )));
         }
         list.into_any_element()
     }
 
-    fn row_view(&self, row: &Row, st: &ToolState) -> gpui::AnyElement {
+    /// Row `i` of the results.
+    fn row_view(&self, i: usize, row: &Row, st: &ToolState) -> gpui::AnyElement {
         let line = || div().flex().items_center().gap_3().min_h(px(18.0));
-        let cell = |w: f32, text: String, col: u32| {
+        let cell = |w: f32, text: SelectText, col: u32| {
             div().w(px(w)).flex_none().text_color(c(col)).child(text)
         };
         match row {
             Row::Command(cmd) => line()
                 .text_color(c(color::TEXT_TERTIARY))
-                .child(format!("$ {cmd}")) // l10n: not-ui the command line as typed
+                .child(list_text(RESULTS, i, format!("$ {cmd}"))) // l10n: not-ui the command line as typed
                 .into_any_element(),
             Row::Note(n) => line()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(n.clone())
+                .child(list_text(RESULTS, i, n.clone()))
                 .into_any_element(),
             Row::Reply(r) => {
                 let frac = if st.max_rtt > 0.0 {
@@ -677,19 +686,31 @@ impl NettoolsView {
                     0.02
                 };
                 line()
-                    .child(cell(70.0, format!("seq {}", r.seq), color::TEXT_TERTIARY)) // l10n: not-ui ICMP field name
+                    .child(cell(
+                        70.0,
+                        list_text(RESULTS, i, format!("seq {}", r.seq)),
+                        color::TEXT_TERTIARY,
+                    )) // l10n: not-ui ICMP field name
                     .child(cell(
                         64.0,
-                        r.ttl.map_or_else(String::new, |t| format!("ttl {t}")), // l10n: not-ui IP field name
+                        list_text(
+                            RESULTS,
+                            i,
+                            r.ttl.map_or_else(String::new, |t| format!("ttl {t}")),
+                        ), // l10n: not-ui IP field name
                         color::TEXT_TERTIARY,
                     ))
                     .child(cell(
                         80.0,
-                        if r.below {
-                            format!("<{}", fmt_ms(r.rtt_ms))
-                        } else {
-                            fmt_ms(r.rtt_ms)
-                        },
+                        list_text(
+                            RESULTS,
+                            i,
+                            if r.below {
+                                format!("<{}", fmt_ms(r.rtt_ms))
+                            } else {
+                                fmt_ms(r.rtt_ms)
+                            },
+                        ),
                         color::TEXT,
                     ))
                     .child(
@@ -709,11 +730,19 @@ impl NettoolsView {
                     .into_any_element()
             }
             Row::Lost { seq, reason } => line()
-                .child(cell(70.0, format!("seq {seq}"), color::TEXT_TERTIARY)) // l10n: not-ui ICMP field name
-                .child(div().text_color(c(color::WARN)).child(match reason {
-                    Some(r) => tr!("no reply \u{2014} {reason}", reason = r),
-                    None => tr!("timeout, no reply").to_string(),
-                }))
+                .child(cell(
+                    70.0,
+                    list_text(RESULTS, i, format!("seq {seq}")),
+                    color::TEXT_TERTIARY,
+                )) // l10n: not-ui ICMP field name
+                .child(div().text_color(c(color::WARN)).child(list_text(
+                    RESULTS,
+                    i,
+                    match reason {
+                        Some(r) => tr!("no reply \u{2014} {reason}", reason = r),
+                        None => tr!("timeout, no reply").to_string(),
+                    },
+                )))
                 .into_any_element(),
             Row::Summary(s) => {
                 let max = st.spark.iter().flatten().copied().fold(0.0, f64::max);
@@ -752,7 +781,7 @@ impl NettoolsView {
                             } else {
                                 color::WARN
                             }))
-                            .child(summary_text(s)),
+                            .child(list_text(RESULTS, i, summary_text(s))),
                     )
                     .when(!st.spark.is_empty(), |d| d.child(spark))
                     .into_any_element()
@@ -779,49 +808,74 @@ impl NettoolsView {
                     }
                 };
                 line()
-                    .child(cell(80.0, format!("{port}/tcp"), color::TEXT)) // l10n: not-ui protocol
+                    .child(cell(
+                        80.0,
+                        list_text(RESULTS, i, format!("{port}/tcp")),
+                        color::TEXT,
+                    )) // l10n: not-ui protocol
                     .child(
                         div()
                             .flex()
                             .gap_3()
                             .text_color(c(col))
-                            .child(div().w(px(96.0)).flex_none().child(word))
-                            .child(detail),
+                            .child(
+                                div()
+                                    .w(px(96.0))
+                                    .flex_none()
+                                    .child(list_text(RESULTS, i, word)),
+                            )
+                            .child(list_text(RESULTS, i, detail)),
                     )
                     .into_any_element()
             }
             Row::Addr { kind, ip } => line()
-                .child(cell(48.0, (*kind).to_string(), color::TEXT_TERTIARY))
-                .child(div().text_color(c(color::TEXT)).child(ip.clone()))
+                .child(cell(
+                    48.0,
+                    list_text(RESULTS, i, (*kind).to_string()),
+                    color::TEXT_TERTIARY,
+                ))
+                .child(
+                    div()
+                        .text_color(c(color::TEXT))
+                        .child(list_text(RESULTS, i, ip.clone())),
+                )
                 .into_any_element(),
             Row::Timing(ms) => line()
                 .text_color(c(color::TEXT_TERTIARY))
-                .child(tr!("answered in {time}", time = fmt_ms(*ms)))
+                .child(list_text(
+                    RESULTS,
+                    i,
+                    tr!("answered in {time}", time = fmt_ms(*ms)),
+                ))
                 .into_any_element(),
             Row::Hop(h) => line()
                 .child(cell(
                     28.0,
-                    h.hop.map_or_else(String::new, |n| n.to_string()),
+                    list_text(
+                        RESULTS,
+                        i,
+                        h.hop.map_or_else(String::new, |n| n.to_string()),
+                    ),
                     color::TEXT_TERTIARY,
                 ))
                 .child(cell(
                     300.0,
-                    hop_addr(h),
+                    list_text(RESULTS, i, hop_addr(h)),
                     if h.silent() {
                         color::TEXT_TERTIARY
                     } else {
                         color::TEXT
                     },
                 ))
-                .child(
-                    div()
-                        .text_color(c(color::TEXT_SECONDARY))
-                        .child(hop_rtts(h)),
-                )
+                .child(div().text_color(c(color::TEXT_SECONDARY)).child(list_text(
+                    RESULTS,
+                    i,
+                    hop_rtts(h),
+                )))
                 .into_any_element(),
             Row::Wol(text) => line()
                 .text_color(c(color::OK))
-                .child(text.clone())
+                .child(list_text(RESULTS, i, text.clone()))
                 .into_any_element(),
         }
     }
@@ -940,15 +994,21 @@ impl Render for NettoolsView {
                         .text_size(px(20.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(c(color::TEXT))
-                        .child(tr!(ctx = "network tools page", "Network tools")),
+                        .child(page_text(
+                            PAGE,
+                            tr!(ctx = "network tools page", "Network tools"),
+                        )),
                 )
                 .child(
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_TERTIARY))
-                        .child(tr!(
-                            "Run from {place}. Nothing is sent until you press Run.",
-                            place = crate::platform::local_label()
+                        .child(page_text(
+                            PAGE,
+                            tr!(
+                                "Run from {place}. Nothing is sent until you press Run.",
+                                place = crate::platform::local_label()
+                            ),
                         )),
                 ),
         );
@@ -1097,5 +1157,28 @@ mod tests {
         for (i, (tool, _, _)) in TOOLS.iter().enumerate() {
             assert_eq!(tool.index(), i);
         }
+    }
+
+    /// A result can be marked and copied.
+    #[gpui::test]
+    fn a_result_can_be_selected_and_copied(cx: &mut gpui::TestAppContext) {
+        use crate::select_text::testing::mark_and_copy;
+        cx.update(crate::select_text::init);
+        let (view, cx) = cx.add_window_view(|_, cx| NettoolsView::new(None, cx));
+        cx.simulate_resize(gpui::size(px(1000.0), px(1000.0)));
+        view.update(cx, |v, cx| {
+            v.tool = Tool::Dns;
+            let ip = "192.0.2.7".to_string();
+            let st = &mut v.states[Tool::Dns.index()];
+            st.push(Row::Addr { kind: "A", ip });
+            st.push(Row::Timing(12.0));
+            st.status = Some(Status::Done);
+            cx.notify();
+        });
+        assert_eq!(mark_and_copy("192.0.2.7", cx), "192.0.2.7");
+        assert_eq!(
+            mark_and_copy("answered in 12.0 ms", cx),
+            "answered in 12.0 ms"
+        );
     }
 }

@@ -3449,7 +3449,12 @@ impl FilesPanel {
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(icon("status-error", 14.0, color::WARN))
-                .child(div().flex_1().min_w_0().child(text))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(crate::select_text::select_text("notice", 0, text)),
+                )
                 .child(
                     div()
                         .id("notice-close")
@@ -3719,7 +3724,12 @@ impl FilesPanel {
             .when(self.is_prod(), |d| {
                 d.child(plate("PROD".into(), color::PROD, true))
             })
-            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(crate::select_text::select_text("card", 0, text)),
+            )
     }
 
     fn card_hint(&self) -> gpui::Div {
@@ -4222,13 +4232,12 @@ impl FilesPanel {
                     .text_size(px(size::UI_TEXT))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
-                    .child(title),
+                    .child(crate::select_text::select_text("state", 0, title)),
             );
-        for (line, mono) in lines {
+        for (i, (line, mono)) in lines.into_iter().enumerate() {
             d = d.child(
                 div()
                     .max_w_full()
-                    .text_center()
                     .text_color(c(if mono {
                         color::TEXT_TERTIARY
                     } else {
@@ -4237,7 +4246,7 @@ impl FilesPanel {
                     .when(mono, |d| {
                         d.font_family(theme::MONO_FONT).text_size(px(11.0))
                     })
-                    .child(line),
+                    .child(crate::select_text::select_text("state", 1 + i, line)),
             );
         }
         d
