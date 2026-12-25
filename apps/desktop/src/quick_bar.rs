@@ -705,6 +705,46 @@ impl Workspace {
         Ok(())
     }
 
+    /// Adds sets that another program had, and returns how many commands that were. A set whose name is here already
+    /// stays as it is, unless it is empty.
+    pub(super) fn import_quick(
+        &mut self,
+        sets: Vec<Set>,
+        cx: &mut Context<Self>,
+    ) -> Result<usize, String> {
+        let fresh = |q: &Quick, s: &Set| {
+            let at = q.set(&s.name);
+            at.is_none_or(|i| q.sets[i].commands.is_empty())
+        };
+        // Read again: the file may have been changed since the start.
+        (self.quick.data, self.quick.broken) = load();
+        let sets: Vec<Set> = sets
+            .into_iter()
+            .filter(|s| fresh(&self.quick.data, s))
+            .collect();
+        let (Some(first), n) = (
+            sets.first().map(|s| s.name.clone()),
+            sets.iter().map(|s| s.commands.len()).sum(),
+        ) else {
+            return Ok(0);
+        };
+        self.change_quick(cx, |q| {
+            for s in sets {
+                match q.set(&s.name) {
+                    Some(i) => q.sets[i].commands = s.commands,
+                    None => q.add_set(s).map(|_| ())?,
+                }
+            }
+            Ok(())
+        })?;
+        // They are what is seen when the row is turned on, if it shows nothing yet.
+        if self.quick.data.sets[self.quick.shown()].commands.is_empty() {
+            self.quick.set = first;
+            self.save_settings();
+        }
+        Ok(n)
+    }
+
     fn change_or_say(
         &mut self,
         cx: &mut Context<Self>,

@@ -45,6 +45,8 @@ pub(super) struct PendingImport {
     pub icons: Vec<(String, std::path::PathBuf)>,
     /// Those of them that are saved already, without an icon.
     pub late_icons: HashSet<String>,
+    /// Sets of quick commands (Xshell), and how many commands can't come along.
+    pub quick: (Vec<myxterm_sessions::quick::Set>, usize),
     /// New sessions with the folder and name of a saved one, but another server (Xshell).
     pub beside: Vec<Beside>,
     /// Sessions that are saved with another user name than in the import (Xshell).
@@ -277,6 +279,29 @@ fn late_icons_line(p: &PendingImport) -> Option<String> {
     })
 }
 
+/// The quick commands that come along, and those that can't.
+fn quick_lines(p: &PendingImport) -> Vec<String> {
+    let (sets, left) = &p.quick;
+    let n: usize = sets.iter().map(|s| s.commands.len()).sum();
+    let mut lines = Vec::new();
+    if n > 0 {
+        lines.push(trn!(
+            n = n,
+            one = "{n} quick command comes along.",
+            other = "{n} quick commands come along."
+        ));
+    }
+    if *left > 0 {
+        lines.push(trn!(
+            n = *left,
+            one = "{n} quick command can't: it is a menu command or script of {source}, or empty.",
+            other = "{n} quick commands can't: they are menu commands or scripts of {source}, or empty.",
+            source = p.source.name()
+        ));
+    }
+    lines
+}
+
 impl PendingImport {
     /// Nothing yet, from this file or folder.
     fn empty(source: ImportSource, chosen: &std::path::Path) -> PendingImport {
@@ -294,6 +319,7 @@ impl PendingImport {
             sealed: Vec::new(),
             icons: Vec::new(),
             late_icons: HashSet::new(),
+            quick: Default::default(),
             beside: Vec::new(),
             other_user: 0,
             read_from: None,
@@ -329,7 +355,7 @@ impl PendingImport {
         };
         let p =
             parsed.map_err(|e| tr!("Couldn't import {path}: {e}", path = path.display(), e = e))?;
-        let xshell = matches!(source, ImportSource::Xshell);
+        let from_xshell = matches!(source, ImportSource::Xshell);
         Ok(PendingImport {
             entries: p.entries,
             skipped: p.skipped,
@@ -337,7 +363,7 @@ impl PendingImport {
                 .unsupported_fields
                 .into_iter()
                 // Xshell's passwords have a step, or a line, of their own.
-                .filter(|l| !(xshell && l.starts_with("saved passwords"))) // l10n: not-ui crate text
+                .filter(|l| !(from_xshell && l.starts_with("saved passwords"))) // l10n: not-ui crate text
                 .collect(),
             carried: p.carried,
             // Those with a step of their own aren't counted.
@@ -345,6 +371,12 @@ impl PendingImport {
             stored_keys: p.stored_keys,
             sealed: p.sealed,
             icons: p.icons,
+            // They belong to the whole folder: one session alone brings none.
+            quick: if from_xshell && folder {
+                xshell::quick_commands(&chosen)
+            } else {
+                Default::default()
+            },
             read_from: (folder && chosen != path).then(|| chosen.clone()),
             ..Self::empty(source, &chosen)
         })
@@ -445,6 +477,7 @@ pub(super) fn summary_lines(
     // Only keys to add: what the sessions bring along, lose or skip was said when they were imported.
     if n == 0 && p.late_keys > 0 {
         let mut lines = vec![late_keys_line(p)];
+        lines.extend(quick_lines(p));
         lines.extend(late_icons_line(p));
         lines.extend(read_from_line(p));
         if p.other_user > 0 {
@@ -569,6 +602,7 @@ pub(super) fn summary_lines(
             source = p.source.name()
         ));
     }
+    lines.extend(quick_lines(p));
     if !p.unsupported.is_empty() {
         // Xshell's list is short and says what a session loses: all of it.
         let most = match p.source {
@@ -803,11 +837,13 @@ impl Workspace {
             }
             notes.extend(unusable_line(&p.skipped));
             self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
+            self.add_quick_sets(p.source, std::mem::take(&mut p.quick.0), cx);
             let logins = logins(&p);
             return self.ask_passwords(logins, notes, true, window, cx);
         }
         if n == 0 && p.late_keys == 0 {
             self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
+            self.add_quick_sets(p.source, std::mem::take(&mut p.quick.0), cx);
             let m = tr!(
                 "{source} import: nothing new to save ({dup} already saved, {skipped} skipped).",
                 source = p.source.name(),
@@ -1005,6 +1041,7 @@ impl Workspace {
             passwords,
             offer,
             icons,
+            quick,
             ..
         } = p;
         // Saved sessions without a key get theirs too; new ones have it in their entry.
@@ -1092,6 +1129,7 @@ impl Workspace {
                     tail = tail
                 );
                 self.add_icons(source, icons, cx);
+                self.add_quick_sets(source, quick.0, cx);
                 if !logins.is_empty() {
                     self.ask_passwords(logins, Vec::new(), focused, window, cx);
                 } else if !asked && focused {
@@ -1145,6 +1183,31 @@ impl Workspace {
             cx.notify();
         });
         true
+    }
+
+    /// Sets of quick commands; one that is here by its name already stays as it is.
+    fn add_quick_sets(
+        &mut self,
+        source: ImportSource,
+        sets: Vec<myxterm_sessions::quick::Set>,
+        cx: &mut Context<Self>,
+    ) {
+        let n = match self.import_quick(sets, cx) {
+            Ok(0) => return,
+            Ok(n) => n,
+            Err(why) => {
+                self.banner = Some(why);
+                return;
+            }
+        };
+        // Beside the import's own message, which is still to come.
+        let text = trn!(
+            n = n,
+            one = "{n} quick command came from {source}: see View > Quick commands.",
+            other = "{n} quick commands came from {source}: see View > Quick commands.",
+            source = source.name()
+        );
+        self.push_toast(text, cx);
     }
 
     /// The icons of the user's own, for sessions that are saved by now and have none: also for those of an earlier
@@ -1783,9 +1846,16 @@ mod tests {
                     UserName=ops\r\nUserKey=lab\r\nPassword=made-up\r\n[CONNECTION:SSH]\r\nForwardX11=1\r\n";
         let file = lab.join("web.xsh");
         std::fs::write(&file, text).expect("file");
+        let quick = d.join("Xshell").join("QuickButton Files");
+        std::fs::create_dir_all(&quick).expect("folder");
+        let set =
+            "[QuickButton]\r\nButton_0_Name=list\r\nButton_0_Type=1\r\nButton_0_Action=ls\r\n";
+        std::fs::write(quick.join("commands.qbl"), set).expect("file");
         let read =
             |p: &std::path::Path| PendingImport::read(ImportSource::Xshell, p).expect("read");
         let (all, one) = (read(&d), read(&file));
+        // Quick commands belong to the folder, not to one session.
+        assert_eq!((all.quick.0.len(), one.quick.0.len()), (1, 0));
         assert_eq!(all.entries, one.entries);
         assert_eq!(all.stored_keys, one.stored_keys);
         assert_eq!(all.stored_keys, [(all.entries[0].id.clone(), "lab".into())]);
@@ -1826,6 +1896,66 @@ mod tests {
     }
 
     type Ws<'a> = &'a Entity<Workspace>;
+
+    #[test]
+    fn quick_commands_come_along_once() {
+        in_profile("workspace::import_view::tests::quick_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by quick_commands_come_along_once"]
+    fn quick_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::quick::{Colour, Command, Quick, Set, To, What, path};
+        let (ws, cx) = open(cx, 1);
+        let import = || {
+            let mut p = pending(&["a"]);
+            p.stored_keys.clear();
+            let command = |name: &str| Command {
+                name: name.into(),
+                description: String::new(),
+                colour: Colour::Default,
+                what: What::Text("x".into()),
+                to: To::Current,
+            };
+            let set = |name: &str| Set {
+                name: name.into(),
+                commands: vec![command("one"), command("two")],
+            };
+            p.quick = (vec![set("Main"), set("Default")], 1);
+            p
+        };
+        let sets = || {
+            let q = Quick::load(&path().expect("folder")).expect("readable");
+            let set = |s: &Set| (s.name.clone(), s.commands.len());
+            q.sets.iter().map(set).collect::<Vec<_>>()
+        };
+        for (stop, want) in [
+            (sidebar_tree::Stop::Cancel, vec![("Default".to_string(), 0)]),
+            // An empty set takes the commands of one with its name.
+            (
+                sidebar_tree::Stop::Confirm,
+                vec![("Default".to_string(), 2), ("Main".to_string(), 2)],
+            ),
+        ] {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.ask_import(import(), window, cx);
+                let lines = ws.tree.confirm.as_ref().expect("asks").lines.join("\n");
+                assert!(lines.contains("4 quick commands come along"), "{lines}");
+                assert!(lines.contains("1 quick command can't"), "{lines}");
+                ws.close_confirm(stop, window, cx);
+            });
+            cx.run_until_parked();
+            assert_eq!(sets(), want);
+        }
+        // Again: what the user changed since stays, and nothing comes twice.
+        let mut q = Quick::load(&path().expect("folder")).expect("readable");
+        q.sets[1].commands.pop();
+        q.save(&path().expect("folder")).expect("saved");
+        ws.update_in(cx, |ws, window, cx| ws.ask_import(import(), window, cx));
+        cx.run_until_parked();
+        assert_eq!(sets()[1], ("Main".to_string(), 1));
+        assert_eq!(sets().len(), 2);
+    }
 
     #[test]
     fn own_icons_come_along_and_never_replace_one() {

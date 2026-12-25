@@ -1535,6 +1535,12 @@ kind = "safety"
 src = "Restarting stops what is running"
 files = ["apps/desktop/src/update_view.rs"]
 
+[msg.134c943f897328da]
+kind = "plain"
+src_one = "{n} quick command can't: it is a menu command or script of {source}, or empty."
+src_other = "{n} quick commands can't: they are menu commands or scripts of {source}, or empty."
+files = ["apps/desktop/src/import_view.rs"]
+
 [msg.1353fc250e5e72b5]
 kind = "plain"
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
@@ -3077,6 +3083,12 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "plain"
 src = "Your administrator turned stored one-time codes off."
 files = ["apps/desktop/src/one_time_codes.rs"]
+
+[msg.23c1ec2f65b25008]
+kind = "plain"
+src_one = "{n} quick command came from {source}: see View > Quick commands."
+src_other = "{n} quick commands came from {source}: see View > Quick commands."
+files = ["apps/desktop/src/import_view.rs"]
 
 [msg.23c2701369211ea4]
 kind = "plain"
@@ -11545,6 +11557,12 @@ files = ["apps/desktop/src/session_icons.rs"]
 kind = "safety"
 src = "Nothing ran: {path} differs from the file you checked."
 files = ["apps/desktop/src/agent_tab_view/file_block.rs"]
+
+[msg.8b8cc147ccd1658f]
+kind = "plain"
+src_one = "{n} quick command comes along."
+src_other = "{n} quick commands come along."
+files = ["apps/desktop/src/import_view.rs"]
 
 [msg.8b9a84308c65d81d]
 kind = "plain"

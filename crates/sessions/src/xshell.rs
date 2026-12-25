@@ -32,12 +32,13 @@ use crate::putty::{
     read_bounded, shown_name,
 };
 pub use crate::putty::{Import, ImportError, Skipped};
+use crate::quick::{self, Colour, Command, Set, To, What};
 use crate::securecrt::{Files, walk};
 use crate::xshell_passwords::Sealed;
 use crate::{
     Engine, Entry, ForwardKind, Kind, MAX_SESSION_FORWARDS, SessionForward, validate_forwards,
 };
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 /// The keys kept from a session file, as `section/key` in lower case. Forward rules are matched by [`wanted`].
@@ -163,6 +164,92 @@ fn is_export(file: &Path) -> bool {
 fn holds_export(dir: &Path) -> bool {
     let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
     files.take(MAX_VERSIONS_SEEN).any(|f| is_export(&f.path()))
+}
+
+/// The quick commands beside the sessions in `root` (what [`sessions_root`] gives): each folder in `QuickButton Files`
+/// is a set, with its commands in `commands.qbl`. And how many can't come along. Blocking.
+///
+/// Format, worked out from files of Xshell 8.2: UTF-16LE, a section `[QuickButton]` with `Button_<n>_Name`, `_Desc`,
+/// `_Type`, `_Action`, `_Param` and `_Icon`. Types: 1 a text with the escapes that [`crate::quick::typed`] knows, 4 a
+/// text file, 3 a program with parameters; 0 and 2 are menu commands and scripts of Xshell's own. The icon is one of
+/// ten colours.
+pub fn quick_commands(root: &Path) -> (Vec<Set>, usize) {
+    let (mut sets, mut left_out) = (Vec::new(), 0);
+    let beside = enclosing_sessions(root).and_then(Path::parent);
+    let Some(dir) = beside.map(|d| d.join("QuickButton Files")) else {
+        return (sets, left_out);
+    };
+    let mut folders = vec![(dir.clone(), "Xshell".to_string())];
+    for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+        if e.file_type().is_ok_and(|t| t.is_dir()) {
+            folders.push((e.path(), e.file_name().to_string_lossy().into_owned()));
+        }
+    }
+    folders[1..].sort();
+    for (folder, name) in folders.into_iter().take(quick::MAX_SETS) {
+        let file = folder.join("commands.qbl");
+        let small = std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() <= MAX_QUICK);
+        let Some(bytes) = small.then(|| std::fs::read(&file).ok()).flatten() else {
+            continue;
+        };
+        let (commands, left) = quick_set(&decode_text(&bytes));
+        left_out += left;
+        if !commands.is_empty() {
+            let name = name.trim().chars().take(quick::MAX_NAME).collect();
+            sets.push(Set { name, commands });
+        }
+    }
+    (sets, left_out)
+}
+
+const MAX_QUICK: u64 = 4 * 1024 * 1024;
+
+fn quick_set(text: &str) -> (Vec<Command>, usize) {
+    let mut buttons: BTreeMap<u32, HashMap<&str, &str>> = BTreeMap::new();
+    let mut inside = false;
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        if line.starts_with('[') {
+            inside = line.trim() == "[QuickButton]";
+        } else if inside
+            && let Some((key, value)) = line.split_once('=')
+            && let Some((n, field)) = key.strip_prefix("Button_").and_then(|k| k.split_once('_'))
+            && let Ok(n) = n.parse()
+        {
+            buttons.entry(n).or_default().insert(field, value);
+        }
+    }
+    let seen = buttons.len();
+    let command = |b: HashMap<&str, &str>| {
+        let get = |field: &str| b.get(field).copied().unwrap_or_default();
+        // A space at the start of a text keeps it out of many shells' history.
+        let action = get("Action");
+        let what = match get("Type") {
+            "1" => What::Text(action.to_string()),
+            "3" => What::Program {
+                path: action.trim().to_string(),
+                args: get("Param").trim().to_string(),
+            },
+            "4" => What::File(action.trim().to_string()),
+            _ => return None,
+        };
+        let colour = get("Icon")
+            .parse()
+            .ok()
+            .and_then(|i: usize| Colour::ALL.get(i));
+        let short = |s: &str, most| s.trim().chars().take(most).collect();
+        let command = Command {
+            name: short(get("Name"), quick::MAX_NAME),
+            description: short(get("Desc"), quick::MAX_DESCRIPTION),
+            colour: colour.copied().unwrap_or_default(),
+            what,
+            // The file says nothing about it that is known.
+            to: To::Current,
+        };
+        command.check().is_ok().then_some(command)
+    };
+    let commands: Vec<Command> = buttons.into_values().filter_map(command).collect();
+    let left = seen - commands.len();
+    (commands, left)
 }
 
 fn is_sessions(dir: &Path) -> bool {
@@ -985,6 +1072,69 @@ mod tests {
             assert_eq!(imp.entries[0].ssh.keepalive_secs, None, "{n}");
             assert!(imp.unsupported_fields[0].starts_with("keepalive"), "{n}");
         }
+    }
+
+    #[test]
+    fn quick_commands_come_along_as_sets() {
+        let d = tmpdir("quick");
+        let root = d.join("Xshell/Sessions");
+        std::fs::create_dir_all(&root).unwrap();
+        assert_eq!(quick_commands(&root), (Vec::new(), 0));
+        let put = |set: &str, buttons: &[(&str, &str, &str, &str, &str)]| {
+            let mut t = format!(
+                "[Info]\r\nVersion=8.2\r\nCount={}\r\nExpanded=1\r\n",
+                buttons.len()
+            );
+            t.push_str("[QuickButton]\r\n");
+            for (n, (name, kind, action, param, icon)) in buttons.iter().enumerate() {
+                t.push_str(&format!(
+                    "Button_{n}_Name={name}\r\nButton_{n}_Desc=what {name} does\r\nButton_{n}_Type={kind}\r\n\
+                     Button_{n}_Action={action}\r\nButton_{n}_Param={param}\r\nButton_{n}_Icon={icon}\r\n"
+                ));
+            }
+            let dir = d.join("Xshell/QuickButton Files").join(set);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("commands.qbl"), utf16(&t)).unwrap();
+        };
+        put("", &[]);
+        put(
+            "Main",
+            &[
+                ("list", "1", r" ls -l=\n", "", "0"),
+                ("rc", "4", r"C:\Users\ops\rc.sh", "", "4"),
+                ("calc", "3", r"C:\calc.exe", "/x 1", "99"),
+                ("menu", "0", "ID_X", "", "0"),
+                ("script", "2", "x.js", "", "0"),
+                ("empty", "1", "", "", "0"),
+            ],
+        );
+        put("Other", &[("a", "1", "b", "", "9")]);
+        let (sets, left) = quick_commands(&root);
+        assert_eq!(left, 3);
+        let names: Vec<&str> = sets.iter().map(|s| &*s.name).collect();
+        assert_eq!(names, ["Main", "Other"]);
+        let got: Vec<_> = sets[0]
+            .commands
+            .iter()
+            .map(|c| (&*c.name, &c.what, c.colour))
+            .collect();
+        let program = What::Program {
+            path: r"C:\calc.exe".into(),
+            args: "/x 1".into(),
+        };
+        let want = [
+            ("list", &What::Text(r" ls -l=\n".into()), Colour::Default),
+            (
+                "rc",
+                &What::File(r"C:\Users\ops\rc.sh".into()),
+                Colour::Green,
+            ),
+            ("calc", &program, Colour::Default),
+        ];
+        assert_eq!(got, want);
+        assert_eq!(sets[0].commands[0].description, "what list does");
+        assert_eq!(sets[1].commands[0].colour, Colour::Gray);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]
