@@ -60,6 +60,8 @@ mod import_view;
 mod pane_move;
 #[path = "pane_split.rs"]
 mod pane_split;
+#[path = "session_details.rs"]
+mod session_details;
 #[path = "settings_page.rs"]
 pub(crate) mod settings_page;
 #[path = "sidebar_history.rs"]
@@ -964,6 +966,8 @@ pub struct Workspace {
     monitor_prod: bool,
     /// The sidebar's edge is being dragged: terminals keep their grid size until it ends.
     sidebar_drag: bool,
+    /// The open session window came from there: closed, the keyboard goes back to the list.
+    editor_from_details: bool,
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
@@ -1428,6 +1432,7 @@ impl Workspace {
                 cx,
             ),
             sidebar_drag: false,
+            editor_from_details: false,
             files_open: false,
             files_auto: settings.files_auto_open,
             forward_owner: Default::default(),
@@ -7675,6 +7680,9 @@ impl Workspace {
             .on_action(cx.listener(|ws, _: &NarrowSidebar, window, cx| {
                 ws.step_sidebar(-sidebar_size::STEP, window, cx)
             }))
+            .on_action(
+                cx.listener(|ws, _: &ToggleSessionDetails, _, cx| ws.toggle_session_details(cx)),
+            )
             .on_action(cx.listener(|ws, _: &ToggleFiles, window, cx| {
                 let s = ws.strip_in(window);
                 let open = !ws.dock_visible(s, cx);
@@ -9720,6 +9728,9 @@ impl Workspace {
             });
             return;
         }
+        // An open field is saved first: the window shows, and would write back, what is saved.
+        self.commit_edit(true, window, cx);
+        self.editor_from_details = false;
         self.menu = None;
         if self.store.is_none() {
             self.banner = Some(
@@ -9840,6 +9851,9 @@ impl Workspace {
     fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editor = None;
         self.activate(self.active_in(window), window, cx);
+        if std::mem::take(&mut self.editor_from_details) {
+            window.focus(&self.tree.focus, cx);
+        }
     }
 
     /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
@@ -10317,6 +10331,7 @@ impl Workspace {
         use crate::app_settings::ThemeChoice as T;
         match id {
             "a-sidebar" => self.sidebar_open,
+            "a-details" => self.side_shown(sidebar_history::Side::Details),
             "a-files" => self.dock_visible(s, cx),
             "a-files-auto" => self.files_auto,
             "a-history-panel" => self.history.on && self.sidebar_open,

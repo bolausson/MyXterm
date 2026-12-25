@@ -3367,6 +3367,22 @@ acceptance = '''
 notes = "2026-12-19: implemented (review docs/reviews/ui/FABLE_TINT_ICONS_2026-12-19.md, local; B-M1..B-M8 applied, B-S9 list picker with an icon column, B-S10 bounded look table shared with TERM-128, B-S13/14 duplicate, import and Hosts/palette carry the icon; MobaXterm icon numbers not mapped, no OS logos, no tab icons). Glyphs drawn for the project; contact sheet checked at 16 and 32 px on the dark, light and HC row planes in a browser (CSS mask, same alpha-mask rendering as GPUI), not in the app. Tests: sessions icon::tests, look::tests::odd_icon_values_*, tests::session_icons_*, folder_icons_*, clearing_an_empty_folders_icon_keeps_the_folder; desktop session_icons::tests (embedded, filled/stroked, protocol mark, search words, 3:1), session_editor the_icon_is_picked_from_the_keyboard_and_saved / an_unknown_icon_is_kept_on_save, sidebar_tree icons_are_changed_from_the_tree_menu (throw-away profile). Not checked by hand: the rendered tree, picker and cards on macOS, Windows and Linux at 100 and 150 %."
 
 [[feature]]
+id = "SESS-128"
+name = "Session details below the session list: name, host, user, port and description, edited in place"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. View > Session details shows or hides a pane below the session list (off at first, remembered). It has the name, host, user name, protocol, port and description of the highlighted session; a folder shows its number of sessions, several rows how many are selected. The pane never changes its height. [all]
+2. A click (or Enter on the focused value) edits it in place: Enter saves, Escape cancels, Tab saves and goes to the next value, leaving the field saves a valid value. A wrong value stays open with the reason. One change is one undo step. Protocol, and what a session type doesn't have, isn't edited. [all]
+3. Where the session window asks before it saves (another server, user or port of a PROD session) or a saved login is concerned (another user or server), the session window opens with the new value and asks as always; nothing is saved before. [all]
+4. A locked list and hosts from ~/.ssh/config are shown and not changed. [all]
+'''
+notes = "2026-12-24: implemented. The checks are the session window's own (SessionEditor::with_detail). The pane is hidden in windows lower than 480 px."
+
+[[feature]]
 id = "SESS-127"
 name = "Own icons for sessions and folders: a picture file (PNG, JPG, ICO, BMP, SVG), kept as a small copy"
 area = "sessions"

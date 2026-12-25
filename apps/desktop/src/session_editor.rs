@@ -772,6 +772,29 @@ fn kind_name(k: Kind) -> &'static str {
     k.name()
 }
 
+/// A value that can be changed below the session list, without this window (`session_details`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    Name,
+    /// The address of a web session.
+    Host,
+    User,
+    Port,
+    Notes,
+}
+
+impl Detail {
+    /// The longest text of its field here.
+    pub fn max_len(self) -> usize {
+        match self {
+            Detail::Name => 128,
+            Detail::Host => myxterm_sessions::web::MAX_URL_LEN * 4,
+            Detail::User | Detail::Notes => 1024,
+            Detail::Port => 5,
+        }
+    }
+}
+
 /// The type tiles, in display order.
 const KINDS: [Kind; 8] = [
     Kind::Ssh,
@@ -1080,14 +1103,50 @@ fn none_if_empty(s: String) -> Option<String> {
     (!t.is_empty()).then(|| t.to_string())
 }
 
+#[cfg(test)]
+mod number_tests {
+    use super::*;
+
+    /// 99999 is a number: what is wrong with it is that ports end at 65535.
+    #[test]
+    fn a_number_that_is_too_high_is_called_that() {
+        let port = |s| parse_port("port", s);
+        assert_eq!(port(" 2222 "), Ok(Some(2222)));
+        assert_eq!(port(""), Ok(None));
+        assert_eq!(
+            port("99999"),
+            Err("port: 99999 is too high, the highest is 65535".into())
+        );
+        assert!(port("2x").unwrap_err().contains("not a number"));
+        let secs = parse_num::<u32>("keepalive", "99999999999").unwrap_err();
+        assert_eq!(secs, "keepalive: 99999999999 is too high");
+    }
+}
+
+fn parse_port(what: &str, s: &str) -> Result<Option<u16>, String> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if digits(s.trim()) && s.trim().parse::<u16>().is_err() {
+        return Err(tr!(
+            "{what}: {s} is too high, the highest is 65535",
+            what = what,
+            s = s.trim()
+        ));
+    }
+    parse_num(what, s)
+}
+
 fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, String> {
     let s = s.trim();
     if s.is_empty() {
         return Ok(None);
     }
-    s.parse()
-        .map(Some)
-        .map_err(|_| tr!("{what}: `{s}` is not a number", what = what, s = s))
+    s.parse().map(Some).map_err(|_| {
+        if s.bytes().all(|b| b.is_ascii_digit()) {
+            tr!("{what}: {s} is too high", what = what, s = s)
+        } else {
+            tr!("{what}: `{s}` is not a number", what = what, s = s)
+        }
+    })
 }
 
 /// The Save and Save & connect labels. While risky PROD changes wait for their second Save, the buttons say that
@@ -1935,7 +1994,7 @@ impl SessionEditor {
     }
 
     /// The entry the form describes, validated. The error names the field.
-    fn build(&self, cx: &App) -> Result<Entry, String> {
+    pub(crate) fn build(&self, cx: &App) -> Result<Entry, String> {
         let mut e = self.base.clone();
         e.kind = self.kind;
         if self.env_custom
@@ -2035,7 +2094,7 @@ impl SessionEditor {
                 } else {
                     (&self.vnc_port, myxterm_sessions::VNC_PORT)
                 };
-                e.port = parse_num::<u16>(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(field, cx),
                 )?
@@ -2097,7 +2156,7 @@ impl SessionEditor {
             Kind::Mosh => {
                 e.host = self.text(&self.host, cx).trim().to_string();
                 e.user = none_if_empty(self.text(&self.user, cx));
-                e.port = parse_num(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.port, cx),
                 )?
@@ -2169,7 +2228,7 @@ impl SessionEditor {
                 }
                 e.host = host;
                 e.user = None;
-                e.port = parse_num::<u16>(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.telnet_port, cx),
                 )?
@@ -2183,7 +2242,7 @@ impl SessionEditor {
             Kind::Ssh => {
                 e.host = self.text(&self.host, cx).trim().to_string();
                 e.user = none_if_empty(self.text(&self.user, cx));
-                e.port = parse_num(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.port, cx),
                 )?
@@ -2246,11 +2305,12 @@ impl SessionEditor {
         if host.is_empty() {
             return Err(tr!("proxy host is required").into());
         }
-        let port = parse_num::<u16>(tr!("proxy port"), &self.text(&self.proxy_port, cx))?
-            .unwrap_or(match kind {
+        let port = parse_port(tr!("proxy port"), &self.text(&self.proxy_port, cx))?.unwrap_or(
+            match kind {
                 ProxyKind::Socks5 => 1080,
                 ProxyKind::Http => 3128,
-            });
+            },
+        );
         e.ssh.proxy = Some(Proxy {
             kind,
             host,
@@ -2259,6 +2319,104 @@ impl SessionEditor {
             credential: self.proxy_credential.clone(),
         });
         Ok(())
+    }
+
+    /// The field of `detail` for the session's type.
+    fn detail_field(&self, detail: Detail) -> &Entity<TextInput> {
+        let web = self.kind == Kind::Web;
+        match detail {
+            Detail::Name => &self.name,
+            Detail::Host if web => &self.url,
+            Detail::Host => &self.host,
+            Detail::User => &self.user,
+            Detail::Port => match self.kind {
+                Kind::Telnet => &self.telnet_port,
+                Kind::Rdp => &self.rdp_port,
+                Kind::Vnc => &self.vnc_port,
+                Kind::Ssh | Kind::Mosh | Kind::Web | Kind::Serial | Kind::Local => &self.port,
+            },
+            Detail::Notes => &self.notes,
+        }
+    }
+
+    /// `entry` with one value changed, and nothing else, or why this window would not save it like that.
+    pub fn with_detail(
+        entry: &Entry,
+        detail: Detail,
+        text: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Result<Entry, String> {
+        // Neither concerns anything else in the session, which may be something this version can't save as it is.
+        let plain = none_if_empty(text.to_string());
+        match (detail, plain) {
+            (Detail::Name, Some(name)) => {
+                return Ok(Entry {
+                    name,
+                    ..entry.clone()
+                });
+            }
+            (Detail::Notes, notes) => {
+                return Ok(Entry {
+                    notes,
+                    ..entry.clone()
+                });
+            }
+            _ => {}
+        }
+        // A new form takes the keyboard; this one is never shown.
+        let focused = window.focused(cx);
+        let form = cx.new(|cx| {
+            SessionEditor::new(Some(entry), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        match focused {
+            Some(h) => window.focus(&h, cx),
+            None => window.blur(cx),
+        }
+        let field = form.read(cx).detail_field(detail).clone();
+        field.update(cx, |f, cx| f.set_text(text, cx));
+        let built = form.read(cx).build(cx)?;
+        let mut new = entry.clone();
+        match detail {
+            Detail::Name => new.name = built.name,
+            Detail::Host => (new.host, new.web) = (built.host, built.web),
+            Detail::User => new.user = built.user,
+            Detail::Port => new.port = built.port,
+            Detail::Notes => new.notes = built.notes,
+        }
+        Ok(new)
+    }
+
+    /// Fills in one value, with the keyboard in its field. Nothing is saved until the user presses Save.
+    pub fn fill_in(
+        &mut self,
+        detail: Detail,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let field = self.detail_field(detail).clone();
+        field.update(cx, |f, cx| f.set_text(text, cx));
+        window.focus(&field.focus_handle(cx), cx);
+        cx.notify();
+    }
+
+    /// The keyboard goes on to the next field, or back.
+    pub fn next_field(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_focus(!back, window, cx);
+        // Typing replaces what is there, as it does below the list.
+        for detail in [Detail::Name, Detail::Host, Detail::User, Detail::Port] {
+            let field = self.detail_field(detail).clone();
+            if field.focus_handle(cx).is_focused(window) {
+                field.update(cx, |f, cx| f.select_whole(cx));
+            }
+        }
+    }
+
+    /// The changes that wait for a second Save.
+    #[cfg(test)]
+    pub fn asks_to_confirm(&self) -> Vec<String> {
+        self.confirm.clone().unwrap_or_default()
     }
 
     fn risky_changes(&self, new: &Entry) -> Vec<String> {
@@ -2694,7 +2852,8 @@ impl SessionEditor {
             let drawn = self.rendered.borrow();
             tab_order(&self.shape(cx))
                 .into_iter()
-                .filter(|s| drawn.contains(s))
+                // Before the first frame (Tab opened the window) nothing is drawn yet.
+                .filter(|s| drawn.is_empty() || drawn.contains(s))
                 .collect()
         };
         let at = order.iter().position(|s| {

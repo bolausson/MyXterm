@@ -18,12 +18,15 @@ const MIN_H: f32 = 120.0;
 const MAX_SHARE: f32 = 0.6;
 const LIST_ROW: f32 = 24.0;
 
-/// What the panel shows: the commands of the terminal in front, or how its host is doing (MON-001).
+/// What the panel shows: the commands of the terminal in front, how its host is doing (MON-001), the snippets, or the
+/// details of the session that is highlighted in the list.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
     Commands,
     Monitor,
     Snippets,
+    /// The highlighted session (SESS-128, `session_details`).
+    Details,
 }
 
 impl Side {
@@ -32,6 +35,7 @@ impl Side {
         match s {
             "monitor" => Side::Monitor,
             "snippets" => Side::Snippets,
+            "details" => Side::Details,
             _ => Side::Commands,
         }
     }
@@ -42,6 +46,7 @@ impl Side {
             Side::Commands => "",
             Side::Monitor => "monitor",
             Side::Snippets => "snippets",
+            Side::Details => "details",
         }
     }
 
@@ -50,6 +55,7 @@ impl Side {
             Side::Commands => tr!(ctx = "panel title", "Commands"),
             Side::Monitor => tr!(ctx = "panel title", "Monitor"),
             Side::Snippets => tr!(ctx = "panel title", "Snippets"),
+            Side::Details => tr!(ctx = "panel title", "Details"),
         }
     }
 }
@@ -57,7 +63,7 @@ impl Side {
 /// The panel's height in a window `vh` px high for the height the user `set` (kept when the window is too low).
 fn height_in(vh: f32, set: Option<f32>, side: Side) -> f32 {
     let default = match side {
-        Side::Commands | Side::Snippets => DEFAULT_H,
+        Side::Commands | Side::Snippets | Side::Details => DEFAULT_H,
         Side::Monitor => MONITOR_H,
     };
     set.unwrap_or(default)
@@ -290,6 +296,7 @@ impl Workspace {
                 (label, prod, vec![body])
             }
             Side::Snippets => self.snippets_body(cx),
+            Side::Details => (String::new(), false, vec![self.details_body(cx)]),
         };
         let edge = div()
             .id("side-history-edge")
@@ -512,6 +519,7 @@ impl Workspace {
             .child(item(Side::Commands, "side-commands", cx))
             .child(item(Side::Monitor, "side-monitor", cx))
             .child(item(Side::Snippets, "side-snippets", cx))
+            .child(item(Side::Details, "side-details", cx))
     }
 
     fn history_list_rows(

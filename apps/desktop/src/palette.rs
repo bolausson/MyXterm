@@ -496,6 +496,14 @@ pub fn commands() -> Vec<Cmd> {
             SortTopLevel
         ),
         c!(
+            "a-details",
+            VIEW,
+            "list",
+            tr!("Session details"),
+            "",
+            ToggleSessionDetails
+        ),
+        c!(
             "a-files",
             VIEW,
             "panel-right",
@@ -2206,7 +2214,8 @@ mod tests {
         );
         for m in MENUS {
             let n = cmds.iter().filter(|c| c.section == m && c.menu).count();
-            assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
+            // 13 rows are 400 px: less than the lowest window has.
+            assert!(n <= 13, "{m} has {n} rows: menus must not scroll");
         }
         for c in &cmds {
             assert!(

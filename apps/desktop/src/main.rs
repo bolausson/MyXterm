@@ -150,6 +150,7 @@ actions!(
         WidenSidebar,
         NarrowSidebar,
         SortTopLevel,
+        ToggleSessionDetails,
         ToggleFiles,
         ToggleFilesAuto,
         ToggleHistoryPanel,

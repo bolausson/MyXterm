@@ -1916,6 +1916,8 @@ pub(super) enum EditTarget {
     RenameSession(String),
     /// The heading above this folder (issue #448).
     Heading(Vec<String>),
+    /// A value of this session in the pane below the list (`session_details`).
+    Detail(String, crate::session_editor::Detail),
 }
 
 pub(super) struct TreeEdit {
@@ -2194,7 +2196,7 @@ impl Workspace {
         }
     }
 
-    fn begin_edit(
+    pub(super) fn begin_edit(
         &mut self,
         target: EditTarget,
         text: &str,
@@ -2210,22 +2212,27 @@ impl Workspace {
             });
             return;
         }
+        // A field that is still open is left, not dropped.
+        self.commit_edit(true, window, cx);
         self.menu = None;
         let placeholder = match target {
             EditTarget::RenameSession(_) => tr!(ctx = "session tree", "Session name"),
             EditTarget::Heading(_) => tr!(ctx = "session tree", "Heading (empty: none)"),
+            EditTarget::Detail(..) => "",
             _ => tr!(ctx = "session tree", "Folder name"),
         };
-        let max = if matches!(target, EditTarget::RenameSession(_)) {
-            128
-        } else {
-            64
+        let max = match target {
+            EditTarget::RenameSession(_) => 128,
+            // As in the session window; the checks there say what is too long.
+            EditTarget::Detail(_, detail) => detail.max_len(),
+            _ => 64,
         };
         let input = cx.new(|cx| TextInput::new(placeholder, text, cx).bare().max_len(max));
         input.update(cx, |i, cx| i.select_whole(cx));
         let fh = input.focus_handle(cx);
         window.focus(&fh, cx);
         // Leaving the field commits a valid name and drops an invalid one (R1 §1.3).
+        // Another program that comes to the front counts, too.
         let blur = cx.on_blur(&fh, window, |ws, window, cx| {
             ws.commit_edit(true, window, cx)
         });
@@ -2261,6 +2268,7 @@ impl Workspace {
             EditTarget::Heading(p) => self
                 .row_of(&Key::Folder(p.clone()))
                 .and_then(|i| i.checked_sub(1)),
+            EditTarget::Detail(..) => None,
             // The row the rename started on (the cursor's: a folder row, a Favorites or a Local copy), else any.
             EditTarget::RenameSession(id) => self
                 .cursor_row()
@@ -2284,9 +2292,18 @@ impl Workspace {
             .position(|r| st::row_is(r, key, ix, entries, imported))
     }
 
-    fn end_edit(&mut self, from_blur: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.tree.edit = None;
-        if !from_blur {
+    pub(super) fn end_edit(
+        &mut self,
+        from_blur: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.tree.edit.take();
+        // Left because another program came to the front, or the sidebar was hidden: nothing else took the keyboard.
+        let still = edit.is_some_and(|e| e.input.focus_handle(cx).is_focused(window));
+        if still && from_blur && !self.sidebar_open {
+            self.refocus_active(window, cx);
+        } else if still || !from_blur {
             window.focus(&self.tree.focus, cx);
         }
         self.scroll_to_cursor();
@@ -2394,13 +2411,32 @@ impl Workspace {
                     Err(why) => fail(self, why, window, cx),
                 }
             }
+            EditTarget::Detail(id, detail) => {
+                match self.commit_detail(&id, detail, &name, from_blur, window, cx) {
+                    // The session window has the keyboard.
+                    Ok(()) if self.editor.is_some() && !from_blur => {}
+                    Ok(()) => self.end_edit(from_blur, window, cx),
+                    Err(why) => {
+                        if from_blur {
+                            self.banner = Some(tr!(
+                                "\u{201c}{text}\u{201d} wasn't saved: {why}.",
+                                text = name,
+                                why = why.trim_end_matches('.')
+                            ));
+                        }
+                        fail(self, why, window, cx)
+                    }
+                }
+            }
         }
     }
 
     /// The inline name field, with the refusal reason when there is one.
-    fn edit_field(&self) -> Option<gpui::AnyElement> {
+    pub(super) fn edit_field(&self) -> Option<gpui::AnyElement> {
         let edit = self.tree.edit.as_ref()?;
         let err = edit.error.clone();
+        // There it stands above the field.
+        let beside = !matches!(edit.target, EditTarget::Detail(..));
         Some(
             div()
                 .id("tree-edit")
@@ -2425,16 +2461,18 @@ impl Workspace {
                 .when_some(err, |d, err| {
                     d.tooltip(crate::files_panel::tip(err.clone(), &[]))
                         .child(icon("warning", 12.0, color::ERROR))
-                        .child(
-                            div()
-                                .max_w(px(96.0))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(px(size::CAPTION))
-                                .text_color(c(color::ERROR))
-                                .child(err),
-                        )
+                        .when(beside, |d| {
+                            d.child(
+                                div()
+                                    .max_w(px(96.0))
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(size::CAPTION))
+                                    .text_color(c(color::ERROR))
+                                    .child(err),
+                            )
+                        })
                 })
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                 .into_any_element(),
