@@ -335,7 +335,26 @@ impl Workspace {
     /// The rows `target`'s menu shows in `section`.
     fn menu_rows_in(&self, target: &MenuTarget, section: tab_menu::Section, cx: &App) -> Vec<Row> {
         match target {
-            MenuTarget::Strip => tab_menu::strip_rows(self.closed_tabs(), admin_row()),
+            MenuTarget::Strip => match section {
+                tab_menu::Section::NewGroup => tab_menu::new_group_rows(),
+                tab_menu::Section::Arrange => tab_menu::arrange_rows(),
+                _ => {
+                    let mut rows = tab_menu::strip_rows(self.closed_tabs(), admin_row());
+                    let s = self
+                        .menu
+                        .as_ref()
+                        .and_then(|m| self.strip_ix(m.win))
+                        .unwrap_or(MAIN_STRIP);
+                    if !self.is_detached(s) {
+                        rows.extend(tab_menu::strip_group_rows(
+                            self.new_group_blocked().map_or(Ok(()), Err),
+                            self.has_groups()
+                                .then(|| self.close_group_blocked(s).map_or(Ok(()), Err)),
+                        ));
+                    }
+                    rows
+                }
+            },
             MenuTarget::Plus(ids) => {
                 let names: Vec<Option<String>> = ids
                     .iter()
@@ -406,8 +425,10 @@ impl Workspace {
             join_targets: Vec::new(),
             moves: self.move_blocked().map_or(Ok(()), Err),
             new_window: self.new_window_blocked(i).map_or(Ok(()), Err),
-            main_window: (self.strip_of(i) != MAIN_STRIP)
+            main_window: self
+                .is_detached(self.strip_of(i))
                 .then(|| self.window_move_blocked(i).map_or(Ok(()), Err)),
+            groups: self.group_facts(i, cx),
         };
         match tab {
             Tab::Home => return None,
@@ -521,6 +542,9 @@ impl Workspace {
             Action::CloseMore
                 | Action::MoveMore
                 | Action::CopyMore
+                | Action::NewGroupMore
+                | Action::ToGroupMore
+                | Action::ArrangeMore
                 | Action::ForwardsMore
                 | Action::ForwardsPage(_)
                 | Action::ForwardOpen(_)
@@ -540,6 +564,22 @@ impl Workspace {
                     (Action::CloseMore, _) => (tab_menu::Section::Close, None),
                     (Action::MoveMore, _) => (tab_menu::Section::Move, None),
                     (Action::CopyMore, _) => (tab_menu::Section::Copy, None),
+                    (Action::NewGroupMore, _) => (tab_menu::Section::NewGroup, None),
+                    (Action::ToGroupMore, _) => (tab_menu::Section::ToGroup, None),
+                    (Action::ArrangeMore, _) => (tab_menu::Section::Arrange, None),
+                    // Back from the tab groups: a tab's menu had them in its Move section, a tab bar's in its own rows.
+                    (Action::Back, tab_menu::Section::NewGroup) if key.is_some() => {
+                        (tab_menu::Section::Move, Some(Action::NewGroupMore))
+                    }
+                    (Action::Back, tab_menu::Section::NewGroup) => {
+                        (tab_menu::Section::Main, Some(Action::NewGroupMore))
+                    }
+                    (Action::Back, tab_menu::Section::ToGroup) => {
+                        (tab_menu::Section::Move, Some(Action::ToGroupMore))
+                    }
+                    (Action::Back, tab_menu::Section::Arrange) => {
+                        (tab_menu::Section::Main, Some(Action::ArrangeMore))
+                    }
                     (Action::ForwardsMore, _) => (tab_menu::Section::Forwards(0), None),
                     (Action::ForwardsPage(from), _) => (tab_menu::Section::Forwards(from), None),
                     (Action::ForwardOpen(k), _) => (tab_menu::Section::Forward(k), None),
@@ -666,6 +706,7 @@ impl Workspace {
                 if !self.dock_visible(s, cx) {
                     // #348: the session's own "Open Files automatically" decides where the panel goes.
                     let auto = self.active_files_auto(s);
+                    self.release_dock(s);
                     let ti = self.active_of(s);
                     match self.tabs.get_mut(ti) {
                         Some(Tab::Terminal(t)) if auto => t.pane_mut().dock = Some(true),
@@ -751,6 +792,34 @@ impl Workspace {
             (Action::ToNewWindow, Some(i)) => {
                 self.menu_return = None;
                 self.move_tab_to_new_window(i, window, cx);
+            }
+            // Focus goes to the moved tab in its group, or to the new group's tab.
+            (Action::NewGroup(side), i) => {
+                self.menu_return = None;
+                match i {
+                    Some(i) => self.tab_to_new_group(i, side, window, cx),
+                    None => self.new_group(side, window, cx),
+                }
+            }
+            (Action::ToGroup(n), Some(i)) => {
+                self.menu_return = None;
+                // Resolved now, by the same list the menu showed: a group that went meanwhile does nothing.
+                let others = self.other_groups(self.strip_of(i));
+                if let Some((g, _)) = others.get(usize::from(n)) {
+                    self.tab_to_group(i, *g, None, window, cx);
+                }
+            }
+            (Action::Arrange(axis), _) => {
+                self.give_focus_back(window, cx);
+                self.arrange_groups(axis, window, cx);
+            }
+            (Action::EqualGroups, _) => {
+                self.give_focus_back(window, cx);
+                self.equal_groups(window, cx);
+            }
+            (Action::CloseGroup, _) => {
+                self.give_focus_back(window, cx);
+                self.close_group(window, cx);
             }
             (Action::ToMainWindow, Some(i)) => {
                 self.menu_return = None;
@@ -945,6 +1014,9 @@ impl Workspace {
                         Action::CloseMore
                             | Action::MoveMore
                             | Action::CopyMore
+                            | Action::NewGroupMore
+                            | Action::ToGroupMore
+                            | Action::ArrangeMore
                             | Action::ForwardsMore
                             | Action::ForwardsPage(_)
                             | Action::ForwardOpen(_)
@@ -1314,6 +1386,27 @@ impl Workspace {
         });
         if let Some(to) = to {
             self.move_tab(i, r.start + to, cx);
+        }
+    }
+
+    /// A dragged tab dropped on strip `s`: on the tab at `onto`, or on the strip's empty end (`None`). In its own strip
+    /// it takes that place; from another tab group it moves here (TERM-129).
+    pub(super) fn drop_tab_on(
+        &mut self,
+        d: &DraggedTab,
+        s: usize,
+        onto: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(from) = self.tab_index(d.key) else {
+            return;
+        };
+        let there = self.strip_of(from);
+        if there == s {
+            self.drop_tab(d, onto.unwrap_or(self.strip_range(s).end), cx);
+        } else if !self.is_detached(s) && !self.is_detached(there) {
+            self.tab_to_group(from, self.strips[s].group, onto, window, cx);
         }
     }
 

@@ -2088,6 +2088,7 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.files_auto = !ws.files_auto;
+                        ws.release_docks();
                         ws.save_settings();
                         cx.notify();
                     },

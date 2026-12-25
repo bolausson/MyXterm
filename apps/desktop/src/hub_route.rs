@@ -73,6 +73,7 @@ impl Workspace {
     /// main window to draw a frame, and drawing never changes the hub. Runs after every change of the workspace.
     pub(super) fn after_change(&mut self, cx: &mut Context<Self>) {
         self.sync_output_watch(cx);
+        self.hold_docks(cx);
         if let Some(text) = self.info.take() {
             self.push_toast(text, cx);
         }
@@ -215,7 +216,7 @@ mod tests {
         let at = ws.find("impl Render for Workspace").expect("render");
         let end = at
             + ws[at..]
-                .find("let content: Option<gpui::AnyElement>")
+                .find("let grouped = self.has_groups();")
                 .expect("render body");
         let head = &ws[at..end];
         for gone in [

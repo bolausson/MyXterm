@@ -450,6 +450,8 @@ impl Workspace {
     pub(super) fn snapshot(&self, transient: bool, cx: &App) -> SavedWorkspace {
         let mut tabs = Vec::new();
         let mut active = 0;
+        // With tab groups: the tab in front of the group that has the keyboard.
+        let front = self.active_of(self.front_strip());
         for (i, tab) in self.tabs.iter().enumerate() {
             if transient && matches!(tab, Tab::Cold(t) if t.handed) {
                 continue;
@@ -457,7 +459,7 @@ impl Workspace {
             let Some(saved) = self.saved_tab_of(tab, transient, cx) else {
                 continue;
             };
-            if i == self.active_of(MAIN_STRIP) && transient {
+            if i == front && transient {
                 active = tabs.len();
             }
             tabs.push(saved);
@@ -548,12 +550,29 @@ impl Workspace {
         if let Some(title) = title {
             self.tab_names.insert(cold.uid, title);
         }
-        let i = self.push_tab(MAIN_STRIP, Tab::Cold(cold));
+        let i = self.push_tab(self.strip_for_cold(&cold), Tab::Cold(cold));
         self.activate(i, window, cx);
         cx.notify();
     }
 
     // ---------------------------------------------------------------- cold tabs
+
+    /// Where a new tab that isn't connected goes: the tab group in front; a remote desktop where they all are.
+    fn strip_for_cold(&self, t: &ColdTab) -> usize {
+        if self.is_cold_desktop(t) {
+            MAIN_STRIP
+        } else {
+            self.front_strip()
+        }
+    }
+
+    /// Whether a tab that isn't connected becomes a remote desktop or a web page: those are in the first tab group.
+    pub(super) fn is_cold_desktop(&self, t: &ColdTab) -> bool {
+        let sessions = t.saved.panes.iter().filter_map(|p| p.session.as_deref());
+        sessions
+            .filter_map(|id| self.entry_by_id(id))
+            .any(|e| matches!(e.kind, Kind::Rdp | Kind::Vnc | Kind::Web))
+    }
 
     /// Whether `p` is PROD for gating: the current entry *or* the saved snapshot (never downgraded, R1 M1).
     pub(super) fn pane_prod(&self, p: &SavedPane) -> bool {
@@ -758,8 +777,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<u64> {
-        // Saved tabs open in the main window (issue #342: cold tabs don't move to other windows yet).
-        let first = self.strip_range(MAIN_STRIP).end;
+        // Saved tabs open in the main window (issue #342: cold tabs don't move to other windows yet), in its tab group
+        // in front; remote desktops and web pages in the first one (TERM-129).
+        let mut made = Vec::new();
         let mut keys = Vec::new();
         let counts: Vec<usize> = w.tabs.iter().map(|t| t.panes.len()).collect();
         let (order, shown) = cold::restore_order(&counts, w.active);
@@ -775,6 +795,7 @@ impl Workspace {
                     .cloned()
             {
                 let v = self.web_tab_at_end(&e, window, cx);
+                made.push(v.entity_id().as_u64());
                 if let Some(title) = &t.title {
                     self.tab_names.insert(v.entity_id().as_u64(), title.clone());
                 }
@@ -785,16 +806,17 @@ impl Workspace {
                 self.tab_names.insert(cold.uid, title.clone());
             }
             keys.push(cold.uid);
-            self.push_tab(MAIN_STRIP, Tab::Cold(cold));
+            made.push(cold.uid);
+            self.push_tab(self.strip_for_cold(&cold), Tab::Cold(cold));
         }
-        if self.strip_range(MAIN_STRIP).end == first {
+        if made.is_empty() {
             return keys;
         }
         if !keys.is_empty() {
             self.wsp.bar = true;
         }
-        if activate {
-            self.activate(first + shown, window, cx);
+        if activate && let Some(i) = made.get(shown).and_then(|k| self.tab_index(*k)) {
+            self.activate(i, window, cx);
         }
         if queue {
             self.enqueue_eligible(&keys, window, cx);
@@ -1840,8 +1862,8 @@ impl Workspace {
                     .is_some_and(|m| matches!(m, Ok(v) if self.move_check(*v, false, cx).is_ok()))
             });
         let key = cold.uid;
-        // Cold tabs open in the main window (issue #342).
-        let at = self.push_tab(MAIN_STRIP, Tab::Cold(cold));
+        // Cold tabs open in the main window (issue #342), in its tab group in front.
+        let at = self.push_tab(self.strip_for_cold(&cold), Tab::Cold(cold));
         self.wsp.bar = true;
         self.activate(at, window, cx);
         if all_move {
@@ -3859,11 +3881,14 @@ mod tests {
     #[test]
     fn closing_a_tab_remembers_it_for_reopen() {
         let ws = include_str!("workspace.rs");
-        for f in ["fn close_now(", "fn close("] {
+        for (f, takes) in [
+            ("fn close_now(", "self.remove_tab(i)"),
+            ("fn close(", "self.take_tab(i)"),
+        ] {
             let at = ws.find(f).expect(f);
             let b = &ws[at..at + ws[at..].find("\n    }\n").unwrap()];
             let remember = b.find("self.remember_closed_tab(i, cx);").expect(f);
-            assert!(remember < b.find("self.remove_tab(i)").expect(f), "{f}");
+            assert!(remember < b.find(takes).expect(f), "{f}");
         }
         let view = include_str!("tab_menu_view.rs");
         assert!(view.contains("tab_menu::strip_rows(self.closed_tabs(), admin_row())"));

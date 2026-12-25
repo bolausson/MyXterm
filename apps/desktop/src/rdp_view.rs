@@ -2569,6 +2569,12 @@ impl RdpView {
         self.tiles.push(Tile { rect, image });
     }
 
+    /// Tests: the server asked for a password that wasn't typed (`password_requested`).
+    #[cfg(test)]
+    pub(crate) fn back_to_card_for_test(&mut self, cx: &mut Context<Self>) {
+        self.back_to_card(Some(nla_needs_credentials().into()), cx);
+    }
+
     #[cfg(test)]
     pub(crate) fn card_focus_for_test(&self, window: &Window, cx: &App) -> Option<CardStop> {
         self.focused_card_stop(window, cx)
@@ -4465,7 +4471,11 @@ impl Render for RdpView {
             let _ = window.drop_image(img);
         }
         if std::mem::take(&mut self.focus_field) {
-            self.focus_card_field(window, cx);
+            // Only while this tab has the keyboard: with tab groups it is on screen also while the user types in
+            // another one (TERM-129). Coming to it later focuses the field, too (`to_field`).
+            if self.focus.contains_focused(window, cx) {
+                self.focus_card_field(window, cx);
+            }
         }
         let connected = matches!(self.phase, Phase::Connected);
         if connected && self.visible {

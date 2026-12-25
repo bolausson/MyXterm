@@ -8,6 +8,7 @@
 //! the active tab's menu (on a background tab they would act on another tab).
 
 use crate::platform::key;
+use crate::tab_groups::{Axis, Side};
 use myxterm_l10n::tr;
 
 /// What kind of tab the menu is for.
@@ -117,6 +118,19 @@ pub(crate) struct Facts {
     pub new_window: Result<(), &'static str>,
     /// The tab is in a detached window: "Move tab to main window" (`Err` greys it). `None` hides it.
     pub main_window: Option<Result<(), &'static str>>,
+    /// TERM-129: the main window's tab groups. `None` hides their rows (a detached window has none).
+    pub groups: Option<GroupFacts>,
+}
+
+/// The tab groups part of [`Facts`] (TERM-129).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GroupFacts {
+    /// "New tab group": `Err` greys it with the reason.
+    pub new: Result<(), &'static str>,
+    /// Moving to another group: `Err` greys it with the reason.
+    pub to: Result<(), &'static str>,
+    /// The other groups in reading order, each named by the tab it shows.
+    pub others: Vec<String>,
 }
 
 /// Which rows the open tab menu shows: its own, or one of its in-place sections (each with a Back row).
@@ -132,6 +146,12 @@ pub(crate) enum Section {
     Forwards(usize),
     /// Issue #335: one forward's controls (Copy, Stop, Start).
     Forward(FwdKey),
+    /// TERM-129: which side a new tab group goes to (a tab's menu, and a tab bar's).
+    NewGroup,
+    /// TERM-129: the other tab groups this tab can move to.
+    ToGroup,
+    /// TERM-129: how the tab groups lie (a tab bar's menu).
+    Arrange,
 }
 
 /// A row's action.
@@ -202,6 +222,18 @@ pub(crate) enum Action {
     ToNewWindow,
     /// Issue #342 step 2b: the tab from its detached window back to the main window.
     ToMainWindow,
+    /// TERM-129: opens the "New tab group" section, the "To another tab group" section, the "Arrange" section.
+    NewGroupMore,
+    ToGroupMore,
+    ArrangeMore,
+    /// TERM-129: a new tab group on this side; with this tab (a tab's menu) or with a new one (a tab bar's).
+    NewGroup(Side),
+    /// TERM-129: this tab to the group at this place in `GroupFacts::others`.
+    ToGroup(u8),
+    /// TERM-129: all groups side by side, or one below the other.
+    Arrange(Axis),
+    EqualGroups,
+    CloseGroup,
 }
 
 impl Action {
@@ -765,6 +797,9 @@ pub(crate) fn section_rows(f: &Facts, s: Section) -> Vec<Row> {
         Section::Copy => copy_rows(f),
         Section::Forwards(from) => forward_rows(f, from),
         Section::Forward(k) => forward_detail_rows(f, k),
+        Section::NewGroup => new_group_rows(),
+        Section::ToGroup => to_group_rows(f),
+        Section::Arrange => arrange_rows(),
     }
 }
 
@@ -821,6 +856,29 @@ pub(crate) fn move_rows(f: &Facts) -> Vec<Row> {
             )
         });
     }
+    // TERM-129: the tab into another part of this window.
+    if let Some(g) = &f.groups {
+        out.push(Row {
+            enabled: g.new,
+            ..row(
+                Action::NewGroupMore,
+                tr!(ctx = "tab menu", "New tab group \u{203a}"),
+                "g",
+                1,
+            )
+        });
+        if !g.others.is_empty() {
+            out.push(Row {
+                enabled: g.to,
+                ..row(
+                    Action::ToGroupMore,
+                    tr!(ctx = "tab menu", "To another tab group \u{203a}"),
+                    "t",
+                    1,
+                )
+            });
+        }
+    }
     // Issue #342: the focused pane out into its own tab, and this tab into another tab's split. Nothing reconnects.
     if f.panes > 1 {
         out.push(Row {
@@ -853,6 +911,98 @@ pub(crate) fn move_rows(f: &Facts) -> Vec<Row> {
                     tab = label
                 ),
                 k,
+                3,
+            )
+        });
+    }
+    out
+}
+
+/// The "New tab group" section (TERM-129): the side it goes to.
+pub(crate) fn new_group_rows() -> Vec<Row> {
+    let to = |side, label: &'static str, k| row(Action::NewGroup(side), label, k, 1);
+    vec![
+        row(Action::Back, tr!(ctx = "tab menu", "\u{2039} Back"), "b", 0),
+        to(Side::Right, tr!(ctx = "new tab group", "On the right"), "r"),
+        to(Side::Left, tr!(ctx = "new tab group", "On the left"), "l"),
+        to(Side::Above, tr!(ctx = "new tab group", "Above"), "a"),
+        to(Side::Below, tr!(ctx = "new tab group", "Below"), "e"),
+    ]
+}
+
+/// The "To another tab group" section (TERM-129): every other group, named by the tab it shows.
+pub(crate) fn to_group_rows(f: &Facts) -> Vec<Row> {
+    let mut out = vec![row(
+        Action::Back,
+        tr!(ctx = "tab menu", "\u{2039} Back"),
+        "b",
+        0,
+    )];
+    let others = f.groups.iter().flat_map(|g| &g.others);
+    for (n, (tab, k)) in (0u8..).zip(others.zip(JOIN_KEYS)) {
+        out.push(row(
+            Action::ToGroup(n),
+            tr!(ctx = "tab menu", "Next to \u{201c}{tab}\u{201d}", tab = tab),
+            k,
+            1,
+        ));
+    }
+    out
+}
+
+/// The "Arrange tab groups" section (TERM-129).
+pub(crate) fn arrange_rows() -> Vec<Row> {
+    vec![
+        row(Action::Back, tr!(ctx = "tab menu", "\u{2039} Back"), "b", 0),
+        row(
+            Action::Arrange(Axis::Cols),
+            tr!(ctx = "tab groups", "Side by side"),
+            "s",
+            1,
+        ),
+        row(
+            Action::Arrange(Axis::Rows),
+            tr!(ctx = "tab groups", "One below the other"),
+            "o",
+            1,
+        ),
+        row(
+            Action::EqualGroups,
+            tr!(ctx = "tab groups", "Equal sizes"),
+            "e",
+            1,
+        ),
+    ]
+}
+
+/// What a tab bar's menu has about tab groups (TERM-129). `new`: a group with a new tab; `close`: this group, `None`
+/// while there is only one.
+pub(crate) fn strip_group_rows(
+    new: Result<(), &'static str>,
+    close: Option<Result<(), &'static str>>,
+) -> Vec<Row> {
+    let mut out = vec![Row {
+        enabled: new,
+        ..row(
+            Action::NewGroupMore,
+            tr!(ctx = "tab menu", "New tab group \u{203a}"),
+            "g",
+            3,
+        )
+    }];
+    if let Some(close) = close {
+        out.push(row(
+            Action::ArrangeMore,
+            tr!(ctx = "tab menu", "Arrange tab groups \u{203a}"),
+            "e",
+            3,
+        ));
+        out.push(Row {
+            enabled: close,
+            ..row(
+                Action::CloseGroup,
+                tr!(ctx = "tab menu", "Close this tab group"),
+                "l",
                 3,
             )
         });
@@ -1246,7 +1396,66 @@ mod tests {
             moves: Ok(()),
             new_window: Ok(()),
             main_window: None,
+            groups: None,
         }
+    }
+
+    /// TERM-129: a tab's Move section and a tab bar's menu lead to the tab groups; no list passes the cap, and every
+    /// access key is there once.
+    #[test]
+    fn the_tab_groups_have_rows_in_both_menus() {
+        let sound = |rows: &[Row]| {
+            assert!(rows.len() <= MAX_ROWS, "{rows:?}");
+            let mut keys: Vec<_> = rows.iter().map(|r| r.key).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), rows.len(), "{rows:?}");
+        };
+        let mut f = facts(TabKind::Local);
+        f.can_left = true;
+        f.can_right = true;
+        f.panes = 3;
+        f.join_targets = (0..9).map(|i| (format!("t{i}"), Ok(()))).collect();
+        assert!(
+            !move_rows(&f)
+                .iter()
+                .any(|r| r.action == Action::NewGroupMore)
+        );
+        f.groups = Some(GroupFacts {
+            new: Ok(()),
+            to: Ok(()),
+            others: Vec::new(),
+        });
+        let one = move_rows(&f);
+        assert!(one.iter().any(|r| r.action == Action::NewGroupMore));
+        assert!(
+            !one.iter().any(|r| r.action == Action::ToGroupMore),
+            "there is no other group"
+        );
+        sound(&one);
+        f.groups = Some(GroupFacts {
+            new: Err("six"),
+            to: Ok(()),
+            others: ["a", "b", "c", "d", "e"].map(String::from).to_vec(),
+        });
+        let rows = section_rows(&f, Section::Move);
+        sound(&rows);
+        let of = |a| rows.iter().find(|r| r.action == a).expect("a row").enabled;
+        assert_eq!(of(Action::NewGroupMore), Err("six"));
+        assert_eq!(of(Action::ToGroupMore), Ok(()));
+        let to = section_rows(&f, Section::ToGroup);
+        sound(&to);
+        assert_eq!(to.len(), 6);
+        assert_eq!(to[2].action, Action::ToGroup(1));
+        assert!(to[2].label.contains("\u{201c}b\u{201d}"), "{}", to[2].label);
+        sound(&section_rows(&f, Section::NewGroup));
+        sound(&section_rows(&f, Section::Arrange));
+        // A tab bar's menu, at its longest.
+        let mut bar = strip_rows(1, Some(Ok(())));
+        bar.extend(strip_group_rows(Ok(()), Some(Err("Hosts"))));
+        sound(&bar);
+        assert_eq!(action_for_key(&bar, "l"), None, "the first group stays");
+        assert_eq!(strip_group_rows(Ok(()), None).len(), 1);
     }
 
     fn fwd(id: u64, line: &str) -> FwdRow {

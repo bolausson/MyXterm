@@ -18,6 +18,12 @@
 //! - A reserved column whose SFTP turns out missing or failed stays (it says why, with Try again) until the user
 //!   comes to the tab again; then it closes.
 //!
+//! - **While a pane of the tab on screen is signing in, the column neither comes nor goes** (TERM-129), whatever pane has
+//!   the keyboard, what the settings say, and what brought it there (a click, a tab group, the palette): a sign-in card
+//!   may be under the pointer, and it would move away, or another session would come under the next click and get the
+//!   password. Only the Files shortcut and the setting itself move it. After the sign-in the rule is read again the next
+//!   time the user acts. What the column shows is always the pane with the keyboard.
+//!
 //! "The user acts" = the tab is activated, another pane of a split takes the keyboard, or the setting is switched
 //! ([`decide`]). The dock still follows the active tab: closed on local, telnet, serial and tool tabs, unless the
 //! user toggled it on that tab.
@@ -341,6 +347,7 @@ mod tests {
         assert!(body("wire_pane").contains("crate::files_auto::decide("));
         assert!(body("activate").contains("self.settle_dock(s, cx);"));
         assert!(body("focus_pane").contains("self.settle_dock(s, cx);"));
+        assert!(body("pane_clicked").contains("self.settle_dock(s, cx);"));
         assert!(
             body("main_width").contains("crate::files_auto::dock_width("),
             "the terminal's width is the one the test measures"
@@ -363,7 +370,7 @@ mod tests {
                 .to_string()
         };
         assert!(body("auto_files").contains("if !auto ||"));
-        assert!(body("dock_visible").contains("self.active_files_auto(s)"));
+        assert!(body("dock_ruled").contains("self.active_files_auto(s)"));
         assert!(body("files_ready").contains("self.active_files_auto(s)"));
         assert_eq!(
             ws.matches("self.auto_files(").count(),

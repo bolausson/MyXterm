@@ -102,6 +102,7 @@ mod splits;
 mod ssh_tab;
 mod strip_fit;
 mod tab_fit;
+mod tab_groups;
 mod tab_menu;
 mod tab_overflow;
 mod term_fonts;
@@ -172,6 +173,16 @@ actions!(
         SplitWithTab,
         MoveTabToNewWindow,
         MoveTabToMainWindow,
+        NewGroupRight,
+        NewGroupLeft,
+        NewGroupAbove,
+        NewGroupBelow,
+        NextTabGroup,
+        PrevTabGroup,
+        GroupsSideBySide,
+        GroupsStacked,
+        EqualTabGroups,
+        CloseTabGroup,
         NextPane,
         PrevPane,
         CycleLayout,

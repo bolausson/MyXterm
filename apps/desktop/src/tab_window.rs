@@ -154,7 +154,7 @@ impl Workspace {
     pub(super) fn new_window_blocked(&self, i: usize) -> Option<&'static str> {
         self.window_move_blocked(i).or_else(|| {
             let s = self.strip_of(i);
-            (s != MAIN_STRIP && self.strip_range(s).len() == 1).then(already_alone)
+            (self.is_detached(s) && self.strip_range(s).len() == 1).then(already_alone)
         })
     }
 
@@ -225,7 +225,7 @@ impl Workspace {
     }
 
     /// Takes tab `i` out of its strip; the strip's active tab stays the one it was (or its neighbour).
-    fn take_tab(&mut self, i: usize) -> Tab {
+    pub(super) fn take_tab(&mut self, i: usize) -> Tab {
         let s = self.strip_of(i);
         let at = i - self.strip_start(s);
         let pos = self.active_pos(s);
@@ -256,7 +256,7 @@ impl Workspace {
     }
 
     /// Whether `window`'s keyboard is in one of tab `i`'s panes.
-    fn focus_in_tab(&self, i: usize, window: &Window, cx: &App) -> bool {
+    pub(super) fn focus_in_tab(&self, i: usize, window: &Window, cx: &App) -> bool {
         matches!(self.tabs.get(i), Some(Tab::Terminal(t))
             if t.panes.iter().any(|p| p.view.focus_handle(cx).contains_focused(window, cx)))
     }
@@ -285,9 +285,12 @@ impl Workspace {
         let at = self.push_tab(ns, tab);
         self.set_active(ns, at);
         // The source window shows its neighbour and its keyboard goes there (M4: nothing in it keeps the moved
-        // tab's focus). It isn't raised.
-        let next = self.active_of(s);
-        self.activate(next, window, cx);
+        // tab's focus). It isn't raised. A tab group it leaves empty goes.
+        if self.is_detached(s) {
+            self.activate(self.active_of(s), window, cx);
+        } else {
+            self.after_close(window, cx);
+        }
         debug_assert!(
             !self.focus_in_tab(at, window, cx),
             "Fable M4: the window a tab left keeps none of its focus"
@@ -324,7 +327,9 @@ impl Workspace {
             self.remove_strip(s);
         }
         let back = self.strip_ix(from.0).unwrap_or(MAIN_STRIP);
-        let at = self.strip_start(back) + from.1;
+        // Its tab group may have gone with it (TERM-129): it goes to the one in front then, and never before Hosts.
+        let first = self.strip_start(back) + usize::from(back == MAIN_STRIP);
+        let at = (self.strip_start(back) + from.1).max(first);
         let at = self.insert_tab(back, at, tab);
         self.set_active(back, at);
         self.banner = Some(tr!(
@@ -365,7 +370,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let s = self.strip_of(i);
-        if s == MAIN_STRIP {
+        if !self.is_detached(s) {
             return;
         }
         if let Some(why) = self.window_move_blocked(i) {
@@ -376,8 +381,9 @@ impl Workspace {
         let key = self.tabs[i].key();
         self.leave_tab(i, cx);
         let tab = self.take_tab(i);
-        let at = self.push_tab(MAIN_STRIP, tab);
-        self.set_active(MAIN_STRIP, at);
+        let to = self.front_strip();
+        let at = self.push_tab(to, tab);
+        self.set_active(to, at);
         if !self.strip_range(s).is_empty() {
             let next = self.active_of(s);
             self.activate(next, window, cx);
@@ -532,7 +538,11 @@ impl Workspace {
     /// After every change: a detached window left without tabs closes, and each detached window's title follows its
     /// active tab ("PROD · " first for a PROD session, so window switchers show it, design §8.5).
     pub(super) fn sync_windows(&mut self, cx: &mut Context<Self>) {
-        let mut s = 1;
+        // A tab group left without tabs by something that isn't a close (its last tab joined another one).
+        if self.prune_groups() {
+            self.in_main(cx, |ws, window, cx| ws.refocus_active(window, cx));
+        }
+        let mut s = self.main_strips().end;
         while s < self.strips.len() {
             if self.strip_range(s).is_empty() && self.strips[s].handle.is_some() {
                 let gone = self.remove_strip(s);
@@ -571,7 +581,7 @@ impl Workspace {
             || self.tree.picker.is_some()
             || self.tree.icon_pick.is_some()
             || self.tree.edit.is_some();
-        if open && !self.main_sheet_open && self.strips.len() > 1 {
+        if open && !self.main_sheet_open && self.strips.len() > self.main_strips().end {
             let main = self.main;
             if cx.active_window().is_some_and(|w| w != main) {
                 App::defer(cx, move |cx| {
@@ -721,7 +731,7 @@ impl Workspace {
     /// main window holds the sidebar and the hub's main-window work). Alone, the window's close ends the app as it
     /// always did.
     pub(super) fn main_window_closes(&mut self, cx: &mut Context<Self>) {
-        if self.strips.len() > 1 {
+        if self.strips.len() > self.main_strips().end {
             self.shutdown(cx);
             App::defer(cx, quit_app);
         } else if cx.windows().len() <= 1 {
@@ -953,7 +963,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod ui_tests {
+pub(super) mod ui_tests {
     use super::super::admin_ui_tests::local_pane;
     use super::super::hosts_ui_tests::{in_profile, open};
     use super::*;
@@ -984,7 +994,7 @@ mod ui_tests {
 
     /// `f` in the main window. (`update_in` runs in the window that drew the workspace last, which is a detached one
     /// once there is one.)
-    fn in_main_window<R>(
+    pub(crate) fn in_main_window<R>(
         ws: &Entity<Workspace>,
         cx: &mut VisualTestContext,
         f: impl FnOnce(&mut Workspace, &mut Window, &mut Context<Workspace>) -> R,
@@ -992,14 +1002,14 @@ mod ui_tests {
         cx.update(|window, app| ws.update(app, |ws, cx| f(ws, window, cx)))
     }
 
-    struct Scripted {
-        ti: usize,
-        view: Entity<TerminalView>,
-        tx: Sender<Vec<u8>>,
+    pub(crate) struct Scripted {
+        pub ti: usize,
+        pub view: Entity<TerminalView>,
+        pub tx: Sender<Vec<u8>>,
         /// How many times the session's stream was opened.
-        opened: Arc<AtomicUsize>,
+        pub opened: Arc<AtomicUsize>,
         /// Every byte the terminal sent to the session (what was typed into it).
-        written: Arc<std::sync::Mutex<Vec<u8>>>,
+        pub written: Arc<std::sync::Mutex<Vec<u8>>>,
     }
 
     /// The session's input side: keeps every byte.
@@ -1017,7 +1027,7 @@ mod ui_tests {
     }
 
     /// A terminal tab in the main window whose session reads what the test sends; active and focused.
-    fn scripted_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Scripted {
+    pub(crate) fn scripted_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Scripted {
         let (tx, rx) = channel::<Vec<u8>>();
         let opened = Arc::new(AtomicUsize::new(0));
         let o = opened.clone();
@@ -1060,7 +1070,7 @@ mod ui_tests {
     }
 
     /// A terminal tab of one parked local pane (it never ends), active.
-    fn quiet_tab(
+    pub(crate) fn quiet_tab(
         ws: &Entity<Workspace>,
         cx: &mut VisualTestContext,
     ) -> (usize, Entity<TerminalView>) {
@@ -1080,7 +1090,11 @@ mod ui_tests {
     }
 
     /// The terminal's text once it shows `want` (the session's reader runs on its own thread).
-    fn wait_for(v: &Entity<TerminalView>, want: &str, cx: &mut VisualTestContext) -> String {
+    pub(crate) fn wait_for(
+        v: &Entity<TerminalView>,
+        want: &str,
+        cx: &mut VisualTestContext,
+    ) -> String {
         for _ in 0..300 {
             cx.run_until_parked();
             let t = v.read_with(cx, |v, _| v.text_for_test());
@@ -1093,7 +1107,7 @@ mod ui_tests {
     }
 
     /// Where the tab holding `v` is: (index, strip).
-    fn place(
+    pub(crate) fn place(
         ws: &Entity<Workspace>,
         v: &Entity<TerminalView>,
         cx: &mut VisualTestContext,
@@ -1115,7 +1129,7 @@ mod ui_tests {
     }
 
     /// Whether `v` has the keyboard in window `w`.
-    fn focused_in(
+    pub(crate) fn focused_in(
         v: &Entity<TerminalView>,
         w: AnyWindowHandle,
         cx: &mut VisualTestContext,
@@ -1126,7 +1140,7 @@ mod ui_tests {
         })
     }
 
-    fn windows(cx: &mut VisualTestContext) -> usize {
+    pub(crate) fn windows(cx: &mut VisualTestContext) -> usize {
         cx.cx.update(|app| app.windows().len())
     }
 

@@ -2115,8 +2115,20 @@ impl Render for AuthPane {
                         .capture_key_down(cx.listener(Self::guard_key))
                         .capture_any_mouse_down(cx.listener(|p, _, _, _| p.stop_mouse_down()))
                         .on_key_down(cx.listener(Self::key_down))
-                        // Clicks on a card never reach the terminal (no selection, no focus change underneath).
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        // Clicks on a card never reach the terminal (no selection, no focus change underneath). One
+                        // beside its fields and buttons gives the card the keyboard: a password typed next is meant
+                        // for it, never for the session that had the keyboard.
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|p, _, window, cx| {
+                                cx.stop_propagation();
+                                if !p.focus.contains_focused(window, cx)
+                                    && let Some(to) = p.focus_target(cx)
+                                {
+                                    window.focus(&to, cx);
+                                }
+                            }),
+                        )
                         .child(card),
                 )
             })

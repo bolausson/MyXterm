@@ -73,6 +73,11 @@ mod sidebar_snippets;
 mod sidebar_tree;
 #[path = "strips.rs"]
 pub(crate) mod strips;
+#[cfg(test)]
+#[path = "tab_group_tests.rs"]
+mod tab_group_tests;
+#[path = "tab_group_view.rs"]
+pub(crate) mod tab_group_view;
 #[path = "tab_menu_view.rs"]
 mod tab_menu_view;
 #[path = "tab_split_drag.rs"]
@@ -376,6 +381,9 @@ struct TermTab {
     area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
     /// The "narrower than 80 columns" note was shown for this tab (UI_SPEC §1: warn once).
     narrow_warned: bool,
+    /// Whether the Files dock is there while a pane of this tab, on screen, signs in ([`Workspace::hold_dock`]). It
+    /// stays like that, whatever else says otherwise, until nobody signs in any more and the user acts.
+    held_dock: Option<bool>,
 }
 
 /// A tab's title with its number among the tabs on the same host: "sw-1", "sw-1 (2)".
@@ -411,6 +419,7 @@ impl TermTab {
             splits: Splits::default(),
             area: Default::default(),
             narrow_warned: false,
+            held_dock: None,
         };
         t.fit_splits();
         t
@@ -722,7 +731,11 @@ pub struct Workspace {
     arm_timer: Option<gpui::Task<()>>,
     /// Where the strip's "Include all PROD/ADMIN" control was last drawn (`None` when it isn't): a press there is its
     /// own, never "another press" that clears the arm it confirms.
-    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<Option<gpui::Hitbox>>>,
+    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<u64, gpui::Hitbox>>>,
+    /// The last click on a pane opened or closed the Files dock: what was under the pointer is elsewhere.
+    click_moved_dock: bool,
+    /// The pane under the last press was signing in then (the click may have answered its card since).
+    press_signing_in: bool,
     /// Tabs waiting for "close anyway?" because they hold live sessions, by key (TAB_MENU_R1 M1: resolved when the
     /// sheet is answered, so a tab opened or closed meanwhile never shifts the close onto another tab).
     pending_close: Option<Vec<u64>>,
@@ -836,6 +849,9 @@ pub struct Workspace {
     split_drag: Option<pane_split::SplitDrag>,
     /// A tab being dragged (issue #213: it can join the tab on screen).
     tab_drag: Option<tab_split_drag::TabDrag>,
+    /// The main window's tab groups (TERM-129, `tab_group_view.rs`), and the divider between two of them being dragged.
+    groups: crate::tab_groups::Groups,
+    group_drag: Option<crate::tab_groups::Divider>,
     menu: Option<ContextMenu>,
     /// The tab and strip menus own the keyboard while open (TAB_MENU_R1 M3): this is their focus, and
     /// `menu_return` is what had focus before, given back exactly on Esc, click-out or a row that stays here.
@@ -1272,6 +1288,8 @@ impl Workspace {
             armed: None,
             arm_timer: None,
             mi_all_hitbox: Default::default(),
+            click_moved_dock: false,
+            press_signing_in: false,
             pending_close: None,
             sheet_win: strips::WinId::MAIN,
             pending_window: None,
@@ -1340,6 +1358,8 @@ impl Workspace {
             download_folder_input: None,
             split_drag: None,
             tab_drag: None,
+            groups: crate::tab_groups::Groups::default(),
+            group_drag: None,
             menu: None,
             menu_focus: cx.focus_handle(),
             menu_return: None,
@@ -3109,9 +3129,18 @@ impl Workspace {
 
     /// The user acted on the active tab (came to it, moved to another pane of its split, switched the setting):
     /// the automatic Files rule is read for its focused pane now. Besides a pane's opening this is the only place
-    /// that writes it, so the dock never appears or disappears behind a running program (BUG-075).
+    /// that writes it, so the dock never appears or disappears behind a running program (BUG-075). Nor while a pane of the
+    /// tab signs in (see `files_auto.rs`).
     fn settle_dock(&mut self, s: usize, cx: &App) {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(s)) else {
+        let ti = self.active_of(s);
+        if let Some(Tab::Terminal(t)) = self.tabs.get(ti)
+            && t.held_dock.is_some()
+            && t.panes.iter().any(|p| p.view.read(cx).signing_in(cx))
+        {
+            return;
+        }
+        self.release_dock(s);
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
             return;
         };
         let pane = t.pane();
@@ -3126,6 +3155,64 @@ impl Workspace {
         let ti = self.active_of(s);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
             t.pane_mut().auto_dock = decided;
+        }
+    }
+
+    /// The dock of strip `s` stays as it is on screen while a pane of its tab signs in. Called before anything can move it:
+    /// after every change, and before another pane gets the keyboard.
+    fn hold_dock(&mut self, s: usize, cx: &App) {
+        let ti = self.active_of(s);
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
+            return;
+        };
+        if t.held_dock.is_none() && t.panes.iter().any(|p| p.view.read(cx).signing_in(cx)) {
+            let now = self.dock_visible(s, cx);
+            if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+                t.held_dock = Some(now);
+            }
+        }
+    }
+
+    pub(super) fn hold_docks(&mut self, cx: &App) {
+        for s in 0..self.strips.len() {
+            self.hold_dock(s, cx);
+        }
+    }
+
+    /// The dock of strip `s` is where the rule, the settings and the user's own choice say again.
+    pub(super) fn release_dock(&mut self, s: usize) {
+        let ti = self.active_of(s);
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+            t.held_dock = None;
+        }
+    }
+
+    /// The same for every tab on screen: the setting itself was switched.
+    pub(super) fn release_docks(&mut self) {
+        for s in 0..self.strips.len() {
+            self.release_dock(s);
+        }
+    }
+
+    /// The first press of a double click opened or closed the Files dock, and something else may be under the pointer now
+    /// (another session, a file): the second one is for nothing.
+    fn drop_second_press(
+        &mut self,
+        ev: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The tab bars stay where they are: each of some quick clicks on "x" means the tab that is there now.
+        let win = self.strips[self.strip_in(window)].win;
+        let on_tab = self.tab_bounds.borrow().iter().any(|(key, b)| {
+            let here = |i| self.strips[self.strip_of(i)].win == win;
+            b.contains(&ev.position) && self.tab_index(*key).is_some_and(here)
+        });
+        if ev.click_count > 1 && self.click_moved_dock && !on_tab {
+            window.prevent_default();
+            cx.stop_propagation();
+        } else {
+            self.click_moved_dock = false;
         }
     }
 
@@ -3171,14 +3258,20 @@ impl Workspace {
             Some(Tab::Terminal(t)) => t.pane().files.as_ref().map(|f| f.read(cx).sftp()),
             _ => None,
         };
-        sftp.is_some_and(|sftp| {
-            crate::files_auto::ready_hint(
-                self.active_files_auto(s),
-                self.files_hidden,
-                self.dock_tab(s),
-                sftp,
-            )
-        })
+        // A dock that is held is there or not, whatever was decided for this pane.
+        let held = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Terminal(t)) => t.held_dock,
+            _ => None,
+        };
+        held != Some(true)
+            && sftp.is_some_and(|sftp| {
+                crate::files_auto::ready_hint(
+                    self.active_files_auto(s),
+                    self.files_hidden || held == Some(false),
+                    self.dock_tab(s),
+                    sftp,
+                )
+            })
     }
 
     /// "Open Files automatically": once this SSH pane's shell is up, its Files panel connects in the background
@@ -3220,8 +3313,17 @@ impl Workspace {
         }
     }
 
-    /// Whether the Files dock is shown for the active tab (files_auto::dock_open).
+    /// Whether the Files dock is shown for the active tab: as it is held while a pane signs in, else by the rule.
     fn dock_visible(&self, s: usize, _cx: &App) -> bool {
+        match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Terminal(t)) => t.held_dock,
+            _ => None,
+        }
+        .unwrap_or_else(|| self.dock_ruled(s))
+    }
+
+    /// Where the rule, the settings and the user's own choice want the Files dock (files_auto::dock_open).
+    fn dock_ruled(&self, s: usize) -> bool {
         crate::files_auto::dock_open(
             self.active_files_auto(s),
             self.files_open,
@@ -3484,10 +3586,11 @@ impl Workspace {
             return false;
         }
         match self.armed.as_ref().map(|a| a.target) {
+            // The armed tab's own control: another tab group may show one, too (TERM-129).
             Some(multi_input::Target::AllGuarded) => self
-                .mi_all_hitbox
-                .borrow()
+                .armed
                 .as_ref()
+                .and_then(|a| Some(self.mi_all_hitbox.borrow().get(&a.tab)?.clone()))
                 .is_some_and(|h| h.is_hovered_at(ev.position, window)),
             Some(multi_input::Target::Pane(_)) => self
                 .armed_pane()
@@ -3715,6 +3818,7 @@ impl Workspace {
 
     fn focus_pane(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
         let s = self.strip_in(window);
+        self.hold_dock(s, cx);
         let ti = self.active_of(s);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
             let n = t.panes.len() as isize;
@@ -4516,7 +4620,8 @@ impl Workspace {
                 // Dropping the pane ends its session (issue #342: a move takes the same path and keeps it).
                 drop(self.remove_pane(ti, pi, cx));
             }
-            if self.is_shown(ti) {
+            // A pane that goes in another tab group leaves the keyboard in this one (TERM-129).
+            if self.active_in(window) == ti {
                 self.activate(ti, window, cx);
             }
             // The closed pane may have been the one keeping its tab's place in the bulk-connect queue: no pane event
@@ -4577,7 +4682,7 @@ impl Workspace {
     fn root_focus(&self, window: &Window) -> FocusHandle {
         let s = self.strip_in(window);
         match &self.strips[s].focus {
-            Some(f) if s != MAIN_STRIP => f.clone(),
+            Some(f) if self.is_detached(s) => f.clone(),
             _ => self.focus.clone(),
         }
     }
@@ -4589,15 +4694,18 @@ impl Workspace {
         // Issue #342: a tab shown by another window is activated in that window, which comes forward when the user
         // acted in this one (the window in front). A window still opening shows it when it opens.
         let s = self.strip_of(i);
-        let here = self.strip_of_handle(window.window_handle());
-        if here.is_some_and(|h| h != s) || (here.is_none() && s != MAIN_STRIP) {
+        let there = self.strips[s].win;
+        let here = self
+            .strip_of_handle(window.window_handle())
+            .map(|h| self.strips[h].win);
+        if here.unwrap_or(strips::WinId::MAIN) != there {
             if self.strips[s].handle.is_none() {
                 self.set_active(s, i);
                 return;
             }
             let key = self.tabs[i].key();
             let raise = window.is_window_active();
-            self.in_strip(self.strips[s].win, cx, move |ws, window, cx| {
+            self.in_strip(there, cx, move |ws, window, cx| {
                 if let Some(i) = ws.tab_index(key) {
                     ws.activate(i, window, cx);
                     if raise {
@@ -4620,18 +4728,31 @@ impl Workspace {
         // The Add grant sheet belongs to the AI agents page: leaving the page closes it, so nothing typed can reach a
         // tab behind its scrim (step-3d-2 review S5). The page lives in the main window only (issue #342): a tab
         // switch in a detached window leaves it as it is.
+        // Another tab group coming to the front leaves the page, too (TERM-129): its scrim covers the whole window.
         #[cfg(feature = "agents")]
-        if s == MAIN_STRIP && !matches!(self.tabs[i], Tab::AgentsPage) {
+        if !self.is_detached(s) && !matches!(self.tabs[i], Tab::AgentsPage) {
             self.agents.page.draft = None;
         }
+        // A tab that comes on screen has its dock by the rule; one that is there may be held (`files_auto.rs`). After another
+        // tab closed, this one is the strip's active one already, but wasn't on screen.
+        let was_shown = self.is_shown(i) && self.strips[s].shown == self.tabs.get(i).map(Tab::key);
+        let dock = self.dock_visible(s, cx);
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(i)
+            && !was_shown
+        {
+            t.held_dock = None;
+        }
+        // The tab's group comes to the front with it (TERM-129).
+        let other_group = !self.is_detached(s) && self.groups.set_front(self.strips[s].group);
         // A two-step include armed in one tab never confirms in another (MULTI_HOST_SPLIT.md §2.4).
-        if self.active_of(s) != i {
+        if self.active_of(s) != i || other_group {
             self.disarm(cx);
         }
         self.set_active(s, i);
         // A session edited to PROD since this cold tab was restored: the card starts on its body, not Connect.
         self.refresh_cold_gate(i);
         let key = self.tabs[i].key();
+        self.strips[s].shown = Some(key);
         self.tab_mru.retain(|k| *k != key);
         self.tab_mru.insert(0, key);
         self.tab_mru.truncate(256);
@@ -4639,9 +4760,11 @@ impl Workspace {
         self.tab_nav = false;
         // Coming to a tab is when the Files dock follows what SFTP answered meanwhile (BUG-075).
         self.settle_dock(s, cx);
-        if self.dock_visible(s, cx) {
+        // Held open for another pane of the tab: no reason to try SFTP on one whose session has it switched off.
+        if self.dock_visible(s, cx) && self.dock_ruled(s) {
             self.ensure_files(s, cx);
         }
+        self.click_moved_dock |= was_shown && self.dock_visible(s, cx) != dock;
         match &self.tabs[i] {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
@@ -4672,8 +4795,20 @@ impl Workspace {
             Tab::Cold(t) => t.take_keyboard(window, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
+        self.show_desktops(s, window, cx);
+        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
+        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
+            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
+        }
+        self.tabs_changed(cx);
+        cx.notify();
+    }
+
+    /// Remote desktops of strip `s` know whether they are the tab it shows.
+    fn show_desktops(&mut self, s: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let i = self.active_of(s);
         // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10). Only this
-        // window's: another window shows its own active tab.
+        // strip's: another one shows its own active tab.
         let range = self.strip_range(s);
         let rdp: Vec<(usize, Entity<crate::rdp_view::RdpView>)> = self
             .tabs
@@ -4702,12 +4837,6 @@ impl Workspace {
         for (j, v) in vnc {
             v.update(cx, |v, cx| v.set_visible(j == i, window, cx));
         }
-        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
-        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
-            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
-        }
-        self.tabs_changed(cx);
-        cx.notify();
     }
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
@@ -5196,8 +5325,6 @@ impl Workspace {
         }
         tabs.sort_unstable();
         tabs.dedup();
-        // The window the close was asked in shows its next tab (a close covers one window's tabs).
-        let shown = self.strip_in(window);
         for &i in tabs.iter().rev() {
             if i < self.tabs.len() {
                 self.remember_closed_tab(i, cx);
@@ -5216,8 +5343,8 @@ impl Workspace {
             quit_app(cx);
             return;
         }
-        let next = self.active_of(shown);
-        self.activate(next, window, cx);
+        // The window the close was asked in shows its next tab (a close covers one window's tabs).
+        self.after_close(window, cx);
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -5256,7 +5383,8 @@ impl Workspace {
         }
         self.remember_closed_tab(i, cx);
         let s = self.strip_of(i);
-        let gone = self.remove_tab(i);
+        // A background tab that ends by itself leaves the shown one shown.
+        let gone = self.take_tab(i);
         self.forget_tab(gone.key());
         #[cfg(feature = "agents")]
         self.agents_tab_closed(&gone, cx);
@@ -5264,8 +5392,13 @@ impl Workspace {
             quit_app(cx); // last tab closed: quit, like closing the last window
             return;
         }
-        let next = self.active_of(s);
-        self.activate(next, window, cx);
+        if self.is_detached(s) {
+            let next = self.active_of(s);
+            self.activate(next, window, cx);
+        } else {
+            // A session that ended by itself in another tab group doesn't take the keyboard from this one.
+            self.after_close(window, cx);
+        }
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -6226,6 +6359,19 @@ impl Workspace {
         let base = range.start;
         let n_tabs = range.len();
         let active_tab = self.active_of(s);
+        // With tab groups: the one the keyboard goes to is marked, and only the one in the corner makes room for the
+        // window's own buttons (TERM-129).
+        let grouped = !self.is_detached(s) && self.has_groups();
+        let in_front = !grouped || s == self.front_strip();
+        let first_group = s == MAIN_STRIP || !grouped;
+        let group_no = self.strips[s].group;
+        // The window's own buttons are over the bar in its top left corner only.
+        let lead = if self.strip_in_corner(s, false) {
+            self.tab_bar_lead()
+        } else {
+            4.0
+        };
+        let range_of_bar = range.clone();
         // Refilled by the drawn pills' prepaint: a tab that moved into the overflow list has no position. Only this
         // window's pills: another window's are drawn by its own frame.
         {
@@ -6243,7 +6389,40 @@ impl Workspace {
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
-            .pl(px(self.tab_bar_lead()));
+            .pl(px(lead))
+            .when(grouped, |d| {
+                let place = (self.strips[s].win, group_no);
+                // A tab of another group dropped anywhere on this bar goes last here: a narrow bar has hardly an empty
+                // end. (On a tab it takes that tab's place, and the empty end takes this group's own tabs, too.)
+                let d = d
+                    .drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
+                        if range_of_bar.contains(&dragged.from) {
+                            style
+                        } else {
+                            style.bg(c(color::HOVER))
+                        }
+                    })
+                    .on_drop(
+                        cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                            let here = |s: &strips::Strip| (s.win, s.group) == place;
+                            if let Some(s) = ws.strips.iter().position(here)
+                                && ws.tab_index(d.key).is_some_and(|i| ws.strip_of(i) != s)
+                            {
+                                ws.drop_tab_on(d, s, None, window, cx);
+                            }
+                        }),
+                    );
+                d.relative().child(
+                    div()
+                        .debug_selector(move || format!("group-mark-{group_no}-{in_front}"))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(2.0))
+                        .when(in_front, |d| d.bg(c(color::ACCENT))),
+                )
+            });
         // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
         // tab and Hosts) and a trailing "N open" button that lists them all.
         let size = crate::tab_overflow::tab_size(self.tab_width);
@@ -6308,13 +6487,7 @@ impl Workspace {
         };
         let order: Vec<usize> = {
             use crate::tab_overflow as ov;
-            let side = if self.sidebar_open {
-                self.sidebar_w(window)
-            } else {
-                0.0
-            };
-            let avail = f32::from(window.viewport_size().width) - side;
-            let lead = self.tab_bar_lead();
+            let avail = self.strip_width(s, window);
             let home = self.tabs[range.clone()]
                 .iter()
                 .position(|t| matches!(t, Tab::Home));
@@ -6322,7 +6495,7 @@ impl Workspace {
                 + home.map_or(0.0, |_| ov::HOME_W + ov::TAB_GAP)
                 + ov::NEW_TAB_W
                 + ov::PLUS_MENU_W
-                + self.tab_bar_tail_w(window);
+                + self.tab_bar_tail_w(s, window);
             ov::plan(&mins, home, active_tab.saturating_sub(base), avail, fixed)
                 .unwrap_or_else(|| (0..n_tabs).collect())
                 .into_iter()
@@ -6427,7 +6600,7 @@ impl Workspace {
                 .overflow_hidden()
                 .cursor_pointer()
                 .text_size(px(size::UI_TEXT))
-                .text_color(c(if active || fresh {
+                .text_color(c(if (active && in_front) || fresh {
                     color::TEXT
                 } else {
                     color::TEXT_SECONDARY
@@ -6515,15 +6688,18 @@ impl Workspace {
                     .drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
                         if dragged.key == key {
                             style
-                        } else if dragged.from < i {
+                        } else if (base..i).contains(&dragged.from) {
                             style.border_r_2().border_color(c(color::ACCENT))
                         } else {
                             style.border_l_2().border_color(c(color::ACCENT))
                         }
                     })
                     .on_drop(cx.listener(
-                        move |ws, d: &tab_menu_view::DraggedTab, _, cx| {
-                            ws.drop_tab(d, i, cx);
+                        move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                            // The tab it was dropped on, wherever that is now.
+                            if let Some(i) = ws.tab_index(key) {
+                                ws.drop_tab_on(d, ws.strip_of(i), Some(i), window, cx);
+                            }
                         },
                     ))
                 })
@@ -6747,27 +6923,33 @@ impl Workspace {
         }
         let (plus_tip, plus_keys) = self.plus_tooltip();
         bar.child(
-            focusable_flat(div().id("new-tab").debug_selector(|| "new-tab".into()))
-                .flex_none()
-                .size(px(crate::tab_overflow::NEW_TAB_W))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(size::R_MD))
-                .cursor_pointer()
-                .hover(|s| s.bg(c(color::HOVER)))
-                .on_click(cx.listener(|ws, _, window, cx| ws.plus_click(window, cx)))
-                // Issue #356: the right click offers every way to open a tab, as the arrow does.
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
-                        cx.stop_propagation();
-                        ws.open_plus_menu(ev.position, false, window, cx);
-                    }),
-                )
-                // Says what it opens (the setting), never a guess.
-                .tooltip(crate::files_panel::tip(plus_tip, plus_keys))
-                .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
+            focusable_flat(div().id("new-tab").debug_selector(move || {
+                if first_group {
+                    "new-tab".into()
+                } else {
+                    format!("new-tab-{group_no}")
+                }
+            }))
+            .flex_none()
+            .size(px(crate::tab_overflow::NEW_TAB_W))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(size::R_MD))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(color::HOVER)))
+            .on_click(cx.listener(|ws, _, window, cx| ws.plus_click(window, cx)))
+            // Issue #356: the right click offers every way to open a tab, as the arrow does.
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    ws.open_plus_menu(ev.position, false, window, cx);
+                }),
+            )
+            // Says what it opens (the setting), never a guess.
+            .tooltip(crate::files_panel::tip(plus_tip, plus_keys))
+            .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
         .child(
             focusable_flat(
@@ -6797,7 +6979,7 @@ impl Workspace {
             ))
             .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY)),
         )
-        .child(self.tab_bar_tail(window, cx))
+        .child(self.tab_bar_tail(s, window, cx))
     }
 
     /// What the agents plate says now. Until the agent service runs in the app, nothing is allowed for this run.
@@ -7002,7 +7184,7 @@ impl Workspace {
             .child(left)
             .child(div().flex_1())
             .children(update)
-            .when(self.main_width(window, cx) >= 760.0, |d| {
+            .when(self.status_width(window, cx) >= 760.0, |d| {
                 // A selected host on Hosts: the keys for it, with "Connect to PROD" said out loud (R2 S1).
                 let sel = matches!(self.tabs.get(self.active_in(window)), Some(Tab::Home))
                     .then(|| {
@@ -7069,6 +7251,11 @@ impl Workspace {
 
     /// Width of the main column (window minus the sidebar and the Files dock).
     fn main_width(&self, window: &Window, cx: &App) -> f32 {
+        // The pages are in the first tab group (TERM-129): its part of that.
+        if self.has_groups() && !self.is_detached(self.strip_in(window)) {
+            let w = self.strip_width(MAIN_STRIP, window);
+            return w - crate::files_auto::dock_width(w, self.dock_visible(MAIN_STRIP, cx));
+        }
         let vw = f32::from(window.viewport_size().width);
         let side = if self.sidebar_open {
             self.sidebar_w(window)
@@ -7077,6 +7264,59 @@ impl Workspace {
         };
         vw - side - crate::files_auto::dock_width(vw, self.dock_visible(self.strip_in(window), cx))
     }
+
+    /// What the status bar has for its hints: under several tab groups the whole width.
+    fn status_width(&self, window: &Window, cx: &App) -> f32 {
+        let s = self.strip_in(window);
+        if self.has_groups() && !self.is_detached(s) {
+            let side = if self.sidebar_open {
+                self.sidebar_w(window)
+            } else {
+                0.0
+            };
+            f32::from(window.viewport_size().width) - side
+        } else {
+            self.main_width(window, cx)
+        }
+    }
+
+    /// What strip `s` of the main window shows under its tab bar: its active tab and the Files dock.
+    fn strip_body(
+        &mut self,
+        s: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
+            Some(Tab::Settings) => Some(self.settings_page(cx)),
+            Some(Tab::Updates) => Some(self.updates_page(cx)),
+            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
+            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
+            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
+            #[cfg(feature = "agents")]
+            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
+            Some(t) => t.view().map(|v| v.into_any_element()),
+            None => None,
+        };
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .child(div().flex_1().min_w_0().children(content))
+            .when(self.dock_visible(s, cx), |d| {
+                d.child(
+                    div()
+                        .w(px(380.0))
+                        .max_w(gpui::relative(0.45))
+                        .flex_none()
+                        .border_l_1()
+                        .border_color(c(color::SEPARATOR))
+                        .child(self.files_dock(s, cx)),
+                )
+            })
+            .into_any_element()
+    }
 }
 
 impl Workspace {
@@ -7084,6 +7324,10 @@ impl Workspace {
     /// Each handler acts on the strip of the window it runs in.
     fn bind_actions(root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         root
+            // Before anything else hears of it.
+            .capture_any_mouse_down(cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                ws.drop_second_press(ev, window, cx)
+            }))
             // Escape cancels a tree drag wherever focus is; nothing changes (R1 §2.2).
             .capture_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                 // Any key press clears a two-step multi-input include, including keys a terminal takes and stops
@@ -7148,6 +7392,35 @@ impl Workspace {
             .on_action(cx.listener(|ws, _: &MoveTabToMainWindow, window, cx| {
                 ws.move_tab_to_main(ws.active_in(window), window, cx)
             }))
+            // TERM-129: tab groups. A new one starts with a new tab; a tab goes to another one from its menu.
+            .on_action(cx.listener(|ws, _: &NewGroupRight, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Right, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &NewGroupLeft, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Left, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &NewGroupAbove, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Above, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &NewGroupBelow, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Below, window, cx)
+            }))
+            .on_action(
+                cx.listener(|ws, _: &NextTabGroup, window, cx| ws.step_group(false, window, cx)),
+            )
+            .on_action(
+                cx.listener(|ws, _: &PrevTabGroup, window, cx| ws.step_group(true, window, cx)),
+            )
+            .on_action(cx.listener(|ws, _: &GroupsSideBySide, window, cx| {
+                ws.arrange_groups(crate::tab_groups::Axis::Cols, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &GroupsStacked, window, cx| {
+                ws.arrange_groups(crate::tab_groups::Axis::Rows, window, cx)
+            }))
+            .on_action(
+                cx.listener(|ws, _: &EqualTabGroups, window, cx| ws.equal_groups(window, cx)),
+            )
+            .on_action(cx.listener(|ws, _: &CloseTabGroup, window, cx| ws.close_group(window, cx)))
             .on_action(cx.listener(|ws, _: &NextPane, window, cx| ws.focus_pane(1, window, cx)))
             .on_action(cx.listener(|ws, _: &PrevPane, window, cx| ws.focus_pane(-1, window, cx)))
             .on_action(cx.listener(|ws, _: &CycleLayout, window, cx| {
@@ -7382,7 +7655,17 @@ impl Workspace {
                 let open = !ws.dock_visible(s, cx);
                 let auto = ws.active_files_auto(s);
                 let ti = ws.active_of(s);
+                let held =
+                    matches!(ws.tabs.get(ti), Some(Tab::Terminal(t)) if t.held_dock.is_some());
+                ws.release_dock(s);
+                if held {
+                    // What was decided for this pane may be from before its SFTP answered.
+                    ws.settle_dock(s, cx);
+                }
+                let ruled = ws.dock_ruled(s);
                 match ws.tabs.get_mut(ti) {
+                    // It was only held: the rule wants it so anyway, and nothing has to be remembered.
+                    _ if ruled == open => {}
                     // Auto mode: the choice belongs to this pane, and it is remembered for the panes without a
                     // choice of their own, in every tab and after a restart (issue #212 item 5): closed by hand,
                     // the dock stops opening by itself until the user opens it again.
@@ -7397,6 +7680,12 @@ impl Workspace {
                 }
                 if open {
                     ws.ensure_files(s, cx);
+                    // The other tab groups' docks may open with it.
+                    for s in ws.main_strips() {
+                        if ws.has_groups() && ws.dock_visible(s, cx) && ws.dock_ruled(s) {
+                            ws.ensure_files(s, cx);
+                        }
+                    }
                 }
                 cx.notify();
             }))
@@ -7413,6 +7702,7 @@ impl Workspace {
                     // Switched on: the dock follows SFTP again, whatever it was closed by hand before.
                     ws.files_hidden = false;
                 }
+                ws.release_docks();
                 ws.settle_dock(ws.strip_in(window), cx);
                 ws.save_settings();
                 cx.notify();
@@ -7495,7 +7785,7 @@ impl Render for Workspace {
         let here = window.window_handle();
         if here != self.main {
             return match self.strip_of_handle(here) {
-                Some(s) if s != MAIN_STRIP => self.render_detached(s, window, cx),
+                Some(s) if self.is_detached(s) => self.render_detached(s, window, cx),
                 _ => div().into_any_element(),
             };
         }
@@ -7517,6 +7807,10 @@ impl Render for Workspace {
         if self.sidebar_drag && !cx.has_active_drag() {
             self.settle_sidebar_drag(cx);
         }
+        if self.group_drag.is_some() && !cx.has_active_drag() {
+            self.settle_group_drag(cx);
+        }
+        self.watch_groups(window, cx);
         self.updates_after_first_frame(cx);
         // Checks decided elsewhere (Settings, the Updates page): the "checks are on" toast has nothing left to say.
         if !self.upd.strip {
@@ -7539,18 +7833,10 @@ impl Render for Workspace {
         }
         self.sync_monitor(cx);
         let strip = self.strip_in(window);
-        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(strip)) {
-            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
-            Some(Tab::Settings) => Some(self.settings_page(cx)),
-            Some(Tab::Updates) => Some(self.updates_page(cx)),
-            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
-            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
-            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
-            #[cfg(feature = "agents")]
-            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
-            Some(t) => t.view().map(|v| v.into_any_element()),
-            None => None,
-        };
+        // One tab group is drawn as the window always was; several have a tab bar each (TERM-129).
+        let grouped = self.has_groups();
+        let groups = grouped.then(|| self.groups_view(window, cx));
+        let single = (!grouped).then(|| self.strip_body(strip, window, cx));
         let bar = self
             .bar_pinned
             .then(|| self.command_bar(false, window, cx).into_any_element());
@@ -7644,7 +7930,7 @@ impl Render for Workspace {
                             .min_w_0()
                             .flex()
                             .flex_col()
-                            .child(self.tab_bar(strip, window, cx))
+                            .when(!grouped, |d| d.child(self.tab_bar(strip, window, cx)))
                             .when_some(self.data_notice.clone(), |d, b| {
                                 d.child(self.banner_bar(b, true, cx))
                             })
@@ -7655,24 +7941,8 @@ impl Render for Workspace {
                                 d.child(self.crash_bar(p, cx))
                             })
                             .children(self.restore_bar(cx))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_h_0()
-                                    .flex()
-                                    .child(div().flex_1().min_w_0().children(content))
-                                    .when(self.dock_visible(strip, cx), |d| {
-                                        d.child(
-                                            div()
-                                                .w(px(380.0))
-                                                .max_w(gpui::relative(0.45))
-                                                .flex_none()
-                                                .border_l_1()
-                                                .border_color(c(color::SEPARATOR))
-                                                .child(self.files_dock(strip, cx)),
-                                        )
-                                    }),
-                            )
+                            .children(single)
+                            .children(groups)
                             .child(self.status_bar(window, cx)),
                     )
                     // Last, so its zone is above the tree and the terminal.
@@ -10024,8 +10294,9 @@ impl Workspace {
             }
             // Issue #342 step 2b.
             "a-tab-new-window" => self.new_window_blocked(self.active_of(s)),
-            "a-tab-main-window" if s == MAIN_STRIP => Some(tab_window::in_main_already()),
+            "a-tab-main-window" if !self.is_detached(s) => Some(tab_window::in_main_already()),
             "a-tab-main-window" => self.window_move_blocked(self.active_of(s)),
+            id if id.starts_with("a-group-") => self.group_command_blocked(s, id),
             _ => None,
         }
     }
@@ -11352,6 +11623,38 @@ impl Workspace {
             )
     }
 
+    /// Lies over a pane of a split and only listens. A sign-in card there keeps a press for itself, and the keyboard with it:
+    /// the tab follows, so the line on its focused pane, "Close pane" and the next keys mean the same pane. It waits until the
+    /// mouse button is let go: the Files dock follows the pane, and would move the card's buttons away under a click.
+    fn follow_layer(
+        view: Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let under = view.clone();
+        let follow = move |_: &mut Self,
+                           _: &gpui::MouseUpEvent,
+                           window: &mut Window,
+                           cx: &mut Context<Self>| {
+            let (ws, view) = (cx.entity(), view.clone());
+            window.defer(cx, move |window, cx| {
+                ws.update(cx, |ws, cx| ws.follow_pane_focus(&view, window, cx))
+            });
+        };
+        let layer = div()
+            .absolute()
+            .inset_0()
+            .capture_any_mouse_down(cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
+                ws.press_signing_in = under.read(cx).signing_in(cx);
+            }))
+            .capture_any_mouse_up(cx.listener(follow.clone()));
+        // Also when it is let go elsewhere: after a drag, or on the menu that the right button opened.
+        [MouseButton::Left, MouseButton::Right, MouseButton::Middle]
+            .into_iter()
+            .fold(layer, |d, button| {
+                d.on_mouse_up_out(button, cx.listener(follow.clone()))
+            })
+    }
+
     fn panes_view(&self, t: &TermTab, cx: &mut Context<Self>) -> gpui::AnyElement {
         let n = t.panes.len();
         let on = t.broadcast == Broadcast::On;
@@ -11368,6 +11671,11 @@ impl Workspace {
             };
         }
         let cols = t.cols();
+        // The line on the focused pane says where the typing goes: not in a tab group that isn't in front (TERM-129).
+        let in_front = self
+            .tab_index(t.uid)
+            .map(|i| self.strip_of(i))
+            .is_none_or(|s| self.is_detached(s) || s == self.front_strip());
         let mut cell =
             |frame: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<Self>| {
                 let p = &t.panes[i];
@@ -11399,14 +11707,7 @@ impl Workspace {
                             else {
                                 return;
                             };
-                            if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ti)
-                                && let Some(pi) = t.panes.iter().position(|p| p.view == view)
-                                && t.focused != pi
-                            {
-                                t.focused = pi;
-                                ws.settle_dock(ws.strip_of(ti), cx);
-                                cx.notify();
-                            }
+                            ws.pane_clicked(ti, &view, cx);
                         }),
                     )
                     // A right or middle press the pane took (a mouse report to its program, a mouse paste) focused
@@ -11430,9 +11731,10 @@ impl Workspace {
                     })
                     // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
                     // terminal reads as a form field).
-                    .when(focused && n > 1, |d| {
+                    .when(focused && n > 1 && in_front, |d| {
                         d.child(
                             div()
+                                .debug_selector(|| "pane-mark".into())
                                 .absolute()
                                 .top_0()
                                 .left_0()
@@ -11441,6 +11743,7 @@ impl Workspace {
                                 .bg(c(color::ACCENT)),
                         )
                     })
+                    .child(Self::follow_layer(p.view.clone(), cx))
                     .when(receives, |d| {
                         d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
                             receiving_plate().into(),
@@ -11550,9 +11853,9 @@ impl Workspace {
             },
             repeat: false,
         };
-        let all_hitbox = self.mi_all_hitbox.clone();
+        let (all_hitbox, uid) = (self.mi_all_hitbox.clone(), t.uid);
         if all.is_none() {
-            all_hitbox.borrow_mut().take();
+            all_hitbox.borrow_mut().remove(&uid);
         }
         // "Include all" names every host it would add (§2.4).
         let all_hosts: Vec<String> = t
@@ -11633,7 +11936,7 @@ impl Workspace {
                                     window.insert_hitbox(b, gpui::HitboxBehavior::Normal)
                                 },
                                 move |_, h, _, _| {
-                                    all_hitbox.replace(Some(h));
+                                    all_hitbox.borrow_mut().insert(uid, h);
                                 },
                             )
                             .absolute()
@@ -12699,12 +13002,26 @@ impl Workspace {
         let Some(ti) = self.tab_of_view(view).filter(|&ti| self.is_shown(ti)) else {
             return;
         };
+        self.pane_clicked(ti, view, cx);
+    }
+
+    /// The pane showing `view` was clicked in tab `ti`: it is the current one now, and the Files dock follows (but see
+    /// `files_auto.rs`: nothing moves while a pane signs in).
+    fn pane_clicked(&mut self, ti: usize, view: &Entity<TerminalView>, cx: &mut Context<Self>) {
+        let s = self.strip_of(ti);
+        self.hold_dock(s, cx);
+        let dock = self.dock_visible(s, cx);
+        let signed_in_since = std::mem::take(&mut self.press_signing_in);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti)
             && let Some(pi) = t.panes.iter().position(|p| &p.view == view)
             && t.focused != pi
         {
             t.focused = pi;
-            self.settle_dock(self.strip_of(ti), cx);
+            // A click that answered the pane's card: the next one may come up in its place.
+            if !signed_in_since {
+                self.settle_dock(s, cx);
+            }
+            self.click_moved_dock |= self.dock_visible(s, cx) != dock;
             cx.notify();
         }
     }

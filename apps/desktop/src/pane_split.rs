@@ -52,7 +52,7 @@ fn narrow_note() -> &'static str {
 const RESIZE_CAPS: &[&str] = crate::platform::keys(&["⌃", "⌘", "←→↑↓"], &[]);
 
 /// The drag preview: nothing (the divider itself moves).
-struct NoPreview;
+pub(super) struct NoPreview;
 
 impl Render for NoPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -195,6 +195,7 @@ pub(crate) fn handles<V: SplitHost>(
 /// The container of a split tab's rows. It follows a divider drag anywhere in the window and ends it on any mouse
 /// up; `area` gets its size every frame (a Cell write, no allocation).
 pub(crate) fn grid<V: SplitHost>(
+    tab: u64,
     area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
     cx: &mut Context<V>,
 ) -> gpui::Stateful<gpui::Div> {
@@ -204,9 +205,13 @@ pub(crate) fn grid<V: SplitHost>(
         .size_full()
         .flex()
         .flex_col()
+        // Every grid on screen hears every drag; another tab group's split is on screen, too (TERM-129). Only the
+        // dragged tab's own grid has the right origin and size.
         .on_drag_move(
-            cx.listener(|v: &mut V, ev: &DragMoveEvent<SplitHandle>, _, cx| {
-                v.split_drag_moved(ev, cx)
+            cx.listener(move |v: &mut V, ev: &DragMoveEvent<SplitHandle>, _, cx| {
+                if ev.drag(cx).tab == tab {
+                    v.split_drag_moved(ev, cx)
+                }
             }),
         )
         .capture_any_mouse_up(cx.listener(|v: &mut V, _: &MouseUpEvent, _, cx| {
@@ -272,7 +277,7 @@ pub(crate) fn pane_layout<V: SplitHost>(
     cx: &mut Context<V>,
 ) -> gpui::Stateful<gpui::Div> {
     let rows = splits::row_count(cols, n);
-    let mut g = grid(area, cx);
+    let mut g = grid(tab, area, cx);
     for r in 0..rows {
         if r > 0 {
             g = g.child(divider(tab, Axis::Rows, 0, r - 1, cx));

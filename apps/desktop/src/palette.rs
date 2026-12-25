@@ -679,6 +679,87 @@ pub fn commands() -> Vec<Cmd> {
             "",
             MoveTabToMainWindow
         ),
+        // TERM-129: palette only (the Pane menu is at its 12-row cap); the menu of a tab and of a tab bar have them.
+        p!(
+            "a-group-right",
+            PANE,
+            "chevron-right",
+            tr!("New tab group on the right"),
+            "",
+            NewGroupRight
+        ),
+        p!(
+            "a-group-left",
+            PANE,
+            "chevron-left",
+            tr!("New tab group on the left"),
+            "",
+            NewGroupLeft
+        ),
+        p!(
+            "a-group-above",
+            PANE,
+            "chevron-up",
+            tr!("New tab group above"),
+            "",
+            NewGroupAbove
+        ),
+        p!(
+            "a-group-below",
+            PANE,
+            "chevron-down",
+            tr!("New tab group below"),
+            "",
+            NewGroupBelow
+        ),
+        p!(
+            "a-group-next",
+            PANE,
+            "columns",
+            tr!("Next tab group"),
+            "",
+            NextTabGroup
+        ),
+        p!(
+            "a-group-prev",
+            PANE,
+            "columns",
+            tr!("Previous tab group"),
+            "",
+            PrevTabGroup
+        ),
+        p!(
+            "a-group-cols",
+            PANE,
+            "columns",
+            tr!("Tab groups side by side"),
+            "",
+            GroupsSideBySide
+        ),
+        p!(
+            "a-group-rows",
+            PANE,
+            "split-down",
+            tr!("Tab groups below each other"),
+            "",
+            GroupsStacked
+        ),
+        p!(
+            "a-group-equal",
+            PANE,
+            "grid",
+            tr!("Equal tab group sizes"),
+            "",
+            EqualTabGroups
+        ),
+        p!(
+            "a-group-close",
+            PANE,
+            "close",
+            tr!("Close this tab group"),
+            "",
+            CloseTabGroup
+        ),
         c!(
             "a-layout",
             PANE,

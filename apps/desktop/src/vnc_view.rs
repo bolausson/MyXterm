@@ -3616,8 +3616,13 @@ impl Render for VncView {
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
             Phase::Ended { card, detail } => Some(self.policy_card(card, detail.as_deref(), cx)),
         };
-        // A hidden tab keeps the request until it is shown.
-        if overlay.is_some() && self.visible && std::mem::take(&mut self.focus_card) {
+        // A hidden tab keeps the request until it is shown, and one that is on screen while the user types in another
+        // tab group until the keyboard comes to it (TERM-129).
+        if overlay.is_some()
+            && self.visible
+            && self.focus.contains_focused(window, cx)
+            && std::mem::take(&mut self.focus_card)
+        {
             self.focus_first_stop(window, cx);
         }
         let menu = self.menu.filter(|_| connected).map(|m| self.menu(m, cx));

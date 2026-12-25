@@ -318,7 +318,7 @@ acceptance = '''
 Regression requirements: REG-004, REG-037
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; reorder by drag (insertion marker, Hosts fixed) and by keys (⌘⇧←/→; Ctrl+Alt+PgUp/PgDn off-mac, BUG-048) / menu / palette; rename shortcut ⌘⇧R / Ctrl+Shift+F2; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, move to window (single window)"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups (TERM-129), drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; reorder by drag (insertion marker, Hosts fixed) and by keys (⌘⇧←/→; Ctrl+Alt+PgUp/PgDn off-mac, BUG-048) / menu / palette; rename shortcut ⌘⇧R / Ctrl+Shift+F2; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, move to window (single window)"
 
 [[feature]]
 id = "TERM-004"
@@ -3907,6 +3907,23 @@ acceptance = '''
 2. Cut and Copy are greyed without a selection; Paste pastes one line; Escape closes and changes nothing. [all]
 3. Shift+F10 or the Menu key opens the menu from the keyboard; arrows, Enter and Escape work in it; a rename field stays open under it. [all]
 '''
+
+[[feature]]
+id = "TERM-129"
+name = "Tab groups: the window in parts, each with its own tab bar"
+area = "terminal"
+tier = "P1"
+status = "partial"
+test_status = "partial"
+mobaxterm = "none"
+source = "TERM-003 (P1: tab groups)"
+acceptance = '''
+1. A terminal tab moves into a new group on the right, on the left, above or below, and to any other group, from its menu; dragging it onto another group's bar moves it there. The session goes on: nothing reconnects. [all]
+2. One group is marked: the keyboard, new tabs, Next tab and every command mean that one. Whatever puts the keyboard into another group's terminal moves the mark with it. A session that ends in another group takes neither the keyboard nor the mark. [all]
+3. A group goes with its last tab and its space goes to its neighbour. The first group holds Hosts and stays. Closing a group asks as closing its tabs does. [all]
+4. The line between groups is dragged, and never leaves a group too small to use; the terminals get one size change per drag. [all]
+'''
+notes = "2026-12-24, first part, main window only: up to 6 groups, side by side, one below the other or nested. New tab group in a tab's menu (Move tab), in a tab bar's menu and in the palette; Next and Previous tab group; arrange side by side, one below the other or in equal sizes; Close this tab group. Hosts, Settings, the other pages, remote desktops and web pages stay in the first group. Missing: dragging a tab to the edge of a terminal for a new group, groups after a restart and in saved workspaces, groups in detached windows, resizing a group with the keyboard (equal sizes and arranging have commands)."
 
 [[feature]]
 id = "TERM-140"

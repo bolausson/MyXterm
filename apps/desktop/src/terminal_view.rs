@@ -521,6 +521,9 @@ pub struct TerminalView {
     /// The button of a press that only moved focus into a PROD pane (F4 decision, BUG-101): its drag and release
     /// are swallowed too.
     mouse_swallowed: Option<mouse::Button>,
+    /// The press being handled brought this pane's tab group to the front, and the pane the keyboard before the pane
+    /// saw the press (TERM-129): for the rules about such a press (F4, issue #360 S1) the pane didn't have it.
+    brought_by_press: bool,
     /// Blur and window-deactivation hooks that end a held press (registered at the first render, which has a window).
     mouse_subs: Vec<Subscription>,
     /// Where the link plate was drawn this frame: the pointer over it is not over the grid (no report).
@@ -1248,6 +1251,7 @@ impl TerminalView {
             mouse_held: None,
             mouse_cell: None,
             mouse_swallowed: None,
+            brought_by_press: false,
             mouse_subs: Vec::new(),
             plate_bounds: Default::default(),
             pending_paste: None,
@@ -2235,6 +2239,17 @@ impl TerminalView {
             .as_ref()
             .is_some_and(|a| a.read(cx).needs_attention())
             || self.zmodem_attention()
+    }
+
+    /// This pane's sign-in isn't through: a card is open, or the next one may come. An attempt that has failed or was cancelled
+    /// asks nothing any more, and an unattended one never does. But a card that is on the screen counts whatever became of its
+    /// session: that of a host key that can't be trusted, and one that its ssh has left behind; it is answered all the same.
+    pub(crate) fn signing_in(&self, cx: &App) -> bool {
+        self.auth.as_ref().is_some_and(|a| {
+            let a = a.read(cx);
+            let card = a.needs_attention() || a.shows_hard_stop();
+            card || (a.blocks_input() && !(self.exited || self.unattended))
+        })
     }
 
     /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
@@ -3337,7 +3352,7 @@ impl TerminalView {
     }
 
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let was_focused = self.mouse_focused(window, cx);
+        let was_focused = self.focused_before_press(window, cx);
         window.focus(&self.focus, cx);
         // A press always starts afresh: a thumb drag whose release was never seen ends here.
         self.sb.drag = None;
@@ -3576,6 +3591,17 @@ impl TerminalView {
     /// Motion and the wheel are reported only then; a press first focuses the pane (BUG-101 review F1, F3).
     fn mouse_focused(&self, window: &Window, cx: &App) -> bool {
         window.is_window_active() && self.focus.contains_focused(window, cx)
+    }
+
+    /// [`Self::mouse_focused`] before the press being handled: false when the press itself brought the keyboard here,
+    /// also when the pane's tab group came to the front with it first.
+    fn focused_before_press(&self, window: &Window, cx: &App) -> bool {
+        !self.brought_by_press && self.mouse_focused(window, cx)
+    }
+
+    /// The press being handled now brings this pane's tab group to the front (`false`: it is over).
+    pub(crate) fn set_brought_by_press(&mut self, on: bool) {
+        self.brought_by_press = on;
     }
 
     /// The modes for the release of a press the program got: it goes out whenever the program still tracks the
@@ -4131,7 +4157,7 @@ impl TerminalView {
             cx.notify();
             return;
         }
-        let was_focused = self.mouse_focused(window, cx);
+        let was_focused = self.focused_before_press(window, cx);
         let now = cx.background_executor().now();
         let lately =
             |t: Option<std::time::Instant>| t.is_some_and(|t| now.duration_since(t) < SAME_GESTURE);
@@ -5323,6 +5349,26 @@ impl TerminalView {
             .child(
                 div()
                     .debug_selector(|| "strip-row".into())
+                    // A press on the strip puts the keyboard on this pane's terminal, like one on the grid. Its texts can be
+                    // selected, and would leave the keyboard with the pane that had it.
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, window, cx| {
+                            // The multi-input control has decided by itself.
+                            if !window.default_prevented() {
+                                window.focus(&this.focus, cx);
+                                window.prevent_default();
+                            }
+                            // The tab follows when it is let go: the title's own buttons stay under the pointer until then.
+                            cx.stop_propagation();
+                        }),
+                    )
+                    // The other buttons leave it where it is: else the window itself would get it, and typing went nowhere.
+                    .on_any_mouse_down(|ev, window, _| {
+                        if ev.button != MouseButton::Left {
+                            window.prevent_default();
+                        }
+                    })
                     .h(px(size::IDENTITY_STRIP))
                     .px_2()
                     .flex()

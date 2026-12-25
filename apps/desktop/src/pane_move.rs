@@ -138,7 +138,8 @@ impl Workspace {
         (self.pending_close.is_some()
             || self.pending_pane.is_some()
             || self.renaming.is_some()
-            || self.split_drag.is_some())
+            || self.split_drag.is_some()
+            || self.group_drag.is_some())
         .then(busy_reason)
     }
 
@@ -405,7 +406,7 @@ impl Workspace {
         else {
             return;
         };
-        if si == di || self.strip_of(si) != self.strip_of(di) {
+        if si == di || !self.same_window(si, di) {
             return;
         }
         if !join_fits(d.panes.len(), s.panes.len()) {
