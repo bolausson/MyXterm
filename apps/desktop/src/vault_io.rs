@@ -363,6 +363,7 @@ mod tests {
             ("run_on.rs", include_str!("run_on.rs")),
             ("session_editor.rs", include_str!("session_editor.rs")),
             ("login_picker.rs", include_str!("login_picker.rs")),
+            ("import_passwords.rs", include_str!("import_passwords.rs")),
         ] {
             let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(code);
             for t in touching {
@@ -378,7 +379,9 @@ mod tests {
                         || body.contains("self.run_password_job(")
                         || body.starts_with("fn remember(")
                         // Its one caller is `allow_blocking`, which the editor runs with `run_password_job`.
-                        || (name == "login_picker.rs" && body.starts_with("fn allow<"));
+                        || (name == "login_picker.rs" && body.starts_with("fn allow<"))
+                        // Its one caller is a `run_job` job, checked below.
+                        || (name == "import_passwords.rs" && body.starts_with("fn store_all<"));
                     let line = code[..at].matches('\n').count() + 1;
                     assert!(
                         ok,
@@ -387,5 +390,17 @@ mod tests {
                 }
             }
         }
+        let code = include_str!("import_passwords.rs");
+        let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(code);
+        let calls: Vec<usize> = code
+            .match_indices("store_all(&mut")
+            .map(|(i, _)| i)
+            .collect();
+        let job = code.find("let job = move || {").expect("the job");
+        let run = code.find("password_change::run_job(").expect("runs it");
+        assert!(
+            matches!(calls[..], [at] if job < at && at < run),
+            "{calls:?}"
+        );
     }
 }

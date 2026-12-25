@@ -1757,20 +1757,7 @@ impl AuthPane {
     /// Scrolls the card's body by a page or by a line (BUG-180, Fable M4: a keyboard-only user can read a long
     /// server menu).
     fn scroll_card(&self, down: bool, page: bool, cx: &mut Context<Self>) {
-        let h = &self.card_scroll.handle;
-        let step = if page {
-            (h.bounds().size.height - px(24.0)).max(px(24.0))
-        } else {
-            px(24.0)
-        };
-        let max = h.max_offset().y;
-        let offset = h.offset();
-        let y = if down {
-            offset.y - step
-        } else {
-            offset.y + step
-        };
-        h.set_offset(gpui::point(offset.x, y.clamp(-max, px(0.0))));
+        self.card_scroll.step(down, page);
         cx.notify();
     }
 

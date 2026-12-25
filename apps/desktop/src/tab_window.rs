@@ -576,6 +576,11 @@ impl Workspace {
         let open = self.editor.is_some()
             || self.pw_sheet.is_some()
             || self.moba_sheet.is_some()
+            || self.keys_sheet.is_some()
+            || self
+                .passwords_sheet
+                .as_ref()
+                .is_some_and(|s| !s.read(cx).hidden())
             || self.wsp.sheet.is_some()
             || self.upd_sheet.is_some()
             || self.tree.confirm.is_some()
