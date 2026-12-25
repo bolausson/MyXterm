@@ -5198,7 +5198,10 @@ mod question_ui_tests {
                 ws.open_name_sheet(NameMode::SaveWorkspace, window, cx)
             });
             cx.run_until_parked();
-            cx.simulate_keystrokes(keys);
+            for key in keys.split(' ') {
+                cx.simulate_keystrokes(key);
+                crate::held_keys::HeldKeys::hands_off(cx);
+            }
             cx.run_until_parked();
         };
         open_more(&ids[..1], cx);

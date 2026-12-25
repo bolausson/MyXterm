@@ -517,6 +517,8 @@ pub struct TerminalView {
     font_size: f32,
     /// This pane's zoom, in points over or under the base size; ⌘0 / Ctrl+0 sets it back to 0.
     zoom: f32,
+    /// A local shell's own history file ([`Self::history`]).
+    history: Option<std::rc::Rc<str>>,
     /// Line times are shown in this pane (TERM-123); kept over a reconnect.
     line_times: bool,
     /// Whether output in this pane is announced to the workspace (issue #322: the tab's "new output" mark).
@@ -640,6 +642,8 @@ pub struct TerminalView {
     link: Link,
     /// key_down already gave this keystroke to the reconnect bar (so the committed-text path skips it).
     bar_key_taken: bool,
+    /// Repeats of the key that put a command in are dropped.
+    held_key: crate::held_key::HeldKey,
     /// The reconnect bar's buttons (Reconnect, Duplicate, Close) as Tab stops (RC1 S7.04).
     bar_focus: [FocusHandle; 3],
     /// The pane's session log (TERM-014).
@@ -1179,10 +1183,13 @@ fn local_notice(identity: &Identity) -> Vec<u8> {
 impl TerminalView {
     /// Starts `cmd` on a PTY and creates the view. Fails if the process can't be started.
     pub fn open(
-        cmd: Command,
+        mut cmd: Command,
         identity: Identity,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
+        let history = matches!(identity, Identity::Local { .. })
+            .then(|| crate::workspace::give_history(&mut cmd, None, cx))
+            .flatten();
         let (inbox, notify) = notice_inbox();
         let initial = Size {
             cols: 100,
@@ -1192,7 +1199,11 @@ impl TerminalView {
         };
         let prelude = local_notice(&identity);
         let session = Session::spawn_seeded(&cmd, initial, &prelude, notify)?;
-        Ok(cx.new(|cx| TerminalView::from_parts(session, inbox, identity, cx)))
+        Ok(cx.new(|cx| {
+            let mut view = TerminalView::from_parts(session, inbox, identity, cx);
+            view.history = history;
+            view
+        }))
     }
 
     /// Starts a serial or telnet session and creates the view. Connecting runs on the session's I/O thread: the tab
@@ -1275,6 +1286,7 @@ impl TerminalView {
             exited: false,
             font_size: size::TERMINAL_FONT,
             zoom: 0.0,
+            history: None,
             line_times: false,
             font: theme::mono_font(),
             look_generation: None,
@@ -1337,6 +1349,7 @@ impl TerminalView {
             link: Link::default(),
             environment: None,
             bar_key_taken: false,
+            held_key: Default::default(),
             bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
             log: None,
             resize_held: false,
@@ -2074,7 +2087,13 @@ impl TerminalView {
         #[cfg(unix)]
         let mut system = None;
         let (session, auth) = match launch {
-            Launch::Pty(cmd) => (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None),
+            Launch::Pty(mut cmd) => {
+                if matches!(identity, Identity::Local { .. }) {
+                    let keep = self.history.take();
+                    self.history = crate::workspace::give_history(&mut cmd, keep, cx);
+                }
+                (Session::spawn_seeded(&cmd, size, &prelude, notify)?, None)
+            }
             #[cfg(unix)]
             Launch::SystemSsh { cmd, plan } => {
                 system = Some(plan);
@@ -2425,6 +2444,11 @@ impl TerminalView {
             b.origin.x + self.pad.0 + cw * f32::from(col),
             b.origin.y + self.pad.1 + lh * (f32::from(row) + 1.0),
         ))
+    }
+
+    /// The name of this local shell's own history file, if it has one (discussion #473).
+    pub(crate) fn history(&self) -> Option<&str> {
+        self.history.as_deref()
     }
 
     pub fn identity(&self) -> &Identity {
@@ -3369,6 +3393,10 @@ impl TerminalView {
             // Focus is in a child (the find bar): its keys must never reach the PTY.
             return;
         }
+        if self.held_key.drops(ev.is_held, std::time::Instant::now()) {
+            cx.stop_propagation();
+            return;
+        }
         // While connecting: a key pressed here may be meant for the shell, so no card gets a default button.
         if let Some(auth) = self.auth.clone().filter(|a| a.read(cx).blocks_input()) {
             auth.update(cx, |a, cx| a.key_was_pressed(cx));
@@ -3459,6 +3487,8 @@ impl TerminalView {
             // A held E (repeats) doesn't open the editor and type into line 1.
             let can_edit = p.editable.is_some() && !k.modifiers.modified() && !ev.is_held;
             match k.key.as_str() {
+                // A held Enter is not an answer.
+                "enter" if ev.is_held => {}
                 "enter" => {
                     let (text, mirrored, mouse) = (p.text.clone(), p.mirrored, p.mouse);
                     self.pending_paste = None;
@@ -4989,6 +5019,7 @@ impl TerminalView {
                 "That terminal can't take input right now: nothing was inserted."
             ));
         }
+        self.held_key.arm();
         self.paste_text(Some(text.to_string()), cx);
         Ok(())
     }
@@ -6705,6 +6736,9 @@ impl Render for TerminalView {
                         self.keys_context(),
                     ))
                     .on_key_down(cx.listener(Self::key_down))
+                    .on_key_up(cx.listener(|v, _: &gpui::KeyUpEvent, _, _| {
+                        v.held_key.key_up(std::time::Instant::now())
+                    }))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .on_mouse_move(cx.listener(Self::mouse_move))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::mouse_up))
@@ -10235,7 +10269,7 @@ mod type_ahead_tests {
             attempt: 1,
             host_key: key,
             host_key_status: None,
-            host_key_first_use: true,
+            host_key_first_use: false,
             after_partial_success: false,
         }))
     }
@@ -10538,6 +10572,42 @@ mod type_ahead_tests {
         t.hold("é".as_bytes());
         assert_eq!(t.discard(), 1);
         assert!(t.is_empty());
+    }
+
+    /// FEWER_STEPS_R1 P4 in a whole pane, with the question as the engine asks it: a second after the card came up in
+    /// an untouched pane, Enter trusts and saves. With a key pressed while connecting it never does.
+    #[gpui::test]
+    fn enter_trusts_a_first_key_in_an_untouched_pane(cx: &mut TestAppContext) {
+        for touched in [false, true] {
+            cx.update(|cx| cx.set_global(crate::host_key_rule::HostKeyRule::new(Some(&[]), false)));
+            let (term, wire, tx, cx) = pane(cx);
+            cx.update(|window, _| window.activate_window());
+            cx.run_until_parked();
+            if touched {
+                cx.simulate_keystrokes("enter");
+            }
+            let (card, mut reply) = Card::for_test(
+                ask(PromptKind::HostKey {
+                    algorithm: "ssh-ed25519".into(),
+                    fingerprint: "SHA256:test".into(),
+                }),
+                None,
+                RememberOffer::None,
+            );
+            tx.try_send(Request::Card(card)).expect("queue");
+            settle(cx);
+            cx.executor().advance_clock(Duration::from_millis(1_100));
+            cx.run_until_parked();
+            let why = cx.debug_bounds("auth-key-pressed").is_some();
+            assert_eq!(why, touched, "the card says why Enter does nothing");
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            let trusted = matches!(reply.try_recv(), Ok(myxterm_sshterm::Reply::TrustAndSave));
+            assert_eq!(trusted, !touched, "touched: {touched}");
+            settle(cx);
+            assert_eq!(wire.text(), "");
+            drop(term);
+        }
     }
 
     /// REG-138 (BUG-083), the safety half (UI_SPEC §5, BUG-066): if any card comes up while connecting, what was
@@ -12636,6 +12706,46 @@ mod command_history_tests {
         settle(cx);
         assert_eq!(wire.text(), "git status", "inserted, not run");
         assert!(closed.get());
+    }
+
+    /// UI_BATCH_0.1.6_R1 M1: the Enter that chose a command, still held, neither runs it nor answers the paste card.
+    #[gpui::test]
+    fn a_held_enter_never_runs_what_it_put_in(cx: &mut TestAppContext) {
+        let (term, wire, tx, cx) = pane(cx);
+        tx.try_send(connected()).expect("queue");
+        settle(cx);
+        cx.update(|window, cx| window.focus(&term.focus_handle(cx), cx));
+        let enter = |held: bool, cx: &mut gpui::VisualTestContext| {
+            cx.simulate_event(gpui::KeyDownEvent {
+                keystroke: gpui::Keystroke::parse("enter").expect("key"),
+                is_held: held,
+                prefer_character_input: false,
+            });
+            settle(cx);
+        };
+        term.update(cx, |t, cx| {
+            t.insert_command("uptime", cx).expect("inserted")
+        });
+        settle(cx);
+        enter(true, cx);
+        enter(true, cx);
+        assert_eq!(wire.text(), "uptime", "still not run");
+        enter(false, cx);
+        assert_eq!(wire.text(), "uptime\r", "a fresh Enter runs it");
+        term.update(cx, |t, cx| t.insert_command("a\nb", cx).expect("asked"));
+        settle(cx);
+        enter(true, cx);
+        assert!(
+            term.read_with(cx, |t, _| t.pending_paste.is_some()),
+            "the card stays"
+        );
+        assert_eq!(wire.text(), "uptime\r");
+        // A card from anywhere else: a held Enter isn't an answer either.
+        term.update(cx, |t, _| t.held_key = Default::default());
+        enter(true, cx);
+        assert!(term.read_with(cx, |t, _| t.pending_paste.is_some()));
+        enter(false, cx);
+        assert!(term.read_with(cx, |t, _| t.pending_paste.is_none()));
     }
 
     /// A pane that has ended takes nothing from the sheet.

@@ -1705,6 +1705,7 @@ mod tests {
         });
         let title = "Reverting stops what is running";
         assert_eq!(mark_and_copy(title, cx), title);
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes(crate::platform::key("cmd-c", "ctrl-c"));
         let all = cx.read_from_clipboard().and_then(|c| c.text());
         let all = all.expect("copied");

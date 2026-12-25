@@ -3183,7 +3183,7 @@ mod card_ui_tests {
                 .on_action(|_: &crate::FocusNextControl, window, cx| window.focus_next(cx))
                 .on_action(|_: &crate::FocusPrevControl, window, cx| window.focus_prev(cx))
                 .child(div().flex_1().min_h_0().child(self.0.clone()))
-                .child(crate::workspace::focusable(div().id("next-control")))
+                .child(crate::workspace::focusable_flat(div().id("next-control")))
         }
     }
 

@@ -278,7 +278,7 @@ pub(super) fn summary_lines(
     } else if p.passwords > 0 {
         trn!(
             n = p.passwords,
-            one = "{n} saved password in the file was not read: add them as credentials.",
+            one = "{n} saved password in the file was not read: add it as a credential.",
             other = "{n} saved passwords in the file were not read: add them as credentials."
         )
     } else {
@@ -581,8 +581,8 @@ impl Workspace {
                 } else if passwords > 0 {
                     trn!(
                         n = passwords,
-                        one = "{n} saved password(s) were not imported: add them as credentials.",
-                        other = "{n} saved password(s) were not imported: add them as credentials."
+                        one = "{n} saved password was not imported: add it as a credential.",
+                        other = "{n} saved passwords were not imported: add them as credentials."
                     )
                 } else {
                     tr!("No saved passwords were read.").to_string()
@@ -1156,6 +1156,7 @@ mod password_ui_tests {
         assert!(ws.read_with(cx, |ws, _| ws.moba_sheet.is_some()));
         cx.simulate_input("wrong");
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         let sheet = ws.read_with(cx, |ws, _| ws.moba_sheet.as_ref().expect("sheet").0.clone());
         until(cx, "refused", |cx| {
             sheet.read_with(cx, |s, _| s.problem().is_some())
@@ -1164,17 +1165,20 @@ mod password_ui_tests {
 
         cx.simulate_input(MASTER);
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         until(cx, "the report", |cx| {
             sheet.read_with(cx, |s, _| s.at_report())
         });
         assert!(creds().list().is_empty(), "not before Import");
         // A second Enter meant for the step before: the report stays.
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         assert!(sheet.read_with(cx, |s, _| s.at_report() && !s.is_busy()));
         cx.executor()
             .advance_clock(crate::auth_card::TYPE_AHEAD_GRACE * 2);
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         until(cx, "imported", |cx| {
             ws.read_with(cx, |ws, _| ws.moba_sheet.is_none())
         });

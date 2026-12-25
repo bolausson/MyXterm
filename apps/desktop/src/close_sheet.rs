@@ -389,6 +389,21 @@ pub(crate) fn sheet_with_runs(scope: &Scope, live: &[LivePane], runs: usize) -> 
     s
 }
 
+/// `s`, and what else stops with it.
+pub(crate) fn also(mut s: Sheet, work: &Sharing) -> Sheet {
+    let stops = work.phrase();
+    if !stops.is_empty() {
+        let also = also_stops(&stops);
+        s.tail = if s.tail.is_empty() {
+            also
+        } else {
+            sentences(&s.tail, &also)
+        };
+    }
+    s.prod |= work.prod;
+    s
+}
+
 /// The Quit confirmation: [`sheet_with_runs`] plus what else quitting stops, the running tunnels, transfers and file
 /// operations (BUG-064: they stopped without a question when nothing else was live). `work` alone makes Quit ask.
 pub(crate) fn quit_sheet(live: &[LivePane], runs: usize, work: &Sharing) -> Sheet {
@@ -396,7 +411,7 @@ pub(crate) fn quit_sheet(live: &[LivePane], runs: usize, work: &Sharing) -> Shee
         let body = tr!(safety, "Quitting stops {stops}.", stops = work.phrase());
         return plain(tr!(safety, "Quit MyXterm?").to_owned(), body, work);
     }
-    with_work(sheet_with_runs(&Scope::Quit, live, runs), work)
+    also(sheet_with_runs(&Scope::Quit, live, runs), work)
 }
 
 /// The question before closing `scope`: what is live in it (`live`, `runs`), and what its Files still do (`work`).
@@ -410,20 +425,7 @@ pub(crate) fn sheet_with_work(
         let body = tr!(safety, "Closing stops {stops}.", stops = work.phrase());
         return plain(title_of(Verb::Close, scope), body, work);
     }
-    with_work(sheet_with_runs(scope, live, runs), work)
-}
-
-/// Adds what else stops.
-fn with_work(mut s: Sheet, work: &Sharing) -> Sheet {
-    if !work.is_empty() {
-        let also = also_stops(&work.phrase());
-        s.tail = match s.tail.is_empty() {
-            true => also,
-            false => sentences(&s.tail, &also),
-        };
-        s.prod |= work.prod;
-    }
-    s
+    also(sheet_with_runs(scope, live, runs), work)
 }
 
 /// A sheet that names no hosts. The question stays open when the last of `work` has ended meanwhile.
@@ -765,6 +767,24 @@ mod tests {
         let s = sheet(&Scope::Pane, &[ssh("box", "me@box", None, None)]);
         assert_eq!(s.title, "Close \u{201c}box\u{201d}?");
         assert!(!s.prod);
+    }
+
+    /// UI_BATCH_0.1.6_R1 S1: closing a tab says that its transfer stops, as Disconnect and Quit do.
+    #[test]
+    fn a_close_names_the_transfers_it_stops() {
+        let live = [ssh("db", "pg@db", None, None)];
+        let plain = sheet_with_runs(&Scope::Tab("db".into()), &live, 0);
+        assert_eq!(also(plain.clone(), &Sharing::default()), plain);
+        let work = Sharing {
+            transfers: 1,
+            ..Sharing::default()
+        };
+        let s = also(plain, &work);
+        assert!(
+            s.tail.contains("1 transfer in progress (cancelled"),
+            "{}",
+            s.tail
+        );
     }
 
     /// BUG-064: quitting with only tunnels or transfers running asks too, and names them; with sessions as well, the

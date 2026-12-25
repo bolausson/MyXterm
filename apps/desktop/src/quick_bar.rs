@@ -1853,6 +1853,7 @@ mod tests {
         // PROD in front: a question, and nothing before the answer. The line has the keyboard from the start.
         cx.simulate_input("uptime \\n");
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         assert_eq!(all(cx), s("", "", ""));
         let asked = ws.read_with(cx, |ws, _| {
@@ -1869,6 +1870,7 @@ mod tests {
         // The line has the keyboard again: what is typed next is asked about, too, and no terminal gets it.
         cx.simulate_input("reboot");
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         assert_eq!(all(cx), s("", "", ""));
         // Nor does a second line take the place of the one that is asked about.
@@ -1893,6 +1895,7 @@ mod tests {
             click("send-line", cx);
             cx.simulate_input("w \\n");
             cx.simulate_keystrokes("enter");
+            crate::held_keys::HeldKeys::hands_off(cx);
             cx.run_until_parked();
             assert_eq!(all(cx), s("", "", ""));
             answer(&ws, stop, cx);
@@ -1913,6 +1916,7 @@ mod tests {
         click("send-line", cx);
         cx.simulate_input("ls");
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         set_env("imported-001", Some("prod"), cx);
         answer(&ws, Stop::Confirm, cx);
@@ -1932,6 +1936,7 @@ mod tests {
         for line in ["one", "two"] {
             cx.simulate_input(line);
             cx.simulate_keystrokes("enter");
+            crate::held_keys::HeldKeys::hands_off(cx);
             assert_eq!(all(cx), s("", &format!("{line}\r"), ""));
         }
         cx.simulate_input("draft");
@@ -1951,9 +1956,11 @@ mod tests {
             assert_eq!(line, want);
         }
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         assert_eq!(all(cx), s("", "two\r", ""));
         // An empty line is Enter.
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         assert_eq!(all(cx), s("", "\r", ""));
 
         // A session at a password prompt gets nothing, and is named; the others do.
@@ -1963,6 +1970,7 @@ mod tests {
         click("send-line", cx);
         cx.simulate_input("ls");
         cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
         assert_eq!(all(cx), s("", "ls\r", "ls\r"));
         assert!(banner(&ws, cx).expect("said").contains("imported-000"));
         // Escape gives the keyboard back to the terminal; turned off, the row is gone.

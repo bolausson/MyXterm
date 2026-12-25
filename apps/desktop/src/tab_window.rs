@@ -3154,6 +3154,43 @@ pub(super) mod ui_tests {
         }
     }
 
+    #[test]
+    fn a_commander_over_a_closing_tab_is_named() {
+        in_profile("workspace::tab_window::ui_tests::commander_over_a_tab");
+    }
+
+    /// A Commander tab uses the connection of its terminal: closing the terminal cuts off what is copied there, and the
+    /// question says so. Closing only the Commander tab cuts off nothing.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_commander_over_a_closing_tab_is_named"]
+    fn commander_over_a_tab(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = open(cx, 0);
+        let (_, v) = quiet_tab(&ws, cx);
+        let files = files_at_work(&ws, &v, false, cx);
+        let at = in_main_window(&ws, cx, |ws, _, cx| {
+            let fc = files.clone();
+            let c = cx.new(|cx| CommanderView::new(fc, v.downgrade(), "db".into(), cx));
+            ws.push_tab(MAIN_STRIP, Tab::Commander(c))
+        });
+        ws.read_with(cx, |ws, cx| {
+            let ti = ws.tab_of_view(&v).expect("its tab");
+            let work = ws.closing_work(&[ti], None, cx);
+            assert_eq!((work.transfers, work.commanders.len()), (1, 1));
+            let both = ws.closing_work(&[ti, at], None, cx);
+            assert_eq!((both.transfers, both.commanders.len()), (1, 0));
+            assert!(ws.closing_work(&[at], None, cx).is_empty());
+        });
+        // The shell has ended, the copy goes on: the tab doesn't close by itself.
+        v.update(cx, |v, cx| v.drop_for_test(cx));
+        ws.read_with(cx, |ws, cx| {
+            let ti = ws.tab_of_view(&v).expect("its tab");
+            let work = ws.closing_work(&[ti], None, cx);
+            assert_eq!((work.transfers, work.commanders.len()), (1, 0));
+            assert!(ws.files_in_use(&v, cx));
+        });
+    }
+
     // -- leaving a session
 
     /// The session of `v` ends as [`TerminalView::end_for_test`] says.

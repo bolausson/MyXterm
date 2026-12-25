@@ -190,7 +190,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 69] = [
+pub(crate) const SETTINGS: [SettingDef; 70] = [
     SettingDef {
         id: "theme",
         section: "Appearance", // l10n: not-ui section key; shown through section_title()
@@ -1116,6 +1116,22 @@ pub(crate) const SETTINGS: [SettingDef; 69] = [
         }),
         needs: Needs::Now,
     },
+    // Discussion #473 (TAB_HISTORY_473_R1 M7: the limits are said here).
+    SettingDef {
+        id: tab_history::SETTING,
+        section: "Workspaces", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Own command history per local tab").into()),
+        help: Msg(|| {
+            tr!("Each local tab keeps its own commands for the arrow-up key, and a workspace or the restored last session brings them back. New tabs only. bash works at once, unless your .bashrc sets HISTFILE; zsh and tcsh need a few lines in their start file, copied here. Other shells keep one history. The commands are plain text in the data folder and may contain passwords you typed. Shells started from the tab with su, sudo -E, tmux or screen can write to the same file.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "shell history, commands, bash, zsh, tcsh, arrow up, HISTFILE, per tab"
+            )
+        }),
+        needs: Needs::Now,
+    },
     SettingDef {
         id: "connect_restored",
         section: "Workspaces", // l10n: not-ui section key; shown through section_title()
@@ -1282,7 +1298,7 @@ fn sections_here() -> Vec<&'static str> {
 }
 
 /// The title of a section in the language shown. `section` is one of [`SECTIONS`] (anything else shows as it is).
-fn section_title(section: &'static str) -> &'static str {
+pub(super) fn section_title(section: &'static str) -> &'static str {
     match section {
         "Appearance" => tr!(ctx = "settings section", "Appearance"), // l10n: not-ui key
         "Terminal" => tr!(ctx = "settings section", "Terminal"),     // l10n: not-ui key
@@ -1427,6 +1443,20 @@ impl Workspace {
         self.question_keeps_keyboard(window, cx);
     }
 
+    /// Settings with only `def`'s row and those that match its name (the search box above can be cleared).
+    pub(super) fn open_settings_at(
+        &mut self,
+        def: &SettingDef,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings(window, cx);
+        if let Some(s) = &self.settings_search {
+            let name = def.label.t();
+            s.update(cx, |s, cx| s.set_text(&name, cx));
+        }
+    }
+
     /// Whether a setting differs from its default (shows the Reset button).
     pub(super) fn setting_changed(&self, id: &str) -> bool {
         let d = crate::app_settings::Settings::default();
@@ -1486,6 +1516,7 @@ impl Workspace {
             "session_list" => self.session_list != d.session_list,
             "option_as_meta" => self.option_as_meta != d.option_as_meta,
             "connect_restored" => self.connect_restored != d.connect_restored,
+            tab_history::SETTING => self.tab_history != d.tab_history,
             "open_many_cold" => self.open_many_cold != d.open_many_cold,
             "ask_quick_user" => self.ask_quick_user != d.ask_quick_user,
             "auto_reconnect" => self.auto_reconnect != d.auto_reconnect,
@@ -1586,6 +1617,10 @@ impl Workspace {
                 crate::terminal_view::set_option_as_meta(self.option_as_meta);
             }
             "connect_restored" => self.connect_restored = d.connect_restored,
+            tab_history::SETTING => {
+                self.tab_history = d.tab_history;
+                self.sync_tab_history(cx);
+            }
             "open_many_cold" => self.open_many_cold = d.open_many_cold,
             "ask_quick_user" => self.ask_quick_user = d.ask_quick_user,
             "auto_reconnect" => self.auto_reconnect = d.auto_reconnect,
@@ -2392,6 +2427,7 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            tab_history::SETTING => self.tab_history_control(locked.is_none(), cx),
             "ask_quick_user" => self
                 .switch(
                     "set-ask-quick-user",
@@ -3465,7 +3501,7 @@ fn pwsh_ctrl_d_note(copied: bool, cx: &mut Context<Workspace>) -> gpui::Div {
         )))
         .child(div().w_full().font_family(theme::MONO_FONT).child(PWSH_CTRL_D))
         .child(
-            focusable(div().id("copy-pwsh-ctrl-d"))
+            focusable_flat(div().id("copy-pwsh-ctrl-d"))
                 .debug_selector(|| "copy-pwsh-ctrl-d".into())
                 .role(gpui::Role::Link)
                 .text_color(c(color::ACCENT))
@@ -3485,7 +3521,7 @@ fn pwsh_ctrl_d_note(copied: bool, cx: &mut Context<Workspace>) -> gpui::Div {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 69] = [
+const SETTING_RESET_IDS: [&str; 70] = [
     "reset-theme",
     "reset-ui-scale",
     "reset-ui-language",
@@ -3546,6 +3582,7 @@ const SETTING_RESET_IDS: [&str; 69] = [
     "reset-plus",
     "reset-tab-width",
     "reset-restore-last",
+    "reset-tab-history",
     "reset-connect-restored",
     "reset-auto-reconnect",
     "reset-open-cold",

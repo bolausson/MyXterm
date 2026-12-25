@@ -415,6 +415,9 @@ pub struct Settings {
     /// by themselves, a few at a time. Off by default; PROD never connects by itself.
     #[serde(default)]
     pub connect_restored: bool,
+    /// "Own command history per local tab" (discussion #473). Off by default: the files hold what was typed.
+    #[serde(default)]
+    pub tab_history: bool,
     /// "Open all" / "Open selected" (SESS-102) open cold tabs instead of connecting. Off by default.
     #[serde(default)]
     pub open_many_cold: bool,
@@ -779,6 +782,7 @@ impl Default for Settings {
             restore_last_session: false,
             option_as_meta: default_option_as_meta(),
             connect_restored: false,
+            tab_history: false,
             open_many_cold: false,
             prod_socks_proxy: true,
             auto_reconnect: false,

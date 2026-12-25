@@ -721,7 +721,32 @@ impl Workspace {
         cx: &App,
     ) -> crate::close_sheet::Sharing {
         let mut work = crate::close_sheet::Sharing::default();
-        for c in self.file_conns_closing(tabs, pane, cx) {
+        // The terminal panes on connection `c` that close, or that stay.
+        let on = |c: &Entity<FileConn>, closes: bool| -> Vec<&Pane> {
+            let mut out = Vec::new();
+            for (i, t) in self.tabs.iter().enumerate() {
+                let Tab::Terminal(t) = t else { continue };
+                let goes = |p: &Pane| tabs.contains(&i) && pane.is_none_or(|v| &p.view == v);
+                let here = t.panes.iter().filter(|p| p.conn.as_ref() == Some(c));
+                out.extend(here.filter(|p| goes(p) == closes));
+            }
+            out
+        };
+        for c in self.file_conns_of(tabs, pane, cx) {
+            // A pane that stays keeps the connection; a Commander tab over it doesn't.
+            if !on(&c, false).is_empty() {
+                continue;
+            }
+            if on(&c, true).iter().any(|p| !p.view.read(cx).exited()) {
+                let stays = |i: &usize| pane.is_some() || !tabs.contains(i);
+                for (_, t) in self.tabs.iter().enumerate().filter(|(i, _)| stays(i)) {
+                    if let Tab::Commander(v) = t
+                        && v.read(cx).connection() == &c
+                    {
+                        work.commanders.push(v.read(cx).title());
+                    }
+                }
+            }
             let c = c.read(cx);
             // An upload that waits for "replace it in place?" is not among the active ones.
             work.transfers += c.transfers.active.len() + c.in_place.len();

@@ -1337,6 +1337,11 @@ src = "Login password"
 tgt = "Пароль для входа"
 draft = "machine"
 
+[msg.1133657c8dd55cce]
+src = "Not on Windows yet."
+tgt = "Пока не в Windows."
+draft = "machine"
+
 [msg.113731e1c42e7e1a]
 src_one = "{n} ended tab couldn't reconnect (see the tab)"
 src_other = "{n} ended tabs couldn't reconnect (see the tab)"
@@ -1397,6 +1402,11 @@ draft = "machine"
 [msg.11f1702580a6851e]
 src = "entry path in the database, e.g. Network/core-switch"
 tgt = "путь записи в базе, например Network/core-switch"
+draft = "machine"
+
+[msg.11f37eefe408111c]
+src = "Set up for {who}. The sign-in card offers “Send code”; nothing is sent without that press."
+tgt = "Настроено для {who}. На карточке входа будет «Отправить код»; без нажатия ничего не отправляется."
 draft = "machine"
 
 [msg.120760d40948b3d9]
@@ -1594,6 +1604,11 @@ draft = "machine"
 [msg.149833e59e640843]
 src = "Type {expected} exactly as shown, capitals included."
 tgt = "Введите {expected} в точности как показано, с учётом заглавных букв."
+draft = "machine"
+
+[msg.14a39c18dbda1921]
+src = "Enter doesn't trust this key: another key was pressed in this pane while it was connecting."
+tgt = "Enter не доверяет этому ключу: во время подключения в этой панели уже нажимали клавишу."
 draft = "machine"
 
 [msg.14adc2f11ccb13d7]
@@ -2439,6 +2454,11 @@ draft = "machine"
 [msg.1e36d4dced783bba]
 src = "Edit in local editor: {why}"
 tgt = "Править в локальном редакторе: {why}"
+draft = "machine"
+
+[msg.1e3eed04ee6714eb]
+src = "Local tabs keep the shared command history: the folder for their own can’t be used ({e})."
+tgt = "У локальных вкладок остаётся общая история команд: папку для отдельных историй использовать нельзя ({e})."
 draft = "machine"
 
 [msg.1e43d9349a52cdf9]
@@ -4379,6 +4399,11 @@ tgt_few = "{n} с запросом имени"
 tgt_many = "{n} с запросом имени"
 draft = "machine"
 
+[msg.36148af993928675]
+src = "Copy lines for zsh"
+tgt = "Копировать строки для zsh"
+draft = "machine"
+
 [msg.3616ea831f68d027]
 src = "Copy user"
 tgt = "Копировать пользователя"
@@ -4766,14 +4791,6 @@ draft = "machine"
 ctx = "setting search words"
 src = "sidebar, side, left, right, sessions, panel, width"
 tgt = "боковая панель, сторона, слева, справа, сессии, панель, ширина"
-draft = "machine"
-
-[msg.3b4bc520c9f268cc]
-src_one = "{n} saved password in the file was not read: add them as credentials."
-src_other = "{n} saved passwords in the file were not read: add them as credentials."
-tgt_one = "{n} сохранённый пароль в файле не прочитан: добавьте его как учётные данные."
-tgt_few = "{n} сохранённых пароля в файле не прочитаны: добавьте их как учётные данные."
-tgt_many = "{n} сохранённых паролей в файле не прочитаны: добавьте их как учётные данные."
 draft = "machine"
 
 [msg.3b4ea5c604e6bd52]
@@ -7076,6 +7093,11 @@ tgt_few = "Скопировано {n} файла на удалённый ком�
 tgt_many = "Скопировано {n} файлов на удалённый компьютер ({total})."
 draft = "machine"
 
+[msg.573dd13c61b8cf84]
+src = "Each local tab keeps its own commands for the arrow-up key, and a workspace or the restored last session brings them back. New tabs only. bash works at once, unless your .bashrc sets HISTFILE; zsh and tcsh need a few lines in their start file, copied here. Other shells keep one history. The commands are plain text in the data folder and may contain passwords you typed. Shells started from the tab with su, sudo -E, tmux or screen can write to the same file."
+tgt = "У каждой локальной вкладки свои команды по стрелке вверх, и рабочее пространство или восстановленная последняя сессия возвращает их. Только для новых вкладок. bash работает сразу, если ваш .bashrc не задаёт HISTFILE; для zsh и tcsh нужно несколько строк в файле запуска, их можно скопировать здесь. У других оболочек остаётся одна общая история. Команды лежат открытым текстом в папке данных и могут содержать введённые пароли. Оболочки, запущенные во вкладке через su, sudo -E, tmux или screen, могут писать в тот же файл."
+draft = "machine"
+
 [msg.574da7b071a9b688]
 src = "{source} import: {sessions}, {dup} already present, {skipped} skipped (session types not imported yet), {unsupported}."
 tgt = "Импорт {source}: {sessions}, {dup} уже есть, {skipped} пропущено (типы сессий пока не импортируются), {unsupported}."
@@ -8027,6 +8049,11 @@ src = "{client} closed right away (exit code {code}): {tail}"
 tgt = "{client} сразу закрылся (код выхода {code}): {tail}"
 draft = "machine"
 
+[msg.6385cd698166ff6e]
+src = "Copy lines for tcsh"
+tgt = "Копировать строки для tcsh"
+draft = "machine"
+
 [msg.638d88faf8eeff94]
 src = "paused: a saved secret appeared in a command or its output"
 tgt = "приостановлен: сохранённый секрет появился в команде или её выводе"
@@ -8901,6 +8928,14 @@ src = "This version has a known security issue. Nothing will restart unless you 
 tgt = "В этой версии есть известная проблема безопасности. Ничего не перезапустится, пока вы сами этого не выберете."
 draft = "machine"
 
+[msg.6ea9da92e77e21f7]
+src_one = "{n} saved password was not imported: add it as a credential."
+src_other = "{n} saved passwords were not imported: add them as credentials."
+tgt_one = "{n} сохранённый пароль не импортирован: добавьте его как учётные данные."
+tgt_few = "{n} сохранённых пароля не импортированы: добавьте их как учётные данные."
+tgt_many = "{n} сохранённых паролей не импортированы: добавьте их как учётные данные."
+draft = "machine"
+
 [msg.6eb1e9296ba976a3]
 src = "If nothing was changed on that server on purpose, something on the network may be interfering: cancel. Continue only if you know the server was reconfigured."
 tgt = "Если на этом сервере ничего не меняли намеренно, возможно, что-то в сети вмешивается: отмените. Продолжайте, только если знаете, что сервер перенастроили."
@@ -9012,6 +9047,11 @@ src = "Cloud"
 tgt = "Облако"
 draft = "machine"
 
+[msg.70791e6b661d7c75]
+src = "The saved histories couldn’t all be deleted: {e}"
+tgt = "Не все сохранённые истории удалось удалить: {e}"
+draft = "machine"
+
 [msg.707d430dbed8debb]
 ctx = "connect stage"
 src = "Connecting…"
@@ -9092,6 +9132,11 @@ draft = "machine"
 [msg.716555531dda1aba]
 src = "If the server's certificate was replaced on purpose, remove the line “rdp {address}” from {file} and connect again."
 tgt = "Если сертификат сервера был заменён намеренно, удалите строку «rdp {address}» из {file} и подключитесь снова."
+draft = "machine"
+
+[msg.716adfb3045cf3e0]
+src = "Codes go only to {who}, only to a host with this key, and only when you press “Send code”:"
+tgt = "Коды отправляются только на {who}, только хосту с этим ключом и только когда вы нажмёте «Отправить код»:"
 draft = "machine"
 
 [msg.7184d1e63db9daf7]
@@ -11843,6 +11888,12 @@ src = "{label} · stopped"
 tgt = "{label} · остановлен"
 draft = "machine"
 
+[msg.9508387ed8c9891b]
+ctx = "setting search words"
+src = "shell history, commands, bash, zsh, tcsh, arrow up, HISTFILE, per tab"
+tgt = "история команд, команды, bash, zsh, tcsh, стрелка вверх, HISTFILE, для вкладки"
+draft = "machine"
+
 [msg.950ce95531cc1a52]
 src_one = "The server asks {n} question (keyboard-interactive). The text below is the server's own; check it before answering."
 src_other = "The server asks {n} questions (keyboard-interactive). The text below is the server's own; check it before answering."
@@ -12032,14 +12083,6 @@ draft = "machine"
 [msg.9706e9152bb52e21]
 src = "ZMODEM: Receiving… (waiting for the remote program)"
 tgt = "ZMODEM: приём… (ожидание удалённой программы)"
-draft = "machine"
-
-[msg.977afe70ced942d5]
-src_one = "{n} saved password(s) were not imported: add them as credentials."
-src_other = "{n} saved password(s) were not imported: add them as credentials."
-tgt_one = "{n} сохранённый пароль не импортирован: добавьте его как учётные данные."
-tgt_few = "{n} сохранённых пароля не импортированы: добавьте их как учётные данные."
-tgt_many = "{n} сохранённых паролей не импортированы: добавьте их как учётные данные."
 draft = "machine"
 
 [msg.97995f4ff82487b9]
@@ -12743,6 +12786,14 @@ draft = "machine"
 [msg.9fc7ce85836a19b5]
 src = """Can't open "{name}": {why}"""
 tgt = "Не удалось открыть «{name}»: {why}"
+draft = "machine"
+
+[msg.9fcdcbf92ae646dc]
+src_one = "{n} tab has saved commands."
+src_other = "{n} tabs have saved commands."
+tgt_one = "Сохранены команды {n} вкладки."
+tgt_few = "Сохранены команды {n} вкладок."
+tgt_many = "Сохранены команды {n} вкладок."
 draft = "machine"
 
 [msg.9fce18ac99c19706]
@@ -13997,9 +14048,20 @@ tgt_few = "Рабочая область «{name}» сохранена ({n} вк
 tgt_many = "Рабочая область «{name}» сохранена ({n} вкладок)."
 draft = "machine"
 
+[msg.af43d728e1a47a53]
+ctx = "saved histories"
+src = "Delete"
+tgt = "Удалить"
+draft = "machine"
+
 [msg.af5ec0b1b7269ddc]
 src = "Not accepted: repeating is not allowed for this host."
 tgt = "Не принято: повтор для этого хоста не разрешён."
+draft = "machine"
+
+[msg.af78f4b7ecf8358a]
+src = "Copied. Paste the lines at the end of ~/.zshrc, then open a new tab."
+tgt = "Скопировано. Вставьте строки в конец ~/.zshrc и откройте новую вкладку."
 draft = "machine"
 
 [msg.af8b0d83271005f4]
@@ -14172,6 +14234,14 @@ draft = "machine"
 ctx = "toast action"
 src = "Show"
 tgt = "Показать"
+draft = "machine"
+
+[msg.b16ec8049670f247]
+src_one = "{n} saved password in the file was not read: add it as a credential."
+src_other = "{n} saved passwords in the file were not read: add them as credentials."
+tgt_one = "{n} сохранённый пароль в файле не прочитан: добавьте его как учётные данные."
+tgt_few = "{n} сохранённых пароля в файле не прочитаны: добавьте их как учётные данные."
+tgt_many = "{n} сохранённых паролей в файле не прочитаны: добавьте их как учётные данные."
 draft = "machine"
 
 [msg.b17d1737d1a81a0c]
@@ -14847,6 +14917,11 @@ src = "Receive"
 tgt = "Получить"
 draft = "machine"
 
+[msg.ba418fa8d16b9033]
+src = "Copied. Paste the lines at the end of ~/.tcshrc, then open a new tab."
+tgt = "Скопировано. Вставьте строки в конец ~/.tcshrc и откройте новую вкладку."
+draft = "machine"
+
 [msg.ba47b5702a8fc9eb]
 src = "The terminal is on a different host ({host}); Files stays on {bound}"
 tgt = "Терминал на другом хосте ({host}); «Файлы» остаются на {bound}"
@@ -14982,11 +15057,6 @@ draft = "machine"
 [msg.bbc3afed5d915704]
 src = "Couldn't save the trusted certificate: {e}"
 tgt = "Не удалось сохранить доверенный сертификат: {e}"
-draft = "machine"
-
-[msg.bbcce27ce0e8899d]
-src = "Fill code for {target}"
-tgt = "Подставить код для {target}"
 draft = "machine"
 
 [msg.bbd3d2e66e2440fb]
@@ -15951,11 +16021,6 @@ src = "If the log file exists"
 tgt = "Если файл журнала существует"
 draft = "machine"
 
-[msg.c7403bb1fe4f7845]
-src = "Codes go only to {who}, only to a host with this key, and only when you press “Fill code”:"
-tgt = "Коды отправляются только на {who}, только хосту с этим ключом и только когда вы нажмёте «Подставить код»:"
-draft = "machine"
-
 [msg.c740964f5e3045c7]
 src = "None (type it)"
 tgt = "Нет (ввести вручную)"
@@ -15986,6 +16051,11 @@ draft = "machine"
 ctx = "drag out notice"
 src = "Dragging files out of MyXterm isn't supported on Linux yet."
 tgt = "Перетаскивание файлов из MyXterm в Linux пока не поддерживается."
+draft = "machine"
+
+[msg.c7900868164cca2e]
+src = "Send code for {target}"
+tgt = "Отправить код для {target}"
 draft = "machine"
 
 [msg.c79152844b067dbc]
@@ -16617,6 +16687,11 @@ src = "Not remembered: without NLA MyXterm can't tell whether the password was r
 tgt = "Не запомнено: без NLA MyXterm не может определить, верен ли пароль."
 draft = "machine"
 
+[msg.cf48a8fe976e4a5d]
+src = "Own command history per local tab"
+tgt = "Своя история команд у каждой локальной вкладки"
+draft = "machine"
+
 [msg.cf8dc871c98b5a41]
 ctx = "updates page"
 src = "Signing keys"
@@ -16903,6 +16978,11 @@ draft = "machine"
 [msg.d25362889386a913]
 src = "Deploy the public key “{name}”"
 tgt = "Развернуть открытый ключ «{name}»"
+draft = "machine"
+
+[msg.d260871df51b9e04]
+src = "Delete the exported file afterwards: with the master password, anyone can read the passwords in it."
+tgt = "Потом удалите экспортированный файл: зная мастер-пароль, любой прочитает пароли из него."
 draft = "machine"
 
 [msg.d26a4a556846a33d]
@@ -18348,6 +18428,12 @@ src = "Open a terminal tab first."
 tgt = "Сначала откройте терминальную вкладку."
 draft = "machine"
 
+[msg.e3beb341b24507c6]
+ctx = "palette group"
+src = "Settings"
+tgt = "Настройки"
+draft = "machine"
+
 [msg.e3cd9938d724c4fe]
 src_one = "Removed {n} line; the previous file is kept next to it with .old added to its name. A host with no other entry left is offered as a first use on its next connection."
 src_other = "Removed {n} lines; the previous file is kept next to it with .old added to its name. A host with no other entry left is offered as a first use on its next connection."
@@ -19461,11 +19547,6 @@ src = "Remove every entry for {name}"
 tgt = "Удалить все записи для {name}"
 draft = "machine"
 
-[msg.f0506e1d12205321]
-src = "Set up for {who}. The sign-in card offers “Fill code”; nothing is sent without that press."
-tgt = "Настроено для {who}. На карточке входа будет «Подставить код»; без нажатия ничего не отправляется."
-draft = "machine"
-
 [msg.f08278ac7719b471]
 ctx = "agent card"
 src = "{minutes} min"
@@ -19571,6 +19652,14 @@ tgt_few = "ГРУППОВОЙ ВВОД: набранное в этой пане�
 tgt_many = "ГРУППОВОЙ ВВОД: набранное в этой панели остаётся здесь · в группе {receiving} из {n} панелей"
 draft = "machine"
 
+[msg.f168eea3e54bf880]
+src_one = "Delete the commands of {n} tab? A tab that is open writes its own again when it closes."
+src_other = "Delete the commands of {n} tabs? A tab that is open writes its own again when it closes."
+tgt_one = "Удалить команды {n} вкладки? Открытая вкладка при закрытии запишет свои снова."
+tgt_few = "Удалить команды {n} вкладок? Открытая вкладка при закрытии запишет свои снова."
+tgt_many = "Удалить команды {n} вкладок? Открытая вкладка при закрытии запишет свои снова."
+draft = "machine"
+
 [msg.f18ec7e63bcdfa12]
 src = "Couldn't start ssh: {e}"
 tgt = "Не удалось запустить ssh: {e}"
@@ -19645,6 +19734,11 @@ draft = "machine"
 [msg.f29fa9176e55c155]
 src = "The text is longer than {kb} KB or {n} lines."
 tgt = "Текст длиннее {kb} КБ или {n} строк."
+draft = "machine"
+
+[msg.f2abdb814a247bdb]
+src = "Set up for {user}@{host}. The sign-in card offers “Send code”."
+tgt = "Настроено для {user}@{host}. На карточке входа будет «Отправить код»."
 draft = "machine"
 
 [msg.f2c10916dd6a527c]
@@ -20144,6 +20238,11 @@ src = "Go to terminal folder (this server doesn't say which folder the terminal 
 tgt = "Перейти в папку терминала (этот сервер не сообщает, в какой папке терминал)"
 draft = "machine"
 
+[msg.f840ad5fdce33023]
+src = "Delete saved histories…"
+tgt = "Удалить сохранённые истории…"
+draft = "machine"
+
 [msg.f8483c263b6e16f3]
 src = "Couldn't reconnect: {e}"
 tgt = "Не удалось переподключиться: {e}"
@@ -20348,11 +20447,6 @@ draft = "machine"
 [msg.fa4dbe3e032d8f29]
 src = "Check this address before opening it"
 tgt = "Проверьте этот адрес перед открытием"
-draft = "machine"
-
-[msg.fa5db76d22f2c222]
-src = "Set up for {user}@{host}. The sign-in card offers “Fill code”."
-tgt = "Настроено для {user}@{host}. На карточке входа будет «Подставить код»."
 draft = "machine"
 
 [msg.fa6f52a2e985f65e]

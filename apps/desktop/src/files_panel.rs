@@ -3177,10 +3177,14 @@ impl FilesPanel {
         let dest = self.dest_label(cx);
         let edit_ok = self.edit_blocked(cx).is_none();
         div()
-            .h(px(BAR_H))
-            .flex_none()
+            // A narrow dock puts what doesn't fit on a second row; it never cuts a button off (BUG-232).
+            .min_h(px(BAR_H))
+            .py(px(1.0))
+            // In a dock too short for two rows this gives way before the list does, down to its first row.
+            .flex_shrink(1000.0)
             .px(px(6.0))
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(2.0))
             .overflow_hidden()
@@ -3384,6 +3388,7 @@ impl FilesPanel {
                     true,
                     self.list.show_hidden,
                 )
+                .debug_selector(|| "files-hidden".into())
                 .tooltip(tip(
                     if self.list.show_hidden {
                         tr!(ctx = "toolbar", "Hide hidden files")
@@ -5972,6 +5977,8 @@ impl Render for FilesPanel {
                 div()
                     .id("files-list-area")
                     .flex_1()
+                    // Room for the parent folder's row before the toolbar gets its second one.
+                    .flex_basis(px(crate::file_list::ROW_H + 2.0))
                     .min_h_0()
                     // Nothing in the list area ever paints over the footer below it (BUG-161).
                     .overflow_hidden()
@@ -6660,7 +6667,7 @@ mod edit_ui_tests {
                 .on_action(|_: &crate::FocusPrevControl, window, cx| window.focus_prev(cx))
                 .track_focus(&self.focus)
                 .child(self.panel.clone())
-                .child(crate::workspace::focusable(div().id("next-control")))
+                .child(crate::workspace::focusable_flat(div().id("next-control")))
         }
     }
 
@@ -6835,6 +6842,19 @@ mod edit_ui_tests {
                 footer.bottom() <= px(h) + px(0.5),
                 "{w}x{h}: footer {footer:?} off the dock"
             );
+        }
+    }
+
+    /// BUG-232: 285 px is the dock of a 950 px window at 150 %; its last toolbar buttons were cut off.
+    #[gpui::test]
+    fn a_narrow_dock_shows_every_toolbar_button(cx: &mut TestAppContext) {
+        let o = &mut open(cx, false);
+        for w in [380.0, 285.0, 200.0] {
+            o.cx.simulate_resize(gpui::size(px(w), px(600.0)));
+            o.cx.run_until_parked();
+            let last = o.cx.debug_bounds("files-hidden").expect("drawn");
+            assert!(last.right() <= px(w), "{w}: {last:?}");
+            assert_eq!(last.size.height, px(24.0), "{w}");
         }
     }
 
