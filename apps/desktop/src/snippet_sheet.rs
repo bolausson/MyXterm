@@ -24,6 +24,8 @@ pub enum SheetEvent {
         text: String,
     },
     Remove(String),
+    /// Filled in, and this terminal got it.
+    Inserted(WeakEntity<TerminalView>),
     /// Filled in, for "Run command on hosts".
     RunOn(String),
 }
@@ -294,7 +296,7 @@ impl SnippetSheet {
                 let sent = (t.view.update(cx, |v, cx| v.insert_command(&text, cx)))
                     .unwrap_or(Err(tr!("The terminal it was opened from is closed.")));
                 match sent {
-                    Ok(()) => cx.emit(SheetEvent::Close),
+                    Ok(()) => cx.emit(SheetEvent::Inserted(t.view.clone())),
                     Err(why) => {
                         self.note = Some(why.into());
                         cx.notify();

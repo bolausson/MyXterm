@@ -1395,7 +1395,9 @@ impl Workspace {
         // The keyboard follows only if it was on this tab's card (or the user asked for this tab): a queued
         // conversion in the background never moves it (R1 Q9).
         if cold::keyboard_follows(trigger, self.is_shown(i), had_focus) {
+            let held = window.focused(cx);
             window.focus(&focus, cx);
+            self.box_keeps_keyboard(held, window, cx);
             let strip = self.strip_of(i);
             if self.dock_visible(strip, cx) {
                 self.ensure_files(strip, cx);
@@ -2223,6 +2225,7 @@ impl Workspace {
             };
             // Nobody here asked for them: the bar about waiting tabs, which moves the terminal, stays as it is.
             let bar = self.wsp.bar;
+            let before: Vec<u64> = self.tabs.iter().map(Tab::key).collect();
             let keys = self.add_cold_tabs(&w, false, false, window, cx);
             self.wsp.bar = bar;
             for t in self.tabs.iter_mut() {
@@ -2232,7 +2235,9 @@ impl Workspace {
                     t.handed = true;
                 }
             }
-            if let Some(&first) = keys.first() {
+            // A web session is a tab of its own kind, not among those that wait for Connect.
+            let mut now = self.tabs.iter().map(Tab::key);
+            if let Some(first) = now.find(|k| !before.contains(k)) {
                 self.tell_handed(names, added, first, cx);
             }
         } else if there > 0 && said.is_empty() {

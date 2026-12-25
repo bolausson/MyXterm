@@ -4836,6 +4836,13 @@ impl Workspace {
         let main = |h: Option<FocusHandle>| h.filter(|_| win == strips::WinId::MAIN);
         let asks = self.tree.confirm.is_some();
         [
+            main(
+                self.tree
+                    .icon_pick
+                    .as_ref()
+                    .map(|p| p.picker.focus_handle(cx)),
+            ),
+            main(self.tree.picker.as_ref().map(|p| p.input.focus_handle(cx))),
             main(asks.then(|| self.tree.confirm_focus.clone())),
             main(self.quick.sheet_focus(cx)),
             main(self.wsp.sheet.as_ref().map(|s| s.keyboard(cx))),
@@ -4874,7 +4881,18 @@ impl Workspace {
 
     /// A box closed: the keyboard goes back to what had it, or to the tab in front if another one came there meanwhile.
     fn focus_back(&mut self, to: Option<FocusHandle>, window: &mut Window, cx: &mut Context<Self>) {
-        match to.filter(|h| h.is_rendered(window)) {
+        // Never to a pane that isn't the marked one any more, nor to the window itself, behind a page that was left.
+        let front = self.active_in(window);
+        let pane_behind = |h: &FocusHandle| {
+            (self.tabs.iter().enumerate()).any(|(i, t)| {
+                let Tab::Terminal(t) = t else { return false };
+                let holds = |p: &Pane| p.view.focus_handle(cx).contains(h, window);
+                let at = t.panes.iter().position(holds);
+                at.is_some_and(|pi| (i, pi) != (front, t.focused))
+            })
+        };
+        let root = self.root_focus(window);
+        match to.filter(|h| h.is_rendered(window) && *h != root && !pane_behind(h)) {
             Some(h) => window.focus(&h, cx),
             None => self.refocus_active(window, cx),
         }
@@ -4887,6 +4905,24 @@ impl Workspace {
             Some(f) if self.is_detached(s) => f.clone(),
             _ => self.focus.clone(),
         }
+    }
+
+    /// The pane that shows `view` comes to the front with its tab: a command was put there, and Enter is meant for it.
+    fn show_pane(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ti) = self.tab_of_view(view) else {
+            return;
+        };
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti)
+            && let Some(pi) = t.panes.iter().position(|p| &p.view == view)
+        {
+            t.focused = pi;
+        }
+        self.activate(ti, window, cx);
     }
 
     fn activate(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -6378,6 +6414,7 @@ impl Workspace {
         let list = self.tree_list(cx);
         let has_filter = !self.filter.is_empty();
         div()
+            .overflow_hidden()
             .w(px(self.sidebar_w(window)))
             .h_full()
             .flex_none()
@@ -11271,12 +11308,15 @@ impl Workspace {
             &sheet,
             cx,
             |ws, _, ev: &crate::cmd_history::SheetEvent, window, cx| {
-                let crate::cmd_history::SheetEvent::Closed { note } = ev;
+                let crate::cmd_history::SheetEvent::Closed { note, sent } = ev;
                 if let Some(n) = note {
                     ws.info = Some(n.clone());
                 }
                 if let Some((_, ret)) = ws.history_sheet.take() {
-                    ws.focus_back(ret, window, cx);
+                    match sent.as_ref().and_then(|v| v.upgrade()) {
+                        Some(view) => ws.show_pane(&view, window, cx),
+                        None => ws.focus_back(ret, window, cx),
+                    }
                 }
                 cx.notify();
             },

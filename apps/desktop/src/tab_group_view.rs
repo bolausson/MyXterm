@@ -207,10 +207,11 @@ impl Workspace {
         let at = at.map_or(usize::MAX, |at| if i < at { at - 1 } else { at });
         let at = self.insert_tab(to, at, tab);
         self.prune_groups();
-        self.activate(at, window, cx);
+        // Before the keyboard goes to the tab: a remote desktop that is uncovered may connect, and takes it.
         if let Some(s) = self.strip_of_group(left) {
             self.shown_changed(s, window, cx);
         }
+        self.activate(at, window, cx);
         self.tabs_changed(cx);
         cx.notify();
     }

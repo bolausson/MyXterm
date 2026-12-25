@@ -16241,7 +16241,7 @@ files = ["apps/desktop/src/credentials_view.rs"]
 [msg.bfeb04afcd620bab]
 kind = "plain"
 src = "The terminal it was opened from is closed."
-files = ["apps/desktop/src/cmd_history.rs", "apps/desktop/src/snippet_sheet.rs"]
+files = ["apps/desktop/src/cmd_history.rs", "apps/desktop/src/sidebar_history.rs", "apps/desktop/src/snippet_sheet.rs"]
 
 [msg.bff9d3ebcdc292bb]
 kind = "plain"

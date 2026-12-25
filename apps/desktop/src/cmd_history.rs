@@ -257,7 +257,11 @@ pub(crate) fn filter_label() -> &'static str {
 
 /// The sheet ended: the workspace puts the keyboard back and shows `note`, if any.
 pub enum SheetEvent {
-    Closed { note: Option<String> },
+    /// `sent`: the terminal that got a command.
+    Closed {
+        note: Option<String>,
+        sent: Option<WeakEntity<TerminalView>>,
+    },
 }
 
 /// The Command history sheet (opened from the command box or View > Command history).
@@ -336,7 +340,7 @@ impl HistorySheet {
     }
 
     fn close(&mut self, note: Option<String>, cx: &mut Context<Self>) {
-        cx.emit(SheetEvent::Closed { note });
+        cx.emit(SheetEvent::Closed { note, sent: None });
     }
 
     /// Puts the selected command into the target pane through its paste path, without Enter.
@@ -358,7 +362,8 @@ impl HistorySheet {
                         source = e.label
                     )
                 });
-                self.close(note, cx);
+                let sent = Some(self.target.clone());
+                cx.emit(SheetEvent::Closed { note, sent });
             }
             Err(why) => {
                 self.note = Some(why.to_string());

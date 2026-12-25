@@ -459,8 +459,13 @@ impl Workspace {
         if on {
             self.info = Some(joined_out().to_owned());
         }
+        // First what the tab uncovered in another group: a remote desktop that connects then takes the keyboard. In its
+        // own group the joined tab comes to the front, and what is behind it stays unseen.
+        let own = self.strip_of(di);
+        for s in self.main_strips().filter(|&s| s != own) {
+            self.shown_changed(s, window, cx);
+        }
         self.activate(di, window, cx);
-        self.groups_changed(window, cx);
         self.queue_event(window, cx);
         self.tabs_changed(cx);
         cx.notify();

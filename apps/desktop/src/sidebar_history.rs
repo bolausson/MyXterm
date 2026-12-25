@@ -13,7 +13,8 @@ use std::sync::Arc;
 const DEFAULT_H: f32 = 200.0;
 /// The host monitor's figures need more.
 const MONITOR_H: f32 = 300.0;
-const MIN_H: f32 = 120.0;
+/// Two rows below the names of the pages (in two lines, if need be), the terminal's name and the filter.
+const MIN_H: f32 = 192.0;
 /// The tree above keeps at least the rest of the window.
 const MAX_SHARE: f32 = 0.6;
 const LIST_ROW: f32 = 24.0;
@@ -66,8 +67,7 @@ fn height_in(vh: f32, set: Option<f32>, side: Side) -> f32 {
         Side::Commands | Side::Snippets | Side::Details => DEFAULT_H,
         Side::Monitor => MONITOR_H,
     };
-    set.unwrap_or(default)
-        .clamp(MIN_H, (vh * MAX_SHARE).max(MIN_H))
+    set.unwrap_or(default).max(MIN_H).min(vh * MAX_SHARE)
 }
 
 /// What a drag of the panel's upper edge carries.
@@ -208,10 +208,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = view.upgrade() else { return };
-        self.history.note = view.update(cx, |v, cx| v.insert_command(text, cx)).err();
-        if self.history.note.is_none() {
-            window.focus(&view.focus_handle(cx), cx);
+        let sent = view.update(cx, |v, cx| v.insert_command(text, cx));
+        let sent = sent.unwrap_or(Err(tr!("The terminal it was opened from is closed.")));
+        self.history.note = sent.err();
+        if let Some(view) = view.upgrade().filter(|_| self.history.note.is_none()) {
+            self.show_pane(&view, window, cx);
         }
         cx.notify();
     }
@@ -347,7 +348,10 @@ impl Workspace {
                     d.capture_key_down(cx.listener(Self::snippets_key))
                 })
                 .relative()
-                .flex_none()
+                // Too low a window for both: the session list keeps its three rows, and this gives way.
+                .flex_shrink(1.0)
+                .min_h_0()
+                .max_h(gpui::relative(MAX_SHARE))
                 .h(px(height_in(
                     f32::from(window.viewport_size().height),
                     self.history.height,
@@ -627,8 +631,8 @@ mod tests {
     #[test]
     fn the_height_stays_usable_and_leaves_the_tree_room() {
         assert_eq!(height_in(900.0, None, Side::Commands), 200.0);
-        assert_eq!(height_in(900.0, Some(40.0), Side::Commands), 120.0);
+        assert_eq!(height_in(900.0, Some(40.0), Side::Commands), MIN_H);
         assert_eq!(height_in(900.0, Some(800.0), Side::Commands), 540.0);
-        assert_eq!(height_in(150.0, Some(800.0), Side::Commands), 120.0);
+        assert_eq!(height_in(150.0, Some(800.0), Side::Commands), 90.0);
     }
 }

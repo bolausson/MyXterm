@@ -138,7 +138,7 @@ impl Workspace {
             return;
         };
         match view.update(cx, |v, cx| v.insert_command(&text, cx)) {
-            Ok(()) => window.focus(&view.focus_handle(cx), cx),
+            Ok(()) => self.show_pane(&view, window, cx),
             Err(why) => self.snippet_says(why.into(), window, cx),
         }
         cx.notify();
@@ -235,9 +235,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (mut run_on, mut saved) = (None, None);
+        let (mut run_on, mut saved, mut sent) = (None, None, None);
         let done = match ev {
             SheetEvent::Close => Ok(()),
+            SheetEvent::Inserted(view) => {
+                sent = view.upgrade();
+                Ok(())
+            }
             SheetEvent::RunOn(text) => {
                 run_on = Some(text.clone());
                 Ok(())
@@ -268,9 +272,10 @@ impl Workspace {
             return;
         }
         if let Some((_, ret)) = self.snip.sheet.take() {
-            match run_on {
-                Some(text) => self.command_to_run_on(&text, window, cx),
-                None => self.focus_back(ret, window, cx),
+            match (run_on, sent) {
+                (Some(text), _) => self.command_to_run_on(&text, window, cx),
+                (None, Some(view)) => self.show_pane(&view, window, cx),
+                (None, None) => self.focus_back(ret, window, cx),
             }
         }
         cx.notify();

@@ -1395,8 +1395,12 @@ impl Workspace {
             .is_some_and(|t| t.valid || t.hint.is_some());
         div()
             .id("session-tree")
-            .flex_1()
-            .min_h_0()
+            .debug_selector(|| "session-tree".into())
+            // The panel below it gives way first.
+            .flex_grow(1.0)
+            .flex_shrink(0.0)
+            .flex_basis(px(0.0))
+            .min_h(px(3.0 * self.row_h()))
             .track_focus(&self.tree.focus)
             .key_context("SessionTree")
             .on_key_down(cx.listener(Self::tree_key))

@@ -527,7 +527,7 @@ fn q_child(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("q");
     cx.run_until_parked();
     // A long look at the bar.
-    a.view.update(cx, |v, _| v.paused_for_test());
+    a.view.update(cx, |v, _| v.ended_before_for_test());
     let tabs = ws.read_with(cx, |ws, _| ws.tabs.len());
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -537,6 +537,54 @@ fn q_child(cx: &mut TestAppContext) {
         (tabs, 1),
         "(open tabs, times it connected again)"
     );
+}
+
+/// Types `keys` into an ended pane, each after its pause: (tabs open before, after, times it connected again).
+fn after_the_end(keys: &[(&str, u64)], cx: &mut TestAppContext) -> (usize, usize, u32) {
+    cx.executor().allow_parking();
+    let (ws, cx) = open(cx, 0);
+    wide(&ws, cx);
+    let a = one(&ws, cx);
+    a.view.update(cx, |v, cx| v.drop_for_test(cx));
+    cx.run_until_parked();
+    a.view.update(cx, |v, _| v.ended_before_for_test());
+    let tabs = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, _| ws.tabs.len());
+    let before = tabs(cx);
+    for (key, pause) in keys {
+        std::thread::sleep(std::time::Duration::from_millis(*pause));
+        cx.simulate_keystrokes(key);
+        crate::held_keys::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+    }
+    let again = a.view.read_with(cx, |v, _| v.link().attempts());
+    (before, tabs(cx), again)
+}
+
+child!(
+    /// q for the `less` that is gone, a look at the bar, and two seconds later the Enter that it offers.
+    enter_two_seconds_after_a_q_reconnects,
+    q_soon_child
+);
+
+#[gpui::test]
+#[ignore = "child"]
+fn q_soon_child(cx: &mut TestAppContext) {
+    let got = after_the_end(&[("q", 0), ("enter", 2000)], cx);
+    assert_eq!(got, (2, 2, 1), "(tabs before, after, connected again)");
+}
+
+child!(
+    /// `exit` means one thing only, however long the user waits before Enter.
+    exit_and_a_late_enter_close_the_pane,
+    exit_late_child
+);
+
+#[gpui::test]
+#[ignore = "child"]
+fn exit_late_child(cx: &mut TestAppContext) {
+    let word = [("e", 0), ("x", 50), ("i", 50), ("t", 50), ("enter", 3300)];
+    let got = after_the_end(&word, cx);
+    assert_eq!(got, (2, 1, 0), "(tabs before, after, connected again)");
 }
 
 // ------------------------------------------------------------------------------------- anything in any order
@@ -1009,3 +1057,139 @@ fn details_child(cx: &mut TestAppContext) {
     });
     assert_eq!(shown, [true, false, false, false]);
 }
+
+child!(
+    /// `myxterm --session portal` for a web session, while MyXterm runs: a tab is added, and nothing says so.
+    a_web_session_from_the_command_line_is_announced,
+    web_child
+);
+
+#[gpui::test]
+#[ignore = "child"]
+fn web_child(cx: &mut TestAppContext) {
+    use myxterm_open_running::Item;
+    let (ws, cx) = open(cx, 0);
+    wide(&ws, cx);
+    let e = Entry {
+        name: "portal".into(),
+        kind: Kind::Web,
+        host: "https://portal.example/".into(),
+        ..Entry::default()
+    };
+    saved(&ws, e, cx);
+    let before = ws.read_with(cx, |ws, _| ws.tabs.len());
+    in_main_window(&ws, cx, |ws, window, cx| {
+        ws.open_handed(&[Item::Session("portal".into())], window, cx)
+    });
+    let (after, said) = ws.read_with(cx, |ws, _| {
+        let shows = |t: &toasts::Toast| {
+            let mut all = t.actions.iter();
+            all.any(|a| matches!(a, toasts::ToastAction::ShowTab(_)))
+        };
+        (ws.tabs.len(), ws.toasts.iter().any(shows))
+    });
+    assert_eq!(
+        (after - before, said),
+        (1, true),
+        "(tabs added, a note with Show)"
+    );
+}
+
+/// The panel under the list at its smallest height still shows two rows above its buttons, also where the names of the
+/// pages take two lines.
+#[test]
+fn the_smallest_panel_still_shows_two_rows() {
+    use crate::workspace::hosts_ui_tests::in_profile_with;
+    for lang in ["en", "ru", "zh-CN"] {
+        let child = "workspace::tab_group_tests::around::small_child";
+        in_profile_with(child, &[("MYXTERM_LANG", lang)]);
+    }
+}
+
+#[gpui::test]
+#[ignore = "child"]
+fn small_child(cx: &mut TestAppContext) {
+    let lang = std::env::var("MYXTERM_LANG").expect("which language");
+    cx.executor().allow_parking();
+    crate::lang::install_at_start();
+    let (ws, cx) = open(cx, 0);
+    wide(&ws, cx);
+    let a = ssh_tab(&ws, "lab-a", cx);
+    ws.update(cx, |ws, cx| {
+        let s = ws.snippets().expect("store");
+        s.add("Load", "uptime").expect("add");
+        s.add("Disk", "df -h").expect("add");
+        let (source, label, prod) = ws.history_source(&a.view, cx);
+        for text in ["uptime", "df -h"] {
+            crate::cmd_history::record(text, source.clone(), label.clone(), prod, cx);
+        }
+        ws.history.height = Some(1.0);
+    });
+    for (page, name) in [(Panel::Commands, "history"), (Panel::Snippets, "snippet")] {
+        ws.update(cx, |ws, cx| ws.toggle_side_panel(page, cx));
+        cx.run_until_parked();
+        let panel = bounds("side-history".into(), cx);
+        let end = match name {
+            "snippet" => bounds("snippets-new".into(), cx).top(),
+            _ => panel.bottom(),
+        };
+        let row = cx.debug_bounds(match name {
+            "snippet" => "side-snippet-row-1",
+            _ => "side-history-row-1",
+        });
+        assert!(
+            row.is_some_and(|r| r.bottom() <= end),
+            "{lang}, {name}: the second row {row:?} ends below {end:?}, panel {panel:?}"
+        );
+    }
+}
+
+child!(
+    /// A window that is too low for the session list and the panel under it: the panel gives way, three sessions stay, and
+    /// nothing is drawn below the window. In a higher one the panel takes no more than its share.
+    the_session_list_keeps_three_rows_in_a_low_window,
+    low_child
+);
+
+#[gpui::test]
+#[ignore = "child"]
+fn low_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 9);
+    for (page, height) in [
+        (Panel::Commands, 700.0),
+        (Panel::Commands, 420.0),
+        (Panel::Snippets, 340.0),
+        (Panel::Monitor, 300.0),
+    ] {
+        cx.simulate_resize(gpui::size(px(700.0), px(height)));
+        ws.update(cx, |ws, cx| {
+            ws.sidebar_open = true;
+            ws.history.height = Some(900.0);
+            if !ws.side_shown(page) {
+                ws.toggle_side_panel(page, cx);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let row = ws.read_with(cx, |ws, _| ws.row_h());
+        let list = bounds("session-tree".into(), cx);
+        let panel = bounds("side-history".into(), cx);
+        let seen = (list, panel);
+        assert!(
+            f32::from(list.size.height) >= 3.0 * row,
+            "{height}: {seen:?}"
+        );
+        assert!(panel.top() >= list.bottom() - px(1.0), "{height}: {seen:?}");
+        assert!(panel.bottom() <= px(height), "{height}: {seen:?}");
+        assert!(
+            f32::from(panel.size.height) <= height * 0.6,
+            "{height}: {seen:?}"
+        );
+    }
+}
+
+#[path = "keyboard_tests.rs"]
+mod keyboard;
+
+#[path = "tab_group_joined_tests.rs"]
+mod joined_tab;
