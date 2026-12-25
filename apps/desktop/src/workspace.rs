@@ -996,6 +996,8 @@ pub struct Workspace {
     plus_session: Option<String>,
     /// Settings › Workspaces › Tab width (issue #358).
     tab_width: crate::app_settings::TabWidth,
+    /// "Session list": how high its rows are ([`Workspace::row_h`]).
+    session_list: crate::app_settings::SessionList,
     /// The one-time "running as administrator" note was shown (issue #360 M6).
     elevated_note_shown: bool,
     /// The AI agents master switch (MCP-001); acted on only with the `agents` feature.
@@ -1459,6 +1461,7 @@ impl Workspace {
             plus_opens: settings.plus_opens,
             plus_session: settings.plus_session.clone(),
             tab_width: settings.tab_width,
+            session_list: settings.session_list,
             elevated_note_shown: settings.elevated_note_shown,
             agents_enabled: settings.agents_enabled,
             #[cfg(feature = "agents")]
@@ -10219,6 +10222,7 @@ impl Workspace {
             plus_session: self.plus_session.clone(),
             vnc_viewer: crate::remote_desktop::vnc_viewer(),
             tab_width: self.tab_width,
+            session_list: self.session_list,
             elevated_note_shown: self.elevated_note_shown,
             agents_enabled: self.agents_enabled,
             ui_scale: self.ui_scale,
@@ -17147,6 +17151,77 @@ mod tab_width_ui_tests {
             assert_eq!(has_dot, w == TabWidth::Compact, "{w:?}");
         }
         assert_eq!(widths, [140.0, 180.0, 300.0]);
+    }
+}
+
+/// APP-117: "Session list: Compact" shows more rows, and what depends on their height goes along.
+#[cfg(test)]
+mod session_list_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use crate::app_settings::SessionList;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn a_compact_session_list_has_lower_rows() {
+        in_profile("workspace::session_list_ui_tests::compact");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_compact_session_list_has_lower_rows"]
+    fn compact(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        ws.update(cx, |ws, cx| {
+            let store = ws.store.as_mut().expect("store");
+            for n in 0..40 {
+                let e = Entry {
+                    name: format!("s{n:02}"),
+                    host: "192.0.2.1".into(),
+                    ..Entry::default()
+                };
+                store.add(e).expect("added");
+            }
+            cx.notify();
+        });
+        let click = |row: usize, cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            let list = ws.read_with(cx, |ws, _| ws.tree.scroll.0.borrow().base_handle.bounds());
+            let h = ws.read_with(cx, |ws, _| ws.row_h());
+            let at = list.origin + gpui::point(px(120.0), px(h * (row as f32 + 0.5)));
+            cx.simulate_click(at, Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| ws.cursor_row())
+        };
+        assert_eq!(ws.read_with(cx, |ws, _| ws.row_h()), 28.0);
+        assert_eq!(click(12, cx), Some(12));
+        ws.update(cx, |ws, cx| {
+            ws.session_list = SessionList::Compact;
+            cx.notify();
+        });
+        assert_eq!(ws.read_with(cx, |ws, _| ws.row_h()), 18.0);
+        // PROD plates of rows below each other don't touch.
+        ws.update(cx, |ws, cx| {
+            let store = ws.store.as_mut().expect("store");
+            for mut e in store.entries().to_vec() {
+                e.environment = Some("prod".into());
+                store.update(e).expect("saved");
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let first = ws.read_with(cx, |ws, _| ws.cursor_row()).expect("row");
+        let plate = |row: usize, cx: &mut gpui::VisualTestContext| {
+            let name: &'static str = format!("env-mark-{row}").leak();
+            cx.debug_bounds(name).expect("drawn")
+        };
+        let gap = plate(first + 1, cx).top() - plate(first, cx).bottom();
+        assert!(gap >= px(3.0), "{gap}");
+        // The rows are drawn where they are counted.
+        for row in [12, 30] {
+            assert_eq!(click(row, cx), Some(row));
+        }
     }
 }
 

@@ -76,6 +76,21 @@ impl TabWidth {
     pub const ALL: [TabWidth; 3] = [TabWidth::Compact, TabWidth::Normal, TabWidth::Wide];
 }
 
+/// How close the rows of the session list in the sidebar are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum SessionList {
+    /// 28 px a row.
+    #[default]
+    Roomy,
+    /// 18 px a row: half as many sessions again in the same height.
+    Compact,
+}
+
+impl SessionList {
+    pub const ALL: [SessionList; 2] = [SessionList::Roomy, SessionList::Compact];
+}
+
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
@@ -462,6 +477,9 @@ pub struct Settings {
     /// "Tab width" (issue #358). Normal by default.
     #[serde(default, skip_serializing_if = "is_default")]
     pub tab_width: TabWidth,
+    /// "Session list": roomy by default.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub session_list: SessionList,
     /// The one-time note "MyXterm is running as administrator" was shown (issue #360 M6): once per install.
     #[serde(default, skip_serializing_if = "is_default")]
     pub elevated_note_shown: bool,
@@ -761,6 +779,7 @@ impl Default for Settings {
             plus_session: None,
             vnc_viewer: String::new(),
             tab_width: TabWidth::Normal,
+            session_list: SessionList::Roomy,
             elevated_note_shown: false,
             agents_enabled: false,
             ui_scale: default_ui_scale(),
@@ -1290,6 +1309,17 @@ mod tests {
             assert_eq!(read.theme, ThemeChoice::Light);
             assert_eq!(keys, vec!["ui_scale".to_string()], "{bad}");
         }
+    }
+
+    #[test]
+    fn the_session_list_is_roomy_by_default_and_round_trips() {
+        let d = Settings::default();
+        assert_eq!(d.session_list, SessionList::Roomy);
+        assert!(!toml::to_string(&d).expect("write").contains("session_list"));
+        let s: Settings = toml::from_str("session_list = \"compact\"").expect("compact");
+        assert_eq!(s.session_list, SessionList::Compact);
+        let back = toml::to_string(&s).expect("write");
+        assert!(back.contains("session_list = \"compact\""), "{back}");
     }
 
     /// Issue #358: tabs are Normal width unless chosen, the choice round-trips, and an unknown value falls back alone.
