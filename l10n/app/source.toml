@@ -556,6 +556,12 @@ src_one = "Delete {what}, {n} items in all"
 src_other = "Delete {what}, {n} items in all"
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.05e9401696bb0327]
+kind = "plain"
+ctx = "panel title"
+src = "Details"
+files = ["apps/desktop/src/sidebar_history.rs"]
+
 [msg.06187dd75c40d536]
 kind = "plain"
 ctx = "setting search words"
@@ -788,6 +794,11 @@ kind = "plain"
 src = "Couldn't start XQuartz: {e}"
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.094464ca79675f60]
+kind = "plain"
+src = "Select a session to see its details here."
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.0944c093ada5c895]
 kind = "plain"
 src = "Saved sessions are unavailable"
@@ -860,6 +871,12 @@ files = ["apps/desktop/src/connect.rs"]
 kind = "plain"
 src = "No command output found (needs shell integration, OSC 133)"
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.0a4d5e402d312d7e]
+kind = "plain"
+ctx = "send text to"
+src = "All sessions in this window"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.0a6064e9f0cceda7]
 kind = "plain"
@@ -1011,6 +1028,11 @@ files = ["apps/desktop/src/password_change.rs"]
 kind = "plain"
 src = "Rename workspace"
 files = ["apps/desktop/src/workspaces_view.rs"]
+
+[msg.0c558954856faff5]
+kind = "plain"
+src = "{what}: {s} is too high, the highest is 65535"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.0c5f90aa37bb8709]
 kind = "plain"
@@ -1218,6 +1240,12 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "safety"
 src = "{tab} to Close, then {enter} · {esc} cancels"
 files = ["apps/desktop/src/close_sheet.rs"]
+
+[msg.0f84b4f720964175]
+kind = "plain"
+src_one = "Only to the other {n}"
+src_other = "Only to the other {n}"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.0f90da7c080fed6c]
 kind = "plain"
@@ -1491,6 +1519,12 @@ kind = "plain"
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
 files = ["apps/desktop/src/sidebar_tree.rs"]
 
+[msg.135750db74cdb458]
+kind = "plain"
+src_one = "{n} is PROD or runs as administrator: {names}."
+src_other = "{n} are PROD or run as administrator: {names}."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.13756952aee87c3e]
 kind = "plain"
 src = "Reconnect with legacy graphics"
@@ -1618,6 +1652,11 @@ kind = "plain"
 src = "Save output as HTML…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.15184d048baf7436]
+kind = "plain"
+src = "Couldn't send {path}: {why}"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.151fd6e4df5a6b81]
 kind = "button"
 ctx = "reconnect bar"
@@ -1682,6 +1721,12 @@ kind = "plain"
 ctx = "command bar button"
 src = "Connect"
 files = ["apps/desktop/src/command_bar.rs"]
+
+[msg.15a9b996d60f6e27]
+kind = "plain"
+ctx = "quick command field"
+src = "File"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.15c748d9c5adf680]
 kind = "button"
@@ -1783,6 +1828,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "There is only one tab group"
 files = ["apps/desktop/src/tab_group_view.rs"]
+
+[msg.169de508dc5e5b72]
+kind = "plain"
+ctx = "quick command field"
+src = "Text"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.16c772fc0b66670e]
 kind = "plain"
@@ -2288,6 +2339,11 @@ ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.1c8308ebcd975341]
+kind = "plain"
+src = "Send text to the sessions"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.1c88f17215ecd923]
 kind = "plain"
 ctx = "tab menu"
@@ -2422,6 +2478,11 @@ kind = "safety"
 src = "{key} copy off in PROD:"
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.1db4507fd9295893]
+kind = "plain"
+src = "The quick commands can't be changed: {why}."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.1e0299c72268e390]
 kind = "plain"
 ctx = "tab menu"
@@ -2490,6 +2551,12 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "plain"
 src = "Not accepted yet: another command of this agent is still running. The card stays."
 files = ["apps/desktop/src/agent_tab_view.rs"]
+
+[msg.1ea383e6ec495ddb]
+kind = "plain"
+ctx = "session details"
+src = "Address"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.1ea6a2f68ab1ca75]
 kind = "button"
@@ -2880,6 +2947,11 @@ kind = "plain"
 src = "Even"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.22d1a7adb038a783]
+kind = "plain"
+src = "Delete “{name}”?"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.22e014aa85163b6f]
 kind = "plain"
 ctx = "key form"
@@ -3070,6 +3142,11 @@ kind = "plain"
 src = "the window is closing"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.248c05c5a717b6f2]
+kind = "plain"
+src = 'e.g. sudo apt update\n'
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.2498c8c81479f64c]
 kind = "safety"
 src_one = "You're about to paste {n} line into a PROD session."
@@ -3176,6 +3253,11 @@ files = ["apps/desktop/src/env_labels_page.rs"]
 kind = "plain"
 src = "{n} older ones not shown"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.2622f046551454ef]
+kind = "plain"
+src = '''\n presses Enter, \t is Tab, \\ a backslash. $HOSTNAME and $USERNAME are the session's; \$ is a plain $.'''
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.265009eccacba41c]
 kind = "plain"
@@ -3414,6 +3496,12 @@ ctx = "settings section"
 src = "Files"
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.2978816298a4267c]
+kind = "plain"
+ctx = "send text to"
+src = "All sessions in all windows"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.297d2503f41a4519]
 kind = "safety"
 src = "Host keys MyXterm checks against, from {path}. A changed key is always refused when connecting. To accept a new key, use “Replace key…” on that connection's card."
@@ -3499,6 +3587,12 @@ files = ["apps/desktop/src/auth_card/replace.rs"]
 kind = "plain"
 src = "is a hidden file"
 files = ["apps/desktop/src/rdp_files.rs"]
+
+[msg.2add2fa490013b74]
+kind = "plain"
+ctx = "session details"
+src = "Sessions"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.2ae535c54080a81d]
 kind = "plain"
@@ -4044,6 +4138,11 @@ kind = "plain"
 src = "Files are shown for SSH sessions. This tab is a local shell: use {manager} for local files."
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.31aef76f8a11bc01]
+kind = "plain"
+src = "This MyXterm doesn't have that command."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.31c2d81dfb5af88e]
 kind = "safety"
 src = "Copy {what}"
@@ -4177,6 +4276,11 @@ files = ["apps/desktop/src/zmodem_card.rs"]
 [msg.32ee3f1efc332d75]
 kind = "plain"
 src = "baud rate"
+files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.32fd060661262e88]
+kind = "plain"
+src = "{what}: {s} is too high"
 files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.3301ca2f1296bbb8]
@@ -4421,6 +4525,12 @@ kind = "plain"
 ctx = "file dialog"
 src = "Send"
 files = ["apps/desktop/src/zmodem_card.rs"]
+
+[msg.3718a5777d79c6b4]
+kind = "plain"
+ctx = "quick command type"
+src = "Send text"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.371e4160e7bc817c]
 kind = "plain"
@@ -4846,6 +4956,11 @@ kind = "safety"
 src = "Only a weak (DES) proof of the password is sent through the SSH tunnel to “{via}”, then unencrypted to {address}; the session after it is readable on that network."
 files = ["apps/desktop/src/vnc_view.rs"]
 
+[msg.3c743583b5750ab4]
+kind = "plain"
+src = "it is larger than 1 MB"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.3c76ec088bfc8737]
 kind = "plain"
 src = "Download folder"
@@ -4856,6 +4971,11 @@ kind = "safety"
 src_one = "Open {n} session?"
 src_other = "Open {n} sessions?"
 files = ["apps/desktop/src/workspaces_view.rs"]
+
+[msg.3ca4e377a949e1c1]
+kind = "plain"
+src = "it isn't a UTF-8 text file"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.3cc272a77145159d]
 kind = "plain"
@@ -5098,6 +5218,11 @@ files = ["apps/desktop/src/ssh_tab.rs"]
 kind = "button"
 src = "Cancel run"
 files = ["apps/desktop/src/run_on_view.rs"]
+
+[msg.3f48c6468ad96de5]
+kind = "plain"
+src = "Can't change the session: {why}."
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.3f5419b32d299b04]
 kind = "button"
@@ -5407,6 +5532,11 @@ kind = "plain"
 src = "SSH login"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.42a132b9183a52e8]
+kind = "plain"
+src = "New command set"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.42cf3fccb3e5f9b3]
 kind = "plain"
 src = "Drag to resize · double-click for the default height"
@@ -5441,6 +5571,11 @@ files = ["apps/desktop/src/zmodem_card.rs"]
 kind = "plain"
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.432acd136f3a56b2]
+kind = "plain"
+src = "Not sent: answer the question that is open first."
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.4340e32d7e2a52e6]
 kind = "button"
@@ -5538,6 +5673,11 @@ kind = "plain"
 src = "That's a file, not a folder."
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.44e5ba40c537cde7]
+kind = "plain"
+src = "{shown} and {more} more"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.44f1e6950d39538b]
 kind = "button"
 src = "Encrypted only"
@@ -5585,6 +5725,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "The list changed while the menu was open: nothing was done."
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.457f978062d9de2e]
+kind = "plain"
+src_one = "Send to {n}"
+src_other = "Send to all {n}"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.458098ba3eade20e]
 kind = "plain"
@@ -5931,6 +6077,11 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "plain"
 src = "unclosed `[` in IPv6 address"
 files = ["apps/desktop/src/connect.rs"]
+
+[msg.48d94233c9c5464a]
+kind = "plain"
+src = "Couldn't save the quick commands: {why}."
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.48d9fdd0da611994]
 kind = "plain"
@@ -6398,6 +6549,12 @@ kind = "safety"
 src = "Nothing was replaced: what known_hosts records for this host is different now. Connect again to check it."
 files = ["apps/desktop/src/auth_card/replace.rs"]
 
+[msg.4ec55d28623b2475]
+kind = "plain"
+ctx = "quick command field"
+src = "Parameters"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.4edaee55433f67af]
 kind = "plain"
 src = "jump host {host} would need a password (no SSH agent or key file)"
@@ -6424,6 +6581,12 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "plain"
 src = "user: at most 256 characters, no control or invisible characters"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.4f259774e49553ca]
+kind = "button"
+ctx = "quick command"
+src = "Delete"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.4f2dc74c15bff728]
 kind = "plain"
@@ -6553,6 +6716,12 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "plain"
 src = "No home directory: snippets are unavailable."
 files = ["apps/desktop/src/sidebar_snippets.rs"]
+
+[msg.51722c64bb489dae]
+kind = "plain"
+ctx = "session details"
+src = "Port"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.5191d8a0e9fcc8c5]
 kind = "plain"
@@ -6703,6 +6872,11 @@ kind = "safety"
 src = "Tick the box first, if you know why the key changed."
 files = ["apps/desktop/src/auth_card/replace.rs"]
 
+[msg.53439daccf2c1061]
+kind = "plain"
+src = "Type a name, at most 64 characters."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.53501909f64454db]
 kind = "plain"
 src = "mosh can't use jump hosts: its UDP traffic goes straight to the host"
@@ -6811,6 +6985,12 @@ files = ["apps/desktop/src/vault_io.rs"]
 kind = "plain"
 src = "Add to favorites"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.54754f992a7da1fe]
+kind = "plain"
+ctx = "session details"
+src = "Name"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.547691b58aec9379]
 kind = "plain"
@@ -6973,6 +7153,11 @@ files = ["apps/desktop/src/snippet_sheet.rs"]
 kind = "plain"
 src = "Updating “{label}” in the {store}…"
 files = ["apps/desktop/src/credentials_view.rs"]
+
+[msg.56758cc3ce52af01]
+kind = "plain"
+src = "Not sent to {names}: signing in, at a password prompt, ended, or PROD since the question."
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.5692d4974a91f03f]
 kind = "plain"
@@ -7776,6 +7961,12 @@ kind = "plain"
 src = "The audit record couldn't be written: {e}."
 files = ["apps/desktop/src/run_on_view.rs"]
 
+[msg.6149758a0bdd8f75]
+kind = "plain"
+ctx = "session details"
+src = "Folder"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.615294d6a41db35c]
 kind = "plain"
 src = "The remote copied text while you weren't working in this pane, so it wasn't put on your clipboard. Click to copy it."
@@ -8043,6 +8234,12 @@ kind = "plain"
 src = "Files panel"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.644af023984309bd]
+kind = "plain"
+ctx = "quick command field"
+src = "optional"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.645fb14ba48e9018]
 kind = "plain"
 src_one = "Saved template “{name}”. Left out: {n} unsaved host."
@@ -8135,6 +8332,11 @@ files = ["apps/desktop/src/sidebar_monitor.rs"]
 kind = "plain"
 src = "-J needs a jump host"
 files = ["apps/desktop/src/connect.rs"]
+
+[msg.656d53854c8b38bb]
+kind = "plain"
+src = "New quick command"
+files = ["apps/desktop/src/quick_bar.rs", "apps/desktop/src/quick_editor.rs"]
 
 [msg.656dcde49889a746]
 kind = "plain"
@@ -8357,6 +8559,11 @@ kind = "safety"
 src = "Apply to the rest (A); on PROD each overwrite is still asked"
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.67ca62ac939efb8b]
+kind = "plain"
+src = "There is a set with this name already."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.67e7926075555bc6]
 kind = "plain"
 src = "Couldn't remove the one-time code: {e}"
@@ -8445,6 +8652,11 @@ kind = "button"
 ctx = "background image"
 src = "Remove"
 files = ["apps/desktop/src/term_settings.rs"]
+
+[msg.69131d81968e46b6]
+kind = "plain"
+src = "“{text}” wasn't saved: {why}."
+files = ["apps/desktop/src/sidebar_tree.rs"]
 
 [msg.691901ef4d5d08c0]
 kind = "plain"
@@ -8899,6 +9111,12 @@ src_one = "{n} control character"
 src_other = "{n} control characters"
 files = ["apps/desktop/src/agent_tab_view.rs"]
 
+[msg.6fcc5099e4524031]
+kind = "plain"
+ctx = "list name"
+src = "Command"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.6fdd6f7e557a4869]
 kind = "safety"
 src = "Continue without NLA"
@@ -9279,10 +9497,21 @@ ctx = "reconnect bar"
 src = "Not automatic: this session runs a command on connect."
 files = ["apps/desktop/src/auto_reconnect.rs"]
 
+[msg.747a37ce87e51226]
+kind = "plain"
+ctx = "quick command set"
+src = "Name"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.747eb48ea5b99e72]
 kind = "safety"
 src = "MyXterm can't read its list of trusted certificates ({file}): {e}. Without it the certificate of {host}:{port} can't be checked, so nothing was sent. Repair the file, or remove it to start over (every server will ask to be trusted again), then press Connect."
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.7483201c6103a136]
+kind = "plain"
+src = "Couldn't start {path}: {why}"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.74b10c9ea5591ab0]
 kind = "plain"
@@ -9439,6 +9668,11 @@ ctx = "session tree search word"
 src = "local terminal"
 files = ["apps/desktop/src/sidebar_tree.rs"]
 
+[msg.7610fc9263658472]
+kind = "plain"
+src = "Quick commands"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.7617837b23f6ccb9]
 kind = "plain"
 src = "from {origin}"
@@ -9496,6 +9730,12 @@ kind = "plain"
 src = "Following the terminal folder (click to stop)"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.76a499f10118174d]
+kind = "plain"
+ctx = "session details"
+src = "Protocol"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.76c97f79553cb980]
 kind = "plain"
 src = "MyXterm will forget that this host and port used TLS and its trusted certificate: a server that now offers no TLS is no longer stopped as a downgrade. Only do this if the server was really reconfigured."
@@ -9516,6 +9756,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "{n}. {title} — {what}{env}  (focused)"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.76e6cc7cf22c1de9]
+kind = "plain"
+ctx = "quick command type"
+src = "Start program"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.7707ad2791ca4ce5]
 kind = "plain"
@@ -9559,6 +9805,11 @@ kind = "plain"
 ctx = "open all notes"
 src = "{all}."
 files = ["apps/desktop/src/cold.rs"]
+
+[msg.7794c95f686ba7bd]
+kind = "plain"
+src = "Session details"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.7797cca602231b1b]
 kind = "safety"
@@ -9701,6 +9952,11 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "plain"
 src = "a proxy command with the system OpenSSH engine isn't supported on Windows yet: use the built-in engine"
 files = ["apps/desktop/src/connect.rs"]
+
+[msg.78f473148aa44126]
+kind = "plain"
+src = "Command set"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.78fe66abbeede046]
 kind = "plain"
@@ -10224,6 +10480,12 @@ kind = "plain"
 src = "Saved session"
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.7f17e20917b245e9]
+kind = "plain"
+ctx = "quick command field"
+src = "Type"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.7f1c952164335bf5]
 kind = "plain"
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
@@ -10282,6 +10544,12 @@ files = ["apps/desktop/src/file_list.rs"]
 kind = "safety"
 src = "{reason}. The built-in engine can't validate this host's key yet; the system ssh may."
 files = ["apps/desktop/src/auth_card/replace.rs"]
+
+[msg.7fd6fd608c2f3858]
+kind = "plain"
+ctx = "send text to"
+src = "Visible sessions"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.7fe836c5abf665f7]
 kind = "safety"
@@ -10549,6 +10817,11 @@ files = ["apps/desktop/src/session_editor/code.rs"]
 kind = "plain"
 src = "Create one, then pick it in a session's Basic settings. One change updates every session that uses it."
 files = ["apps/desktop/src/credentials_view.rs"]
+
+[msg.83818c01d037538b]
+kind = "plain"
+src = "full path"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.83a8c67c46dfcb59]
 kind = "plain"
@@ -10917,6 +11190,11 @@ kind = "safety"
 src = "Start when MyXterm opens (never for PROD sessions)"
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.88bc699b406f72f3]
+kind = "plain"
+src = "A quote in the parameters isn't closed."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.88ca0ca1944ce394]
 kind = "safety"
 src = "Show this file in Finder?"
@@ -11036,6 +11314,12 @@ kind = "plain"
 ctx = "no remote command"
 src = "No"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.8b175beb7fe5a18a]
+kind = "plain"
+ctx = "quick command"
+src = "Delete…"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.8b2f2b35f33a597b]
 kind = "plain"
@@ -11240,10 +11524,21 @@ kind = "plain"
 src = "Theme: follow system, dark, graphite, light, high contrast"
 files = ["apps/desktop/src/command_bar.rs"]
 
+[msg.8d8d57901b14aa3a]
+kind = "plain"
+src = "No session"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.8dbe66cee7edef24]
 kind = "safety"
 src = "What changes in {path}:"
 files = ["apps/desktop/src/auth_card/replace.rs"]
+
+[msg.8dc7d535a0e87199]
+kind = "plain"
+ctx = "session details"
+src = "Shell"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.8dd00ab8c7d67d76]
 kind = "safety"
@@ -11705,6 +12000,11 @@ kind = "plain"
 src = "e.g. Grafana via bastion"
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.94406ef75559b938]
+kind = "plain"
+src = "The description is too long."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.944f281fb8700e7d]
 kind = "plain"
 ctx = "tab menu"
@@ -11779,6 +12079,11 @@ kind = "plain"
 ctx = "tab menu"
 src = "{label} · stopped"
 files = ["apps/desktop/src/session_forwards.rs"]
+
+[msg.9501e9541f92f167]
+kind = "plain"
+src = "Quick commands are stored as plain text: no passwords here."
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.950ce95531cc1a52]
 kind = "plain"
@@ -11990,6 +12295,11 @@ kind = "plain"
 src = "Reading key files…"
 files = ["apps/desktop/src/keys_view.rs"]
 
+[msg.97a8d9c6398c3939]
+kind = "plain"
+src = "The quick commands can't be read: {why}"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.97b941b908de0e40]
 kind = "safety"
 src_one = "The folders and everything in them go too: {n} more item inside them."
@@ -12183,6 +12493,11 @@ files = ["apps/desktop/src/agents_ws.rs"]
 kind = "plain"
 src = "New password saved for “{label}” in the {store}. Every session that uses it sends the new one from now on."
 files = ["apps/desktop/src/password_change.rs"]
+
+[msg.99ea7248a1e50acb]
+kind = "plain"
+src = "Edit quick command"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.99f17ab746a96a7f]
 kind = "plain"
@@ -12451,6 +12766,12 @@ kind = "plain"
 src = "Background tint"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.9d2e0aa5e532a7c7]
+kind = "plain"
+ctx = "session details"
+src = "Host"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.9d4ee6c21a24e768]
 kind = "plain"
 src = "Too many processes to say which are the busiest."
@@ -12649,6 +12970,12 @@ kind = "plain"
 src = "Only sessions on the built-in SSH engine can be used by agents."
 files = ["apps/desktop/src/agents_profiles.rs"]
 
+[msg.9fa96abf5164d3fb]
+kind = "button"
+ctx = "quick command"
+src = "Cancel"
+files = ["apps/desktop/src/quick_bar.rs", "apps/desktop/src/quick_editor.rs"]
+
 [msg.9fb09c28d6a2595d]
 kind = "plain"
 src = "There is no other terminal tab in this window to split with."
@@ -12709,6 +13036,11 @@ kind = "plain"
 ctx = "setting value"
 src = "On"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.a068bf7a8e52b6bf]
+kind = "plain"
+src = "New set…"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.a07f634861cba799]
 kind = "button"
@@ -12792,6 +13124,12 @@ files = ["apps/desktop/src/downloads.rs"]
 kind = "plain"
 src = "Keys typed while connecting were not sent: this session runs its remote command instead of the login shell, and it may ask for a password first."
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.a15726d895867dfc]
+kind = "plain"
+ctx = "send text to"
+src = "Current session"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.a174ce728d62f792]
 kind = "button"
@@ -12898,6 +13236,12 @@ kind = "plain"
 ctx = "reconnect bar"
 src = "Reconnecting automatically at {at}. Esc or Stop cancels."
 files = ["apps/desktop/src/auto_reconnect.rs"]
+
+[msg.a28206bceb487244]
+kind = "plain"
+ctx = "send text to"
+src = "Current tab group"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.a28420c4cdfe1dfe]
 kind = "plain"
@@ -13218,6 +13562,11 @@ kind = "plain"
 src = "Remove line {n}"
 files = ["apps/desktop/src/snippet_sheet.rs", "apps/desktop/src/terminal_view.rs"]
 
+[msg.a64bb80c3974aa79]
+kind = "plain"
+src = "Rename the command set"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.a64c155b9d5edfe1]
 kind = "plain"
 src = "folders aren't copied yet"
@@ -13303,6 +13652,12 @@ kind = "plain"
 ctx = "setting search words"
 src = "ssh config, openssh, imported hosts, hide group, sidebar"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.a747dfdef951aee8]
+kind = "button"
+ctx = "quick command"
+src = "Save"
+files = ["apps/desktop/src/quick_bar.rs", "apps/desktop/src/quick_editor.rs"]
 
 [msg.a74dba490568be63]
 kind = "plain"
@@ -13400,6 +13755,12 @@ kind = "plain"
 src_one = "Contains {n} character outside ASCII"
 src_other = "Contains {n} characters outside ASCII"
 files = ["apps/desktop/src/agent_tab_view.rs"]
+
+[msg.a87351cc4bd25d65]
+kind = "plain"
+ctx = "session details"
+src = "Edit session"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.a875355fd1b89c39]
 kind = "plain"
@@ -13596,6 +13957,11 @@ src_one = "ZMODEM: sent {n} file"
 src_other = "ZMODEM: sent {n} files"
 files = ["apps/desktop/src/zmodem_card.rs"]
 
+[msg.abf2faf2d85f4796]
+kind = "plain"
+src = "press Enter in the field, then Save in the session window"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.abfdb63aa5752a3f]
 kind = "plain"
 src = "While the tab is idle, moves the remote pointer one pixel and back at this interval so the remote doesn't lock or sign you out. No keys are sent. MyXterm tab only."
@@ -13725,6 +14091,12 @@ kind = "plain"
 src = "Import from WindTerm…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.ad8bd88a3a945137]
+kind = "plain"
+ctx = "quick command"
+src = "Edit…"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.ad90cdefa7a73231]
 kind = "plain"
 src = "“{name}” ({size})"
@@ -13806,6 +14178,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Couldn't list ports: {e}"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.ae32cf43891b4af9]
+kind = "plain"
+ctx = "quick command field"
+src = "Colour"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.ae45d86ef44c2d78]
 kind = "plain"
@@ -13893,10 +14271,22 @@ src_one = "Saved workspace “{name}” ({n} tab)."
 src_other = "Saved workspace “{name}” ({n} tabs)."
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.af539baf6cdc6ece]
+kind = "plain"
+ctx = "quick command field"
+src = "Command"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.af5ec0b1b7269ddc]
 kind = "plain"
 src = "Not accepted: repeating is not allowed for this host."
 files = ["apps/desktop/src/agent_tab_view.rs"]
+
+[msg.af73f56eaeb93744]
+kind = "plain"
+ctx = "quick command type"
+src = "MyXterm command"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.af8b0d83271005f4]
 kind = "plain"
@@ -14068,6 +14458,12 @@ ctx = "toast action"
 src = "Show"
 files = ["apps/desktop/src/toasts.rs"]
 
+[msg.b1708624db1f267c]
+kind = "plain"
+src_one = "{n} command is deleted with it."
+src_other = "{n} commands are deleted with it."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.b17d1737d1a81a0c]
 kind = "plain"
 src = "When Settings → Terminal tints backgrounds by environment, this session's follows its environment's colour. None keeps it plain. The environment plate and band stay either way."
@@ -14138,6 +14534,12 @@ files = ["apps/desktop/src/remote_desktop.rs"]
 kind = "plain"
 src = "Move divider left"
 files = ["apps/desktop/src/palette.rs"]
+
+[msg.b2f7ce2ae65362f6]
+kind = "plain"
+ctx = "quick command"
+src = "Duplicate"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.b3042b361b05ebc8]
 kind = "plain"
@@ -14661,6 +15063,12 @@ kind = "plain"
 src = "Any fixed-width font installed on this computer. JetBrains Mono is built in (ligatures off). On Windows, Consolas and Cascadia Mono are drawn for ClearType and often look sharper on a light background."
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.b8fb6a4c1ac92427]
+kind = "plain"
+ctx = "quick command field"
+src = "Program"
+files = ["apps/desktop/src/quick_editor.rs"]
+
 [msg.b8fc73e8e7201d81]
 kind = "plain"
 src = "As in Settings"
@@ -15023,6 +15431,11 @@ ctx = "short month"
 src = "Jan"
 files = ["apps/desktop/src/file_list.rs"]
 
+[msg.bd74e0c8f0a4cb7a]
+kind = "plain"
+src = "That's as many as fit."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.bd86f4dc80b8bfa0]
 kind = "plain"
 src = "(no answer before the timeout)"
@@ -15127,6 +15540,12 @@ files = ["apps/desktop/src/tab_menu.rs"]
 kind = "plain"
 src = "→ {path} (a number is added if it exists) · outside the app log folder"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.bee936643c7f5fe5]
+kind = "plain"
+ctx = "quick command field"
+src = "Description"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.beefd2ae7edf6501]
 kind = "safety"
@@ -15314,6 +15733,12 @@ files = ["apps/desktop/src/keys_view.rs"]
 kind = "plain"
 src = "Copy and paste with the mouse as in {source}?"
 files = ["apps/desktop/src/import_view.rs"]
+
+[msg.c0d036cd02fe8598]
+kind = "plain"
+ctx = "quick command field"
+src = "Send to"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.c0dce1f48964f7c9]
 kind = "plain"
@@ -15606,6 +16031,11 @@ kind = "plain"
 src = "Previous prompt"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.c3e842fc04a62682]
+kind = "plain"
+src = "There is nothing to do yet, or it is too long."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.c3f534d23fe4b04f]
 kind = "plain"
 src = "Your hosts will live here. Nothing leaves this machine."
@@ -15856,6 +16286,12 @@ kind = "plain"
 src = "mosh isn't installed. Install it with Homebrew (brew install mosh) or MacPorts (sudo port install mosh)."
 files = ["apps/desktop/src/connect.rs"]
 
+[msg.c7526fe52412e8dd]
+kind = "plain"
+ctx = "session details"
+src = "User name"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.c7592e79ac5a622c]
 kind = "plain"
 src = "The chain is consistent: {records} records in {files} files."
@@ -15884,6 +16320,12 @@ ctx = "text encoding"
 src = "Vietnamese"
 files = ["apps/desktop/src/import_view.rs"]
 
+[msg.c7c5ffd54f2467b7]
+kind = "plain"
+ctx = "text menu"
+src = "Copy all"
+files = ["apps/desktop/src/select_text.rs"]
+
 [msg.c7c747fa3fe74921]
 kind = "plain"
 src = "Terminal and files over SSH."
@@ -15899,6 +16341,11 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "plain"
 src = "Choose files for {host}"
 files = ["apps/desktop/src/web_tab.rs"]
+
+[msg.c7f5b661bf0fb084]
+kind = "plain"
+src = "Choose…"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.c7f811b0d58dc6db]
 kind = "plain"
@@ -16304,6 +16751,12 @@ kind = "plain"
 src = "Choose the SSH server that carries the tunnel."
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.cc8eaf0cbd64023c]
+kind = "plain"
+ctx = "session details"
+src = "Serial port"
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.ccb0c5147a80f69a]
 kind = "plain"
 src = "If the sign-in fails, nothing is changed."
@@ -16334,6 +16787,11 @@ files = ["apps/desktop/src/list_picker.rs"]
 kind = "plain"
 src = "Error: {m}"
 files = ["apps/desktop/src/nettools_view.rs"]
+
+[msg.ccf5e2a903faf8aa]
+kind = "plain"
+src = "Delete this set…"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.cd00c5ccbfd30bc6]
 kind = "safety"
@@ -16487,6 +16945,12 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "safety"
 src = "Not remembered: without NLA MyXterm can't tell whether the password was right."
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.cf5d25d95fc772da]
+kind = "plain"
+ctx = "quick command field"
+src = "Name"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.cf8dc871c98b5a41]
 kind = "plain"
@@ -17053,6 +17517,11 @@ files = ["apps/desktop/src/snippet_sheet.rs"]
 kind = "plain"
 src = "the archive has no myxterm.exe"
 files = ["apps/desktop/src/updates.rs"]
+
+[msg.d5fa4d833859c801]
+kind = "plain"
+src = "it is empty"
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.d60c549dd25bca78]
 kind = "plain"
@@ -17773,6 +18242,11 @@ kind = "plain"
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""
 files = ["apps/desktop/src/file_conn.rs"]
 
+[msg.dea81c02e783121e]
+kind = "plain"
+src = "Send text"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.deb67332a96fa100]
 kind = "plain"
 src = "This grant breaks a rule and was not saved: {why}"
@@ -17858,7 +18332,7 @@ files = ["apps/desktop/src/update_view.rs"]
 kind = "plain"
 ctx = "text field menu"
 src = "Copy"
-files = ["apps/desktop/src/text_input.rs"]
+files = ["apps/desktop/src/select_text.rs", "apps/desktop/src/text_input.rs"]
 
 [msg.dfbb3119700c92cc]
 kind = "plain"
@@ -18085,6 +18559,16 @@ files = ["apps/desktop/src/files_menu.rs"]
 kind = "plain"
 src = "Filter this tree"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.e24fd2aef9400ede]
+kind = "plain"
+src = "Choose a command"
+files = ["apps/desktop/src/quick_editor.rs"]
+
+[msg.e258643e011e4720]
+kind = "plain"
+src = "There is no session to send this to."
+files = ["apps/desktop/src/quick_bar.rs"]
 
 [msg.e26d464645793a8d]
 kind = "plain"
@@ -18629,6 +19113,11 @@ ctx = "tab menu"
 src = "Disconnect"
 files = ["apps/desktop/src/tab_menu.rs"]
 
+[msg.e80509d57175e3bc]
+kind = "plain"
+src = "This set was renamed or deleted in another MyXterm."
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.e80a15b2635e3291]
 kind = "plain"
 src = "SSH that survives roaming and sleep (needs mosh on both ends)."
@@ -18809,6 +19298,12 @@ ctx = "drag out notice"
 src = "Dragging files out of MyXterm isn't supported on Windows yet."
 files = ["apps/desktop/src/drag_out.rs"]
 
+[msg.e9b54c6d08d9cdab]
+kind = "plain"
+ctx = "send text to"
+src = "Connected sessions"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.e9c5950b3d198e50]
 kind = "plain"
 src_one = "{n} item"
@@ -18950,6 +19445,11 @@ files = ["apps/desktop/src/cold.rs"]
 kind = "plain"
 src = "The Flatpak build can't be started by an agent program yet: use another MyXterm package for agents."
 files = ["apps/desktop/src/agents_page.rs"]
+
+[msg.eb41293e8b9fdd31]
+kind = "plain"
+src = "Read each time the button is pressed. A shell takes it like a paste: press Enter to run it."
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.eb4632e5de5e886b]
 kind = "safety"
@@ -19683,6 +20183,12 @@ kind = "plain"
 src = "Trusted X11"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.f41661ab6d882c92]
+kind = "plain"
+src_one = "Send this to {n} session?"
+src_other = "Send this to {n} sessions?"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.f42ae503e349303a]
 kind = "plain"
 src = "Can't log this pane: output of local shells can't be logged on this platform yet."
@@ -19904,6 +20410,11 @@ src_one = "{n} hidden item"
 src_other = "{n} hidden items"
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.f6cbad9efc38758b]
+kind = "plain"
+src = "Rename this set…"
+files = ["apps/desktop/src/quick_bar.rs"]
+
 [msg.f6d635c8a01b35e4]
 kind = "plain"
 src = "unclosed {ch} in the proxy command"
@@ -20085,6 +20596,12 @@ kind = "plain"
 ctx = "tab menu"
 src = "{label} · failed: {e}"
 files = ["apps/desktop/src/session_forwards.rs"]
+
+[msg.f8cd046267b9e5b1]
+kind = "plain"
+ctx = "session details"
+src = "Description"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.f8e24fc872c4d898]
 kind = "plain"
@@ -20302,6 +20819,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "safety"
 src = '"{name}" is a PROD session. Open it again to launch the {protocol} client to {address}.'
 files = ["apps/desktop/src/remote_desktop.rs"]
+
+[msg.fb30f7e8d469729e]
+kind = "plain"
+src_one = "{n} item selected"
+src_other = "{n} items selected"
+files = ["apps/desktop/src/session_details.rs"]
 
 [msg.fb40117a2c73c818]
 kind = "plain"
@@ -20675,6 +21198,11 @@ kind = "plain"
 src = "Presets"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.ff5f182d2ab9a54a]
+kind = "plain"
+src = "Changed the details of {name}."
+files = ["apps/desktop/src/session_details.rs"]
+
 [msg.ff684617be458fb1]
 kind = "plain"
 src = "name can't be used on the remote"
@@ -20700,6 +21228,12 @@ kind = "plain"
 ctx = "files menu"
 src = "New folder…"
 files = ["apps/desktop/src/files_menu.rs"]
+
+[msg.ffe958cbf87b5c6a]
+kind = "plain"
+ctx = "quick command type"
+src = "Send text file"
+files = ["apps/desktop/src/quick_editor.rs"]
 
 [msg.ffe98228b53d4315]
 kind = "safety"
