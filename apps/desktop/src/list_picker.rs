@@ -79,6 +79,7 @@ pub struct ListPicker {
     /// Where a remove button was pressed: another click on that spot isn't for the row that is there by then.
     pressed_at: Option<gpui::Point<gpui::Pixels>>,
     scroll: UniformListScrollHandle,
+    width: f32,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -170,6 +171,7 @@ impl ListPicker {
             enter_down: false,
             pressed_at: None,
             scroll: UniformListScrollHandle::new(),
+            width: WIDTH,
             focus: cx.focus_handle(),
             _subs: subs,
         };
@@ -199,6 +201,17 @@ impl ListPicker {
             self.highlight = Some(pos);
         }
         cx.notify();
+    }
+
+    /// Wider than [`WIDTH`], for long rows.
+    pub fn wide(mut self, width: f32) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// Whether the keyboard is in the list (a click elsewhere has taken it by the time the list closes).
+    pub fn has_focus(&self, window: &Window, cx: &App) -> bool {
+        self.focus.contains_focused(window, cx)
     }
 
     pub fn set_status(&mut self, status: Option<SharedString>, cx: &mut Context<Self>) {
@@ -517,8 +530,8 @@ impl Render for ListPicker {
             ))
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PickerEvent::Dismissed)))
             .occlude()
-            .w(px(WIDTH))
-            .max_w(px(WIDTH))
+            .w(px(self.width))
+            .max_w(px(self.width))
             .p(px(6.0))
             .flex()
             .flex_col()

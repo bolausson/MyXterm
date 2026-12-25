@@ -7,6 +7,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 ## [Unreleased]
 
 ### Added
+- **Folder choice in the session window (SESS-124)**: the folder is now under the session name instead of on the Bookmark page, with a searchable list of all folders. A new session goes to the folder that is highlighted in the sidebar, or to the folder of the highlighted session.
 - **Quick commands (AUTO-001)**: View > **Quick commands** shows a row of buttons above the status bar. A button sends a text or a text file to the sessions you choose, runs one of MyXterm's own commands, or starts a program. Commands come in sets; a right click on a button edits, duplicates or deletes it, and dragging moves it. Sending to PROD sessions always asks first.
 - **Send text to several sessions (AUTO-102)**: View > **Send text** shows a line whose text goes to the current session, all sessions in the window or in all windows, the visible ones or the connected ones.
 - **Text can be selected and copied (APP-130)**: on the pages (About, Settings, SSH keys, network tools, tunnels, credentials, updates, results of Run on hosts, workspaces), and in questions, notifications, warnings, errors and sign-in cards. Drag over them (also over several lines), double-click a word, a host or a fingerprint, then Ctrl+C or right-click > Copy. In a question Ctrl+C without a selection copies the whole message. After copying, Ctrl+C belongs to the terminal again. With Settings > Terminal > "Copy on select", marking with the mouse copies here, too.
