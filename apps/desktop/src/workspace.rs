@@ -12,7 +12,7 @@ use crate::multi_input::{self, Broadcast, Guard, Member, Why};
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
 use crate::select_text::page_text;
-use crate::session_editor::{EditorEvent, SessionEditor};
+use crate::session_editor::{EditorEvent, SessionEditor, Typed};
 use crate::session_icons::Glyph;
 use crate::splits::Splits;
 use crate::terminal_view::{Identity, PaneAction, TerminalEvent, TerminalView};
@@ -1176,6 +1176,23 @@ fn saved_password_of(e: &Entry) -> Option<crate::terminal_view::SavedPassword> {
             host,
         },
     )
+}
+
+/// Whom a password typed for session `e` is for: the user name and the server that a sign-in names. `by_ssh` is what
+/// system OpenSSH answers, which has ~/.ssh/config.
+fn signs_in_as(e: &Entry, by_ssh: Option<(String, String)>) -> (Option<String>, String) {
+    // The session's login so far gives its user name to a session without one, as in `target_of`.
+    let named = e.user.clone().or_else(|| {
+        let login = crate::vault_io::cached(e.credential.as_deref()?)?;
+        login.username
+    });
+    if let Some((user, host)) = by_ssh {
+        return (named.or(Some(user)), host);
+    }
+    // Without a name the built-in SSH engine signs in as the user of this computer.
+    let builtin = e.kind == Kind::Ssh && e.ssh.engine == myxterm_sessions::Engine::Builtin;
+    let me = || connect::local_user().filter(|_| builtin);
+    (named.or_else(me), e.host.trim().to_string())
 }
 
 fn target_of(e: &Entry) -> Result<SshTarget, String> {
@@ -9831,6 +9848,11 @@ impl Workspace {
         let log_settings = self.log_settings.clone();
         let vnc_tab_possible = self.vnc_client == crate::app_settings::VncClient::Builtin
             && myxterm_vnc::engine_path().is_some();
+        let rdp_as_set = Entry {
+            kind: Kind::Rdp,
+            ..Entry::default()
+        };
+        let rdp_tab = self.rdp_in_tab(&rdp_as_set) != RdpOpen::SystemClient;
         let consent = self.forward_consent.clone();
         let agents_on = self.agents_enabled;
         let editor = cx.new(|cx| {
@@ -9839,6 +9861,7 @@ impl Workspace {
             ed.set_tunnel_hosts(ssh_hosts, cx);
             ed.set_app_log(log_settings);
             ed.set_vnc_tab_possible(vnc_tab_possible);
+            ed.set_rdp_tab(rdp_tab);
             ed.set_agent_notes_allowed(cfg!(feature = "agents") && agents_on);
             ed.set_forward_consent(&consent);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
@@ -9849,47 +9872,14 @@ impl Workspace {
         let sub = self.hub_subscribe(
             &editor,
             cx,
-            |ws, _, ev: &EditorEvent, window, cx| match ev {
+            |ws, ed, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
                 EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
                     let entry = (**entry).clone();
-                    let Some(store) = ws.store.as_mut() else {
-                        return;
-                    };
-                    let result = if entry.id.is_empty() {
-                        store.add(entry.clone())
-                    } else {
-                        store.update(entry.clone()).map(|_| entry.id.clone())
-                    };
-                    match result {
-                        Ok(id) => {
-                            // Issue #335: network listeners ticked in the editor are allowed on this machine only.
-                            if ws.forward_consent.set_session(&id, &entry.ssh.forwards)
-                                && let Err(e) = ws.forward_consent.save()
-                            {
-                                ws.banner = Some(tr!(
-                                    "Couldn't record the network forwards on this computer: {e}",
-                                    e = e
-                                ));
-                            }
-                            ws.selected = Some(id.clone());
-                            if entry.id.is_empty() {
-                                ws.show_folder(&entry.folder);
-                            }
-                            if entry.credential.is_some() {
-                                // "used by N sessions" on the sign-in cards stays right.
-                                ws.credential_usage();
-                            }
-                            ws.close_editor(window, cx);
-                            if *connect && let Some(e) = ws.entry_by_id(&id).cloned() {
-                                ws.open_entry(&e, false, window, cx);
-                            }
-                        }
-                        Err(e) => {
-                            ws.banner = Some(tr!("Couldn't save the session: {e}", e = e));
-                            cx.notify();
-                        }
+                    match ed.read(cx).other_users_login(cx) {
+                        Some(login) => ws.ask_same_password(entry, *connect, login, window, cx),
+                        None => ws.save_edited(entry, *connect, None, window, cx),
                     }
                 }
             },
@@ -9897,6 +9887,216 @@ impl Workspace {
         self._subs.push(sub);
         self.editor = Some(editor);
         cx.notify();
+    }
+
+    /// Saves what the editor has. `same`: the login whose password the session's user has, too.
+    fn save_edited(
+        &mut self,
+        entry: Entry,
+        connect: bool,
+        same: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.store.as_mut() else {
+            return;
+        };
+        let result = if entry.id.is_empty() {
+            store.add(entry.clone())
+        } else {
+            store.update(entry.clone()).map(|_| entry.id.clone())
+        };
+        match result {
+            Ok(id) => {
+                // Issue #335: network listeners ticked in the editor are allowed on this machine only.
+                if self.forward_consent.set_session(&id, &entry.ssh.forwards)
+                    && let Err(e) = self.forward_consent.save()
+                {
+                    self.banner = Some(tr!(
+                        "Couldn't record the network forwards on this computer: {e}",
+                        e = e
+                    ));
+                }
+                self.selected = Some(id.clone());
+                if entry.id.is_empty() {
+                    self.show_folder(&entry.folder);
+                }
+                if entry.credential.is_some() {
+                    // "used by N sessions" on the sign-in cards stays right.
+                    self.credential_usage();
+                }
+                let ed = self.editor.clone();
+                let typed = same
+                    .map(Typed::SameAs)
+                    .or_else(|| ed?.update(cx, |ed, cx| ed.take_typed(cx)));
+                self.close_editor(window, cx);
+                if let Some(typed) = typed {
+                    self.store_typed(id, typed, connect, window, cx);
+                } else if connect && let Some(e) = self.entry_by_id(&id).cloned() {
+                    self.open_entry(&e, false, window, cx);
+                }
+            }
+            Err(e) => {
+                self.banner = Some(tr!("Couldn't save the session: {e}", e = e));
+                cx.notify();
+            }
+        }
+    }
+
+    /// The user name was changed, and the saved password is the former user's: "Save" asks what becomes of it.
+    fn ask_same_password(
+        &mut self,
+        entry: Entry,
+        connect: bool,
+        (login, whose, user): (String, String, String),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let prod = myxterm_sessions::is_prod_tag(entry.environment.as_deref());
+        let confirm = sidebar_tree::Confirm {
+            title: tr!("Use the same password for {user}?", user = user),
+            lines: vec![tr!(
+                "This session's saved password is for {whose}.",
+                whose = whose
+            )],
+            prod: usize::from(prod),
+            button: tr!("Keep the same password").into(),
+            alt: Some(tr!("Ask when connecting").into()),
+            action: sidebar_tree::ConfirmAction::SamePassword {
+                entry: Box::new(entry),
+                connect,
+                login,
+            },
+            at: match prod {
+                true => sidebar_tree::Stop::Cancel,
+                false => sidebar_tree::Stop::Confirm,
+            },
+        };
+        self.ask(confirm, window, cx);
+    }
+
+    /// The answer to [`Self::ask_same_password`].
+    fn save_with_password(
+        &mut self,
+        mut entry: Entry,
+        connect: bool,
+        login: String,
+        answer: sidebar_tree::Stop,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match answer {
+            sidebar_tree::Stop::Cancel => {
+                if let Some(ed) = self.editor.clone() {
+                    ed.update(cx, |ed, cx| ed.focus_user(window, cx));
+                }
+            }
+            sidebar_tree::Stop::Alt => {
+                entry.credential = None;
+                self.save_edited(entry, connect, None, window, cx);
+            }
+            sidebar_tree::Stop::Confirm => {
+                self.save_edited(entry, connect, Some(login), window, cx)
+            }
+        }
+    }
+
+    /// Stores a password that was typed in the editor of saved session `id`, on the vault thread. After that the session
+    /// is opened, if `connect`.
+    fn store_typed(
+        &mut self,
+        id: String,
+        typed: Typed,
+        connect: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(e) = self.entry_by_id(&id) else {
+            return;
+        };
+        let store = crate::credentials_view::store_name();
+        let new = !matches!(typed, Typed::Change { .. });
+        let signs_in = |e: &Entry| {
+            let to = (e.kind, e.host.clone(), e.port);
+            (to, e.user.clone(), e.credential.clone())
+        };
+        let saved = Some(signs_in(e));
+        // Nothing else signs in with it: then it can become this user's.
+        let proxy = e.ssh.proxy.as_ref().and_then(|p| p.credential.clone());
+        let usage = self.credential_usage();
+        let alone = |l: &String| usage.get(l) == Some(&1) && proxy.as_ref() != Some(l);
+        let e = e.clone();
+        type Job = Box<dyn FnOnce() -> Result<(String, String), String> + Send>;
+        let job: Job = match typed {
+            Typed::New(secret) => Box::new(move || {
+                let (user, host) = signs_in_as(&e, crate::ssh_tab::named_by_ssh(&e));
+                crate::password_change::add_blocking(&e, secret, user.as_deref(), &host)
+            }),
+            Typed::SameAs(login) => {
+                let alone = alone(&login);
+                Box::new(move || {
+                    let (user, host) = signs_in_as(&e, crate::ssh_tab::named_by_ssh(&e));
+                    let user = user.as_deref();
+                    crate::password_change::same_for_blocking(&e, &login, alone, user, &host)
+                })
+            }
+            Typed::Change { id, label, secret } => Box::new(move || {
+                crate::password_change::rotate_blocking(&id, &secret).map(|()| (id, label))
+            }),
+        };
+        crate::password_change::run_job(
+            window,
+            cx,
+            job,
+            move |ws: &mut Self, cx| {
+                ws.banner = Some(crate::vault_io::slow_text(store));
+                cx.notify();
+            },
+            move |ws, stored, window, cx| {
+                // Only what `slow` said.
+                ws.banner.take_if(|b| *b == crate::vault_io::slow_text(store));
+                let stored = match stored {
+                    Ok((_, label)) if new && ws.entry_by_id(&id).map(signs_in) != saved => {
+                        // It was edited again before the store was done: that counts.
+                        ws.banner = Some(tr!(
+                            "The password was saved as \u{201c}{label}\u{201d}, but the session was changed meanwhile and doesn't use it.",
+                            label = label
+                        ));
+                        false
+                    }
+                    Ok((login, label)) if new => {
+                        ws.assign_remembered(&id, &login, &label, cx);
+                        true
+                    }
+                    Ok((_, label)) => {
+                        ws.info = Some(crate::password_change::saved_text(&label, store));
+                        ws.credentials_changed(cx);
+                        true
+                    }
+                    Err(e) if new => {
+                        ws.banner = Some(tr!(
+                            "The session is saved, but its password isn't, so it is asked for when you connect: {e}",
+                            e = e
+                        ));
+                        // It asks.
+                        true
+                    }
+                    Err(e) => {
+                        ws.banner = Some(tr!(
+                            "The session is saved, but not the new password, so the old one is still stored: {e}",
+                            e = e
+                        ));
+                        // It would sign in with the old one, maybe at another server now.
+                        false
+                    }
+                };
+                if connect && stored && let Some(e) = ws.entry_by_id(&id).cloned() {
+                    ws.open_entry(&e, false, window, cx);
+                }
+                cx.notify();
+            },
+        )
+        .detach();
     }
 
     fn toggle_favorite(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -14283,6 +14483,703 @@ fn close_setting_hint() -> &'static str {
     )
 }
 
+/// VAULT-101: a password that is typed in the session editor, in the real window. A throw-away profile, and the passwords
+/// are in memory only.
+#[cfg(test)]
+mod password_field_ui_tests {
+    use super::hosts_ui_tests::in_profile_with;
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use myxterm_vault::{Credential, Secret};
+
+    fn alone(name: &str) {
+        let name = format!("workspace::password_field_ui_tests::{name}");
+        in_profile_with(&name, &[("MYXTERM_DEMO", "1")]);
+    }
+
+    fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still waiting");
+    }
+
+    fn start(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+        let demo = std::env::var_os("MYXTERM_DEMO").is_some();
+        assert!(demo, "never the real store");
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        cx.run_until_parked();
+        (ws, cx)
+    }
+
+    fn editor(
+        ws: &Entity<Workspace>,
+        id: Option<&str>,
+        cx: &mut VisualTestContext,
+    ) -> Entity<SessionEditor> {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_editor(id.map(str::to_string), Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| ws.editor.clone())
+            .expect("the editor")
+    }
+
+    /// The saved session with this host and port 1, which refuses at once.
+    fn session(ws: &Entity<Workspace>, host: &str, cx: &mut VisualTestContext) -> Option<Entry> {
+        ws.read_with(cx, |ws, _| {
+            let all = ws.store.as_ref().expect("store").entries();
+            let its = |e: &&Entry| e.host == host && e.port == Some(1);
+            all.iter().find(its).cloned()
+        })
+    }
+
+    /// Open tabs, whether the editor is open, and what the banner says.
+    fn shown(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> (usize, bool, String) {
+        ws.read_with(cx, |ws, _| {
+            let banner = ws.banner.clone().unwrap_or_default();
+            (ws.tabs.len(), ws.editor.is_some(), banner)
+        })
+    }
+
+    fn password(login: &str) -> String {
+        password_at(login, "127.0.0.1")
+    }
+
+    fn password_at(login: &str, host: &str) -> String {
+        let store = crate::credentials_view::open_store().expect("store");
+        let released = store.release_for_host(login, host);
+        let secret = released.expect("released").secret;
+        String::from_utf8(secret.expose().to_vec()).expect("text")
+    }
+
+    #[test]
+    fn a_typed_password_is_stored_for_its_session() {
+        alone("new_password");
+    }
+
+    /// Save & connect saves the session first, then the password, then connects.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_typed_password_is_stored_for_its_session"]
+    fn new_password(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let before = shown(&ws, cx).0;
+        // The store takes its time, like a keyring that has to be unlocked. The session doesn't wait for it.
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, None, cx);
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.1", "ops", cx);
+            ed.password_for_new_session("pw-typed", cx);
+            ed.save_for_test_and_connect(cx);
+        });
+        cx.run_until_parked();
+        let e = session(&ws, "127.0.0.1", cx).expect("saved");
+        assert_eq!(e.credential, None);
+        assert_eq!(shown(&ws, cx), (before, false, String::new()));
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).0 > before);
+        let e = session(&ws, "127.0.0.1", cx).expect("saved");
+        let login = e.credential.expect("its login");
+        assert_eq!(password(&login), "pw-typed");
+        let store = crate::credentials_view::open_store().expect("store");
+        let its = store.details(&login).expect("its record");
+        assert_eq!(its.username.as_deref(), Some("ops"));
+        assert_eq!(its.hosts, ["127.0.0.1"], "for this server only");
+        assert_eq!(store.get(&login).expect("row").label, "ops@127.0.0.1:1");
+        // In no file, and not in the form either: that opens with the login now.
+        let profile = std::env::var_os("HOME").expect("the throw-away profile");
+        let demo = std::env::temp_dir().join(format!("myxterm-demo-{}", std::process::id()));
+        let mut dirs = vec![std::path::PathBuf::from(profile), demo];
+        let mut files = 0;
+        while let Some(d) = dirs.pop() {
+            for f in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                match f.path().is_dir() {
+                    true => dirs.push(f.path()),
+                    false => {
+                        let text = std::fs::read(f.path()).unwrap_or_default();
+                        let text = String::from_utf8_lossy(&text);
+                        assert!(!text.contains("pw-typed"), "{:?}", f.path());
+                        files += 1;
+                    }
+                }
+            }
+        }
+        assert!(files > 0);
+
+        // It can't be stored: the session is there, and asks when it connects.
+        let id = ws.update(cx, |ws, _| {
+            let e = Entry {
+                host: "not*one".into(),
+                port: Some(1),
+                ..Entry::default()
+            };
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            let typed = Typed::New(Secret::from_slice(b"pw-lost"));
+            ws.store_typed(id, typed, false, window, cx)
+        });
+        until(cx, |cx| !shown(&ws, cx).2.is_empty());
+        let says = shown(&ws, cx).2;
+        assert!(says.contains("its password isn't"), "{says}");
+        let e = session(&ws, "not*one", cx).expect("still there");
+        assert_eq!(e.credential, None);
+    }
+
+    #[test]
+    fn another_user_gets_a_login_of_its_own() {
+        alone("other_user");
+    }
+
+    /// The session has the login of ops, and root is typed as its user: the password field is there again, and Save gives the
+    /// session a login for root. The one of ops stays as it is, for the other sessions that use it.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by another_user_gets_a_login_of_its_own"]
+    fn other_user(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("own", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        // As after a start of the program: nothing has read the login yet.
+        crate::vault_io::forget_details(&login);
+        let e = Entry {
+            host: "127.0.0.1".into(),
+            port: Some(1),
+            user: Some("ops".into()),
+            kind: Kind::Ssh,
+            credential: Some(login.clone()),
+            ..Entry::default()
+        };
+        let id = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        let ed = editor(&ws, Some(&id), cx);
+        // SSH tells capitals apart.
+        for (user, shows) in [
+            ("root", true),
+            ("ops", false),
+            ("", false),
+            ("OPS", true),
+            ("root", true),
+        ] {
+            ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", user, cx));
+            until(cx, |_| crate::vault_io::is_cached(&login));
+            cx.run_until_parked();
+            let has = ed.read_with(cx, |ed, cx| ed.has_password_field(cx));
+            assert_eq!(has, shows, "{user:?}");
+        }
+        ed.update(cx, |ed, cx| ed.password_for_new_session("pw-root", cx));
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let its = |cx: &mut VisualTestContext| {
+            let e = session(&ws, "127.0.0.1", cx).expect("saved");
+            e.credential.expect("a login")
+        };
+        until(cx, |cx| its(cx) != login);
+        let new = its(cx);
+        assert_eq!(
+            (password(&new), password(&login)),
+            ("pw-root".into(), "pw-ops".into())
+        );
+        let store = crate::credentials_view::open_store().expect("store");
+        assert_eq!(store.get(&new).expect("row").label, "root@127.0.0.1:1");
+        // A Windows account is written in several ways.
+        let mut c = Credential::new("ann", myxterm_vault::Kind::Password);
+        c.username = Some("CORP\\ann".into());
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let anns = store.add(c, &Secret::from_slice(b"pw-ann")).expect("added");
+        crate::vault_io::forget_details(&anns);
+        let pc = Entry {
+            host: "192.0.2.10".into(),
+            kind: Kind::Rdp,
+            credential: Some(anns.clone()),
+            // In a tab, also where no RDP engine is installed.
+            desktop: myxterm_sessions::DesktopOptions {
+                embed: Some(true),
+                ..Default::default()
+            },
+            ..Entry::default()
+        };
+        let pc = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(pc).expect("added")
+        });
+        let ed = editor(&ws, Some(&pc), cx);
+        for (user, shows) in [
+            ("bob", true),
+            ("Ann", false),
+            ("ann@corp.example", false),
+            ("corp\\ANN", false),
+            ("OTHER\\ann", true),
+        ] {
+            ed.update(cx, |ed, cx| ed.fill_for_test("192.0.2.10", user, cx));
+            until(cx, |_| crate::vault_io::is_cached(&anns));
+            cx.run_until_parked();
+            let has = ed.read_with(cx, |ed, cx| ed.has_password_field(cx));
+            assert_eq!(has, shows, "{user:?}");
+        }
+        // One more session for that server gets one more login, with a name of its own.
+        let ed = editor(&ws, None, cx);
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.1", "root", cx);
+            ed.password_for_new_session("pw-again", cx);
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        until(cx, |_| {
+            let store = crate::credentials_view::open_store().expect("store");
+            let again =
+                |c: &&myxterm_vault::credentials::IndexEntry| c.label == "root@127.0.0.1:1 (2)";
+            store.list().iter().any(|c| again(&c))
+        });
+    }
+
+    #[test]
+    fn save_asks_if_the_new_user_has_the_same_password() {
+        alone("same_password");
+    }
+
+    /// The user name of a session with a saved login is changed and no password typed: Save asks, and nothing is saved before
+    /// the answer. A login that another session uses stays as it is; one that nobody else uses gets the new name.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_asks_if_the_new_user_has_the_same_password"]
+    fn same_password(cx: &mut TestAppContext) {
+        use sidebar_tree::Stop;
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let ops = store.add(c, &Secret::from_slice(b"pw-1")).expect("added");
+        let mut ids = Vec::new();
+        for name in ["one", "two"] {
+            let e = Entry {
+                name: name.into(),
+                host: "127.0.0.1".into(),
+                port: Some(1),
+                user: Some("ops".into()),
+                kind: Kind::Ssh,
+                credential: Some(ops.clone()),
+                ..Entry::default()
+            };
+            ids.push(ws.update(cx, |ws, _| {
+                ws.store.as_mut().expect("store").add(e).expect("added")
+            }));
+        }
+        let saved = |id: &str, cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(id).cloned());
+            let e = e.expect("the session");
+            (e.user.unwrap_or_default(), e.credential)
+        };
+        let change = |id: &str, user: &str, cx: &mut VisualTestContext| {
+            let ed = editor(&ws, Some(id), cx);
+            ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", user, cx));
+            until(cx, |cx| {
+                ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+            });
+            ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+            cx.run_until_parked();
+        };
+        let asks = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                let c = ws.tree.confirm.as_ref()?;
+                Some((c.title.clone(), c.lines.join(" "), ws.editor.is_some()))
+            })
+        };
+        let answer = |stop: Stop, cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| ws.close_confirm(stop, window, cx));
+            cx.run_until_parked();
+        };
+        change(&ids[0], "root", cx);
+        let (title, line, open) = asks(cx).expect("it asks");
+        assert!(
+            title.contains("root") && line.contains("ops") && open,
+            "{title} {line}"
+        );
+        assert_eq!(saved(&ids[0], cx).0, "ops", "nothing is saved yet");
+        answer(Stop::Cancel, cx);
+        assert_eq!(saved(&ids[0], cx).0, "ops");
+        let ed = ws
+            .read_with(cx, |ws, _| ws.editor.clone())
+            .expect("back in the form");
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        answer(Stop::Confirm, cx);
+        until(cx, |cx| saved(&ids[0], cx).1.as_ref() != Some(&ops));
+        let (user, login) = saved(&ids[0], cx);
+        let login = login.expect("a login");
+        assert_eq!((user.as_str(), password(&login).as_str()), ("root", "pw-1"));
+        let details = |id: &String| {
+            let store = crate::credentials_view::open_store().expect("store");
+            let c = store.details(id).expect("details");
+            (c.username.unwrap_or_default(), c.label)
+        };
+        let is = |user: &str, label: &str| (user.to_string(), label.to_string());
+        assert_eq!(details(&login), is("root", "root@127.0.0.1:1"));
+        assert_eq!(
+            details(&ops),
+            is("ops", "ops@127.0.0.1:1"),
+            "session two uses it"
+        );
+        // Now only session two does. The server refused it for ops, maybe that is why.
+        crate::ssh_tab::mark_rejected(&ops);
+        change(&ids[1], "admin", cx);
+        answer(Stop::Confirm, cx);
+        // The name is written first, then the list with the label.
+        until(cx, |_| details(&ops) == is("admin", "admin@127.0.0.1:1"));
+        cx.run_until_parked();
+        assert_eq!(password(&ops), "pw-1");
+        assert_eq!(saved(&ids[1], cx), ("admin".to_string(), Some(ops.clone())));
+        // It can be right for admin.
+        until(cx, |_| !crate::ssh_tab::is_rejected(&ops));
+        // A login for many servers belongs to more than this session.
+        let mut c = Credential::new("Datacenter", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.*".into(), "10.*".into()];
+        c.require_presence = true;
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let many = store
+            .add(c, &Secret::from_slice(b"pw-many"))
+            .expect("added");
+        let e = Entry {
+            name: "three".into(),
+            host: "127.0.0.1".into(),
+            port: Some(1),
+            user: Some("ops".into()),
+            kind: Kind::Ssh,
+            credential: Some(many.clone()),
+            ..Entry::default()
+        };
+        let three = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        change(&three, "root", cx);
+        answer(Stop::Confirm, cx);
+        until(cx, |cx| saved(&three, cx).1.as_ref() != Some(&many));
+        assert_eq!(details(&many), is("ops", "Datacenter"));
+        let new = saved(&three, cx).1.expect("a login");
+        let store = crate::credentials_view::open_store().expect("store");
+        let c = store.details(&new).expect("details");
+        assert!(c.require_presence && c.hosts == ["127.0.0.1"], "{c:?}");
+        assert_eq!(c.label, "root@127.0.0.1:1 (2)");
+        // A label that MyXterm made goes along, also with a number and with ssh's name of the server; the user's own stays.
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let e = Entry {
+            host: "DB.Example".into(),
+            user: Some("root".into()),
+            kind: Kind::Ssh,
+            ..Entry::default()
+        };
+        for (old, new) in [
+            ("ops@DB.Example (3)", "root@DB.Example"),
+            ("ops@db.example", "root@DB.Example (2)"),
+            ("ops@db.example (old)", "ops@db.example (old)"),
+        ] {
+            let mut c = Credential::new(old, myxterm_vault::Kind::Password);
+            c.username = Some("ops".into());
+            c.hosts = vec!["db.example".into()];
+            let id = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+            let user = Some("root");
+            let same = crate::password_change::same_for_blocking(&e, &id, true, user, "db.example");
+            assert_eq!(same.expect("renamed"), (id, new.to_string()));
+            store = crate::credentials_view::open_store().expect("store");
+        }
+        // On PROD the answer starts on Cancel.
+        ws.update_in(cx, |ws, window, cx| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            e.environment = Some("prod".into());
+            let login = (ops.clone(), "admin".into(), "eve".into());
+            ws.ask_same_password(e, false, login, window, cx);
+            let at = ws.tree.confirm.as_ref().map(|c| c.at);
+            assert_eq!(at, Some(Stop::Cancel));
+        });
+        answer(Stop::Cancel, cx);
+        // "Ask when connecting": saved without a login. Not even a store that is still busy gives it one.
+        change(&ids[1], "bob", cx);
+        answer(Stop::Confirm, cx);
+        ws.update(cx, |ws, _| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            (e.user, e.credential) = (Some("zoe".into()), None);
+            ws.store
+                .as_mut()
+                .expect("store")
+                .update(e)
+                .expect("changed");
+        });
+        until(cx, |_| details(&ops) == is("bob", "bob@127.0.0.1:1"));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        cx.run_until_parked();
+        assert_eq!(saved(&ids[1], cx), ("zoe".to_string(), None));
+        ws.update(cx, |ws, _| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            (e.user, e.credential) = (Some("bob".into()), Some(ops.clone()));
+            ws.store
+                .as_mut()
+                .expect("store")
+                .update(e)
+                .expect("changed");
+        });
+        change(&ids[1], "eve", cx);
+        answer(Stop::Alt, cx);
+        assert_eq!(saved(&ids[1], cx), ("eve".to_string(), None));
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_none()));
+    }
+
+    #[test]
+    fn a_copy_for_another_server_gets_a_login_of_its_own() {
+        alone("other_server");
+    }
+
+    /// A copy of a session is made for another server, with the login of the first one: that server's password must not be
+    /// replaced by the new one.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_copy_for_another_server_gets_a_login_of_its_own"]
+    fn other_server(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.username = Some("root".into());
+        c.hosts = vec!["192.0.2.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let first = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+        crate::vault_io::forget_details(&first);
+        let copy = Entry {
+            host: "192.0.2.1".into(),
+            port: Some(1),
+            kind: Kind::Ssh,
+            credential: Some(first.clone()),
+            ..Entry::default()
+        };
+        let copy = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(copy).expect("added")
+        });
+        let ed = editor(&ws, Some(&copy), cx);
+        // The login gives the user name.
+        ed.update(cx, |ed, cx| ed.fill_for_test("192.0.2.2", "", cx));
+        until(cx, |_| crate::vault_io::is_cached(&first));
+        cx.run_until_parked();
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+        // "Change password..." would change the login of the first server.
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-two", "pw-two"], window, cx)
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        cx.run_until_parked();
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(says.contains("another user or server"), "{says}");
+        assert_eq!(password_at(&first, "192.0.2.1"), "pw-one");
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["", ""], window, cx);
+            ed.password_for_new_session("pw-two", cx);
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let its = |cx: &mut VisualTestContext| {
+            let e = session(&ws, "192.0.2.2", cx)?;
+            e.credential.filter(|c| *c != first)
+        };
+        until(cx, |cx| its(cx).is_some());
+        let second = its(cx).expect("a login");
+        assert_eq!(
+            (
+                password_at(&first, "192.0.2.1"),
+                password_at(&second, "192.0.2.2")
+            ),
+            ("pw-one".into(), "pw-two".into())
+        );
+        crate::vault_io::read_details_blocking(std::slice::from_ref(&second)).expect("read");
+        let c = crate::vault_io::cached(&second).expect("details");
+        assert_eq!(
+            (c.username.as_deref(), c.hosts),
+            (Some("root"), vec!["192.0.2.2".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_copy_saved_before_keeps_its_hands_off_the_first_login() {
+        alone("saved_copy");
+    }
+
+    /// The copy was saved for the second server, but still has the login of the first one: "Change password..." must not
+    /// change that, neither with Save nor with "Save new password".
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_copy_saved_before_keeps_its_hands_off_the_first_login"]
+    fn saved_copy(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.username = Some("root".into());
+        c.hosts = vec!["192.0.2.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let first = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+        crate::vault_io::forget_details(&first);
+        let mut ids = Vec::new();
+        for host in ["192.0.2.1", "192.0.2.2"] {
+            let e = Entry {
+                host: host.into(),
+                port: Some(1),
+                kind: Kind::Ssh,
+                credential: Some(first.clone()),
+                ..Entry::default()
+            };
+            ids.push(ws.update(cx, |ws, _| {
+                ws.store.as_mut().expect("store").add(e).expect("added")
+            }));
+        }
+        let ed = editor(&ws, Some(&ids[1]), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-two", "pw-two"], window, cx)
+        });
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(
+            says.contains("another user or server") && says.contains("under \u{201c}Password"),
+            "{says}"
+        );
+        let says = ed.update_in(cx, |ed, window, cx| {
+            ed.save_new_password_for_test(window, cx)
+        });
+        assert!(says.contains("another user or server"), "{says}");
+        // Telnet has no password field to point to.
+        ed.update_in(cx, |ed, window, cx| {
+            ed.set_kind_for_test(Kind::Telnet, cx);
+            ed.change_password_for_test(["pw-two", "pw-two"], window, cx);
+            ed.save_for_test_and_connect(cx);
+        });
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(says.contains("Sign in with"), "{says}");
+        cx.run_until_parked();
+        assert_eq!(password_at(&first, "192.0.2.1"), "pw-one");
+        // The first session's own form changes it as before.
+        let ed = editor(&ws, Some(&ids[0]), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        let says = ed.update_in(cx, |ed, window, cx| {
+            ed.save_new_password_for_test(window, cx)
+        });
+        assert!(!says.contains("another"), "{says}");
+        until(cx, |_| password_at(&first, "192.0.2.1") == "pw-new");
+    }
+
+    /// ~/.ssh/config can name another user and the server's real name: ssh signs in with those, so the login is for them.
+    #[cfg(unix)]
+    #[test]
+    fn a_login_for_system_ssh_is_for_what_ssh_uses() {
+        use myxterm_sshterm::system::Probe;
+        let dir = std::env::temp_dir().join(format!("mx-pwfield-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("folder");
+        let config = dir.join("config");
+        let text = "Host web\n HostName 192.0.2.20\n User deploy\nHost *\n User admin\n";
+        std::fs::write(&config, text).expect("config");
+        let login = |host: &str, user: Option<&str>, engine| {
+            let mut e = Entry {
+                host: host.into(),
+                user: user.map(str::to_string),
+                kind: Kind::Ssh,
+                ..Entry::default()
+            };
+            e.ssh.engine = engine;
+            let ssh = crate::ssh_tab::probe_for(&e).map(|mut p| {
+                p.options.insert(0, "-F".into());
+                p.options.insert(1, config.display().to_string());
+                p.resolve().expect("ssh -G")
+            });
+            let (user, host) = signs_in_as(&e, ssh.map(|r| (r.user, r.host)));
+            (user.unwrap_or_default(), host)
+        };
+        use myxterm_sessions::Engine::{Builtin, System};
+        let is = |user: &str, host: &str| (user.to_string(), host.to_string());
+        assert_eq!(login("web", None, System), is("deploy", "192.0.2.20"));
+        assert_eq!(login("192.0.2.30", None, System), is("admin", "192.0.2.30"));
+        assert_eq!(login("web", Some("ops"), System), is("ops", "192.0.2.20"));
+        // The built-in engine doesn't read that file.
+        let me = connect::local_user().unwrap_or_default();
+        assert_eq!(login("web", None, Builtin), is(&me, "web"));
+        let _ = std::fs::remove_file(&config);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn save_takes_a_changed_password_along() {
+        alone("changed_password");
+    }
+
+    /// REG-243: "Change password..." is filled in and Save pressed, not "Save new password". The new password was lost
+    /// without a word. It is stored after the session, and never sent before: the session can go to another server now.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_takes_a_changed_password_along"]
+    fn changed_password(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("own", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-old")).expect("added");
+        let e = Entry {
+            host: "192.0.2.10".into(),
+            port: Some(1),
+            kind: Kind::Ssh,
+            credential: Some(login.clone()),
+            ..Entry::default()
+        };
+        let id = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        let before = shown(&ws, cx).0;
+        let ed = editor(&ws, Some(&id), cx);
+        let save = |new: [&str; 2], cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                ed.update(cx, |ed, cx| {
+                    ed.fill_for_test("127.0.0.1", "ops", cx);
+                    ed.change_password_for_test(new, window, cx);
+                })
+            });
+            cx.run_until_parked();
+            ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+            cx.run_until_parked();
+        };
+        // Two different entries: nothing is saved, and the form says why.
+        save(["pw-new", "pw-other"], cx);
+        assert_eq!(shown(&ws, cx), (before, true, String::new()));
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(says.contains("don't match"), "{says}");
+        assert!(session(&ws, "127.0.0.1", cx).is_none());
+        // Once right: the session, the password, the connection.
+        let locked = crate::vault_io::write_lock();
+        save(["pw-new", "pw-new"], cx);
+        assert!(session(&ws, "127.0.0.1", cx).is_some());
+        assert_eq!(shown(&ws, cx), (before, false, String::new()));
+        assert_eq!(password(&login), "pw-old");
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).0 > before);
+        assert_eq!(password(&login), "pw-new");
+        // It can't be stored: then the session isn't connected with the old one.
+        let before = shown(&ws, cx).0;
+        ws.update_in(cx, |ws, window, cx| {
+            let typed = Typed::Change {
+                id: "no-such-login".into(),
+                label: "own".into(),
+                secret: Secret::from_slice(b"pw-lost"),
+            };
+            ws.store_typed(id, typed, true, window, cx)
+        });
+        until(cx, |cx| !shown(&ws, cx).2.is_empty());
+        let (tabs, _, says) = shown(&ws, cx);
+        assert!(says.contains("not the new password"), "{says}");
+        assert_eq!(tabs, before);
+    }
+}
+
 /// The Hosts page as a user sees it: the real workspace in GPUI's test window, with saved sessions in a throw-away
 /// profile (HOME and the config folders of the test process point at a temporary directory; nextest runs each test
 /// in its own process).
@@ -14302,8 +15199,8 @@ pub(crate) mod hosts_ui_tests {
         in_profile_with(name, &[]);
     }
 
-    /// [`in_profile`], with more variables for the child.
-    pub(crate) fn in_profile_with(name: &str, vars: &[(&str, &str)]) {
+    /// `env`: more for the child process, e.g. MYXTERM_DEMO=1: secrets in its memory only, never in the OS store.
+    pub(crate) fn in_profile_with(name: &str, env: &[(&str, &str)]) {
         let leaf = name.rsplit("::").next().unwrap_or(name);
         let dir =
             std::env::temp_dir().join(format!("myxterm-hosts-ui-{}-{leaf}", std::process::id()));
@@ -14324,10 +15221,15 @@ pub(crate) mod hosts_ui_tests {
             .env("XDG_CACHE_HOME", dir.join("cache"))
             .env("APPDATA", dir.join("appdata"))
             .env("LOCALAPPDATA", dir.join("localappdata"))
-            .envs(vars.iter().copied())
-            .output()
+            .envs(env.iter().copied())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
             .expect("run the test in a child process");
+        let demo = std::env::temp_dir().join(format!("myxterm-demo-{}", out.id()));
+        let out = out.wait_with_output().expect("its output");
         let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&demo);
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&out.stdout),

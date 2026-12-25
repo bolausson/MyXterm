@@ -99,6 +99,12 @@ pub(super) enum ConfirmAction {
         folders: Vec<Vec<String>>,
         label: String,
     },
+    /// Save an edited session whose login is for another user: with the same password, or (second choice) without one.
+    SamePassword {
+        entry: Box<Entry>,
+        connect: bool,
+        login: String,
+    },
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
     /// Import, first card: read the settings file found on this computer, or choose a file.
@@ -1042,7 +1048,7 @@ impl Workspace {
     }
 
     /// The sheet's answer: Cancel does nothing, the confirm button runs its action, the second choice runs the
-    /// action's other way ("Open second connections", "Another encoding").
+    /// action's other way ("Open second connections", "Another encoding", "Use the same password").
     pub(super) fn close_confirm(
         &mut self,
         answer: Stop,
@@ -1056,6 +1062,14 @@ impl Workspace {
         if let ConfirmAction::SendText(w) = c.action {
             return self.send_answered(*w, answer, window, cx);
         }
+        if let ConfirmAction::SamePassword {
+            entry,
+            connect,
+            login,
+        } = c.action
+        {
+            return self.save_with_password(*entry, connect, login, answer, window, cx);
+        }
         if answer == Stop::Alt {
             match c.action {
                 ConfirmAction::OpenSplit {
@@ -1067,6 +1081,7 @@ impl Workspace {
                 ConfirmAction::Import(p) => self.import_next_encoding(*p, window, cx),
                 ConfirmAction::PickImport(source, _) => self.pick_import(source, cx),
                 ConfirmAction::SendText(_)
+                | ConfirmAction::SamePassword { .. }
                 | ConfirmAction::DeleteQuick(..)
                 | ConfirmAction::OpenAll(_)
                 | ConfirmAction::DeleteWorkspace(_)
@@ -1092,7 +1107,7 @@ impl Workspace {
                     self.delete_quick(&set, command.as_deref(), cx)
                 }
                 // Answered above.
-                ConfirmAction::SendText(_) => {}
+                ConfirmAction::SendText(_) | ConfirmAction::SamePassword { .. } => {}
             }
         }
         cx.notify();
@@ -1108,6 +1123,11 @@ impl Workspace {
         let prod = conf.prod > 0;
         let at = conf.at;
         let alt = conf.alt.clone();
+        // Nothing is lost by this one: not in the colour of Delete.
+        let kind = match conf.action {
+            ConfirmAction::SamePassword { .. } => ButtonKind::Primary,
+            _ => ButtonKind::Danger,
+        };
         let mut body = div().flex().flex_col().gap_1();
         let say = |at: usize, text: String| crate::select_text::select_text("question", at, text);
         for (i, l) in conf.lines.iter().enumerate() {
@@ -1252,25 +1272,22 @@ impl Workspace {
                                     )
                                 })
                                 .child(
-                                    Self::button_kind(
-                                        "tree-confirm-ok",
-                                        "",
-                                        "",
-                                        ButtonKind::Danger,
-                                    )
-                                    .child(button)
-                                    .when(prod, |d| {
-                                        d.bg(c(color::PROD)).text_color(c(color::ON_FILL))
-                                    })
-                                    .debug_selector(|| "tree-confirm-ok".into())
-                                    .when(at == Stop::Confirm, |d| d.shadow(theme::focus_ring()))
-                                    .on_click(cx.listener(
-                                        |ws, ev: &gpui::ClickEvent, window, cx| {
-                                            if ev.click_count() < 2 {
-                                                ws.close_confirm(Stop::Confirm, window, cx)
-                                            }
-                                        },
-                                    )),
+                                    Self::button_kind("tree-confirm-ok", "", "", kind)
+                                        .child(button)
+                                        .when(prod, |d| {
+                                            d.bg(c(color::PROD)).text_color(c(color::ON_FILL))
+                                        })
+                                        .debug_selector(|| "tree-confirm-ok".into())
+                                        .when(at == Stop::Confirm, |d| {
+                                            d.shadow(theme::focus_ring())
+                                        })
+                                        .on_click(cx.listener(
+                                            |ws, ev: &gpui::ClickEvent, window, cx| {
+                                                if ev.click_count() < 2 {
+                                                    ws.close_confirm(Stop::Confirm, window, cx)
+                                                }
+                                            },
+                                        )),
                                 ),
                         ),
                 ),

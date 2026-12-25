@@ -403,6 +403,38 @@ fn askpass_helper() -> Option<std::path::PathBuf> {
         .then(|| path.clone())
 }
 
+/// The `ssh` that signs in for session `e`, to ask it for the user and server it will use. None if the session uses the
+/// built-in engine or its options can't be shared.
+#[cfg(unix)]
+pub fn probe_for(e: &Entry) -> Option<myxterm_sshterm::system::OpenSsh> {
+    let system = e.kind == Kind::Ssh && e.ssh.engine == myxterm_sessions::Engine::System;
+    let target = crate::workspace::target_from_entry(e)
+        .ok()
+        .filter(|_| system)?;
+    let remote = target.files_remote()?;
+    Some(myxterm_sshterm::system::OpenSsh {
+        program: crate::platform::ssh_program(),
+        options: remote.options,
+        destination: remote.destination,
+    })
+}
+
+/// The user and the server that system OpenSSH will name for session `e`, which knows ~/.ssh/config. None for every other
+/// session, and if ssh doesn't answer. Blocking.
+pub fn named_by_ssh(e: &Entry) -> Option<(String, String)> {
+    #[cfg(unix)]
+    {
+        use myxterm_sshterm::system::Probe;
+        let r = probe_for(e)?.resolve().ok()?;
+        Some((r.user, r.host))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = e;
+        None
+    }
+}
+
 /// Prepares "saved password" and "Remember this password" for a system-OpenSSH pane: adds the askpass variables to
 /// `cmd` and returns the plan, or why it can't (no private control directory, no executable path, a target ssh
 /// can't share): then ssh asks in the terminal as before, and the pane says so ([`unavailable_note`]). Reads the

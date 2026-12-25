@@ -50,21 +50,34 @@ impl PasswordFields {
         }
     }
 
-    /// The typed password as the vault's zeroizing secret, or why not ([`empty_text`], [`mismatch_text`]). Both fields are
-    /// wiped either way.
+    /// Whether something is typed in one of them.
+    pub(crate) fn typed(&self, cx: &App) -> bool {
+        [&self.secret, &self.again]
+            .iter()
+            .any(|f| !f.read(cx).is_empty())
+    }
+
+    /// Why [`Self::take`] would refuse what is typed ([`empty_text`], [`mismatch_text`]).
+    pub(crate) fn check(&self, cx: &App) -> Result<(), &'static str> {
+        self.secret
+            .read(cx)
+            .check_again(self.again.read(cx))
+            .map_err(|why| match why {
+                Again::Empty => empty_text(),
+                Again::Mismatch => mismatch_text(),
+                Again::Composing => crate::secure_input::composing_text(),
+                Again::Dropped => crate::secure_input::dropped_text(),
+            })
+    }
+
+    /// The typed password as the vault's zeroizing secret, or why not ([`Self::check`]). Both fields are wiped either way.
     pub(crate) fn take(&self, cx: &mut App) -> Result<myxterm_vault::Secret, &'static str> {
-        let verdict = self.secret.read(cx).check_again(self.again.read(cx));
+        let verdict = self.check(cx);
         let secret = self.secret.update(cx, |t, cx| {
             t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
         });
         self.again.update(cx, |t, cx| t.clear(cx));
-        match verdict {
-            Ok(()) => Ok(secret),
-            Err(Again::Empty) => Err(empty_text()),
-            Err(Again::Mismatch) => Err(mismatch_text()),
-            Err(Again::Composing) => Err(crate::secure_input::composing_text()),
-            Err(Again::Dropped) => Err(crate::secure_input::dropped_text()),
-        }
+        verdict.map(|()| secret)
     }
 }
 
@@ -82,6 +95,103 @@ fn stored_password_in<S: myxterm_vault::SecretStore>(
 ) -> Option<String> {
     let row = store.get(id)?;
     (row.kind == myxterm_vault::Kind::Password && row.provider.is_none()).then(|| row.label.clone())
+}
+
+/// What a login made for session `e` is called: `user@host`, and the port if it isn't the usual one.
+fn label_for(e: &myxterm_sessions::Entry, user: Option<&str>) -> String {
+    let usual = match e.kind == myxterm_sessions::Kind::Rdp {
+        true => myxterm_sessions::RDP_PORT,
+        false => 22,
+    };
+    let port = e.port.filter(|p| *p != usual);
+    myxterm_vault::credentials::default_label(user, &e.host, port)
+}
+
+/// `name`, or with a number: two logins for one server are told apart in the list.
+fn free_label(store: &crate::credentials_view::Store, name: &str) -> String {
+    let taken = |l: &String| store.list().iter().any(|c| c.label == *l);
+    std::iter::once(name.to_string())
+        .chain((2..).map(|n| format!("{name} ({n})")))
+        .find(|l| !taken(l))
+        .unwrap_or_else(|| name.to_string())
+}
+
+/// A new login for exactly `host`: (id, label).
+fn store_new(
+    store: &mut crate::credentials_view::Store,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+    name: &str,
+) -> Result<(String, String), String> {
+    let label = free_label(store, name);
+    myxterm_vault::remember::Held::new(secret, user, host, &label, false)
+        .store(store)
+        .map_err(|e| e.to_string())
+}
+
+/// Stores the password typed for session `e`, for `user` at exactly `host`: (id, label). Blocking.
+pub(crate) fn add_blocking(
+    e: &myxterm_sessions::Entry,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+) -> Result<(String, String), String> {
+    let _one_at_a_time = crate::vault_io::write_lock();
+    let mut store = crate::credentials_view::open_store()?;
+    store_new(&mut store, secret, user, host, &label_for(e, user))
+}
+
+/// Session `e` has another user now, with the same password as `login`: (id, label) of the login for it. `alone`: nothing
+/// else uses `login`: if it is for exactly this host, too, it gets the new name. Otherwise it stays, and there is a new one. Blocking.
+pub(crate) fn same_for_blocking(
+    e: &myxterm_sessions::Entry,
+    login: &str,
+    alone: bool,
+    user: Option<&str>,
+    host: &str,
+) -> Result<(String, String), String> {
+    let _one_at_a_time = crate::vault_io::write_lock();
+    let mut store = crate::credentials_view::open_store()?;
+    let name = label_for(e, user);
+    let mut c = store.details(login).map_err(|e| e.to_string())?;
+    // One for more servers was made for more than this session.
+    let only_here = matches!(&c.hosts[..], [one] if one.eq_ignore_ascii_case(host));
+    if !alone || !only_here {
+        let held = store.release_for_host(login, host);
+        let secret = held.map_err(|e| e.to_string())?.secret;
+        let (id, label) = store_new(&mut store, secret, user, host, &name)?;
+        if c.require_presence {
+            let mut new = store.details(&id).map_err(|e| e.to_string())?;
+            new.require_presence = true;
+            store.update(&id, new).map_err(|e| e.to_string())?;
+        }
+        return Ok((id, label));
+    }
+    // A name that the user gave it stays. One from "Remember this password" has the server as ssh names it.
+    let whose = c.username.as_deref();
+    let by_ssh = myxterm_sessions::Entry {
+        host: host.to_string(),
+        ..e.clone()
+    };
+    let made_here = [label_for(e, whose), label_for(&by_ssh, whose)]
+        .iter()
+        .any(|old| {
+            c.label.strip_prefix(old.as_str()).is_some_and(|n| {
+                let number = n.strip_prefix(" (").and_then(|n| n.strip_suffix(')'));
+                n.is_empty() || number.is_some_and(|n| n.parse::<u32>().is_ok())
+            })
+        });
+    if made_here {
+        c.label = free_label(&store, &name);
+    }
+    c.username = user.map(str::to_string);
+    let label = c.label.clone();
+    store.update(login, c.clone()).map_err(|e| e.to_string())?;
+    crate::vault_io::remember_details(&c);
+    // The server refused it for the former user.
+    crate::ssh_tab::clear_rejected(login);
+    Ok((login.to_string(), label))
 }
 
 /// The store write of a password change (blocking: run it with [`run_job`]). The same credential gets the new
@@ -114,12 +224,12 @@ pub(crate) fn not_saved_text(e: &str) -> String {
 /// Runs a store `job` on the vault thread for view `T`. If the store hasn't answered after
 /// [`crate::vault_io::STORE_TIMEOUT`], `slow` runs once (say so) and the wait goes on; `done` gets the result on the
 /// UI thread (a job that panicked reports [`crate::vault_io::lost()`]).
-pub(crate) fn run_job<T: 'static>(
+pub(crate) fn run_job<T: 'static, R: Send + 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
-    job: impl FnOnce() -> Result<(), String> + Send + 'static,
+    job: impl FnOnce() -> Result<R, String> + Send + 'static,
     slow: impl FnOnce(&mut T, &mut Context<T>) + 'static,
-    done: impl FnOnce(&mut T, Result<(), String>, &mut Window, &mut Context<T>) + 'static,
+    done: impl FnOnce(&mut T, Result<R, String>, &mut Window, &mut Context<T>) + 'static,
 ) -> Task<()> {
     let rx = crate::vault_io::spawn(job);
     cx.spawn_in(window, async move |this, cx| {

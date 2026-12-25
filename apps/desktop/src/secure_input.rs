@@ -433,6 +433,13 @@ impl SecureInput {
         self.buf.is_empty()
     }
 
+    /// Tests: this was typed.
+    #[cfg(test)]
+    pub(crate) fn type_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.buf.insert(text);
+        cx.notify();
+    }
+
     /// Moves the value out as a [`Secret`] and wipes the field.
     pub fn take_secret(&mut self, cx: &mut Context<Self>) -> Secret {
         cx.notify();
@@ -619,15 +626,19 @@ impl Render for SecureInput {
                 .inset_0()
             })
             .child(if n == 0 {
+                // The cursor stands where the first character comes, as in a text field.
                 div()
+                    .relative()
+                    .flex()
+                    .items_center()
                     .text_color(c(color::TEXT_TERTIARY))
+                    .debug_selector(|| "secure-placeholder".into())
                     .child(self.placeholder)
+                    .when(focused, |d| d.child(caret().absolute().left(px(-1.0))))
             } else {
                 div().text_color(c(color::TEXT)).child(shown)
             })
-            .when(focused, |d| {
-                d.child(div().w(px(1.5)).h(px(16.0)).bg(c(color::ACCENT)))
-            });
+            .when(focused && n > 0, |d| d.child(caret()));
         // The same enabled-input box as the text field above it (fill, border, focus ring): never "disabled" grey.
         let field = crate::text_input::field_box(field, focused, focused);
         div()
@@ -649,6 +660,14 @@ impl Render for SecureInput {
                     .child(div().flex_1().min_w_0().child(h))
             }))
     }
+}
+
+fn caret() -> gpui::Div {
+    div()
+        .w(px(1.5))
+        .h(px(16.0))
+        .bg(c(color::ACCENT))
+        .debug_selector(|| "secure-caret".into())
 }
 
 /// The OS text-input system's side of the field (BUG-088). It may put committed text in, nothing else: the value is
@@ -1218,5 +1237,32 @@ mod tests {
         assert_eq!(b.chars(), SecretBuf::CAPACITY);
         b.clear();
         assert!(b.raw().iter().all(|x| *x == 0));
+    }
+}
+
+#[cfg(test)]
+mod caret_ui_tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    /// An empty field shows its cursor in front of the placeholder, not behind it ("optional|").
+    #[gpui::test]
+    fn the_cursor_of_an_empty_field_is_at_its_start(cx: &mut TestAppContext) {
+        let (field, cx) = cx.add_window_view(|_, cx| SecureInput::new("optional", cx));
+        cx.simulate_resize(gpui::size(px(400.0), px(100.0)));
+        field.update_in(cx, |f, window, cx| {
+            window.focus(&f.focus_handle(cx), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let left = |cx: &mut gpui::VisualTestContext, what: &'static str| {
+            cx.debug_bounds(what).map(|b| f32::from(b.left()))
+        };
+        let caret = left(cx, "secure-caret").expect("focused");
+        let start = left(cx, "secure-placeholder").expect("empty");
+        assert!((caret - start).abs() <= 2.0, "{caret} {start}");
+        field.update(cx, |f, cx| f.type_for_test("abcdef", cx));
+        cx.run_until_parked();
+        assert!(left(cx, "secure-caret").expect("focused") > start + 20.0);
     }
 }

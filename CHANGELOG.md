@@ -7,6 +7,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 ## [Unreleased]
 
 ### Added
+- **Password field in the session editor (VAULT-101)**: for an SSH or RDP session without a saved login, type its password right in the form. Save stores it in the system's credential store, for this server only, and the session signs in with it from then on. The field shows again if you change the user name, or the server of a copied session, and the saved login is for another one. Left empty after a change of the user name, Save asks if the password is the same: keep it for the new user, ask when connecting, or go back. Save & connect saves the session first, then the password, then connects.
 - **Folder choice in the session window (SESS-124)**: the folder is now under the session name instead of on the Bookmark page, with a searchable list of all folders. A new session goes to the folder that is highlighted in the sidebar, or to the folder of the highlighted session.
 - **Quick commands (AUTO-001)**: View > **Quick commands** shows a row of buttons above the status bar. A button sends a text or a text file to the sessions you choose, runs one of MyXterm's own commands, or starts a program. Commands come in sets; a right click on a button edits, duplicates or deletes it, and dragging moves it. Sending to PROD sessions always asks first.
 - **Send text to several sessions (AUTO-102)**: View > **Send text** shows a line whose text goes to the current session, all sessions in the window or in all windows, the visible ones or the connected ones.
@@ -79,6 +80,8 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - **Clicks on a session that is already open (issue #466)**: one click in the Sessions sidebar shows the tab where the session is open, the last used one if there are several. It never connects, and the keyboard stays in the sidebar: Enter goes to the terminal. A double-click on a connected SSH, Telnet, Mosh or local session, in the sidebar or on the Hosts page, now opens another tab. A lost session is still reconnected in its own tab, and RDP, VNC and serial sessions still go to the open tab. Settings > Hosts > "Click an open session to go to its tab" turns the single click off.
 
 ### Fixed
+- Session editor: a new password that is typed under "Change password…" is stored when you press Save, too (BUG-221). It was lost without a word unless you pressed "Save new password" first.
+- Password fields: the cursor of an empty field stands before the grey text, not behind it (BUG-222).
 - Session editor: a port above 65535 is called too high; the message said that it is not a number.
 - Sign-in cards: a click on a card beside its fields now gives the card the keyboard. Before, a password typed next went to the pane that had the keyboard, for example the other half of a split tab.
 - Split tabs: a click on a pane's title text gives that pane the keyboard. Before, the pane was marked, but typing could still go to the other one.
