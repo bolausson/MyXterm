@@ -3556,27 +3556,34 @@ impl SessionEditor {
     /// The Bookmark page's icon button (issue #343): the glyph and name in use; Enter, Space, a click or Down opens
     /// the picker under it. Picking only changes the form; Save writes it.
     fn icon_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        use myxterm_sessions::icon::SessionIcon;
+        use crate::session_icons::Glyph;
+        use myxterm_sessions::icon::{OwnIcon, SessionIcon};
         let known = self.icon.as_deref().and_then(SessionIcon::parse);
-        let (glyph, label) = match (known, self.icon.as_deref()) {
-            (Some(i), _) => (
-                crate::session_icons::session_asset(i),
-                crate::session_icons::session_name(i),
+        let own = self.icon.as_deref().and_then(OwnIcon::parse);
+        let kind_glyph = Glyph::from(crate::workspace::kind_icon(self.kind));
+        let (glyph, label): (Glyph, SharedString) = match (known, own, self.icon.as_deref()) {
+            (Some(i), _, _) => (
+                crate::session_icons::session_asset(i).into(),
+                crate::session_icons::session_name(i).into(),
             ),
-            (None, Some(_)) => (
-                crate::workspace::kind_icon(self.kind),
-                tr!(ctx = "session icon", "From a newer MyXterm (kept)"),
+            (None, Some(own), _) => match crate::own_icons::name(own) {
+                Some(name) => (own.into(), name),
+                None => (kind_glyph, tr!("Own icon that isn't here (kept)").into()),
+            },
+            (None, None, Some(_)) => (
+                kind_glyph,
+                tr!(ctx = "session icon", "From a newer MyXterm (kept)").into(),
             ),
-            (None, None) => (
-                crate::workspace::kind_icon(self.kind),
-                tr!(ctx = "session icon", "Connection type (default)"),
+            (None, None, None) => (
+                kind_glyph,
+                tr!(ctx = "session icon", "Connection type (default)").into(),
             ),
         };
         self.drop_down(
             Button::Icon,
             "se-icon",
             Some(glyph),
-            label.into(),
+            label,
             self.icon_picker.as_ref(),
             Self::toggle_icon_picker,
             cx,
@@ -3589,7 +3596,7 @@ impl SessionEditor {
         &self,
         stop: Button,
         id: &'static str,
-        glyph: Option<&'static str>,
+        glyph: Option<crate::session_icons::Glyph>,
         label: SharedString,
         open: Option<&(Entity<crate::list_picker::ListPicker>, Subscription)>,
         toggle: fn(&mut Self, &mut Window, &mut Context<Self>),
@@ -3624,7 +3631,7 @@ impl SessionEditor {
                     cx.stop_propagation();
                 }
             }))
-            .children(glyph.map(|g| icon(g, 16.0, color::TEXT_SECONDARY)))
+            .children(glyph.map(|g| g.draw(16.0, color::TEXT_SECONDARY)))
             .child(
                 div()
                     .flex_1()
@@ -3661,21 +3668,28 @@ impl SessionEditor {
         }
         let items = crate::session_icons::session_items(self.kind);
         let current = self.icon.clone().unwrap_or_default();
-        let picker = cx.new(|cx| {
-            crate::list_picker::ListPicker::new(
-                tr!(ctx = "list name", "Icon"),
-                items,
-                current.into(),
-                true,
-                cx,
-            )
-        });
+        let picker = crate::own_icons::picker(items, current, cx);
         let sub = cx.subscribe_in(
             &picker,
             window,
-            |this, _, ev: &crate::list_picker::PickerEvent, window, cx| {
-                if let crate::list_picker::PickerEvent::Picked(id) = ev {
-                    this.icon = (!id.is_empty()).then(|| id.to_string());
+            move |this, picker, ev: &crate::list_picker::PickerEvent, window, cx| {
+                use crate::list_picker::PickerEvent;
+                match ev {
+                    PickerEvent::Remove(id) => {
+                        let gone = crate::own_icons::remove_from(picker, id, cx);
+                        if gone && this.icon.as_deref() == Some(id.as_ref()) {
+                            this.icon = None;
+                        }
+                        cx.notify();
+                        return;
+                    }
+                    PickerEvent::Picked(id) if id == crate::own_icons::ADD_ID => {
+                        this.add_own_icon(cx);
+                    }
+                    PickerEvent::Picked(id) => {
+                        this.icon = (!id.is_empty()).then(|| id.to_string());
+                    }
+                    PickerEvent::Dismissed => {}
                 }
                 this.close_icon_picker(window, cx);
             },
@@ -3683,6 +3697,25 @@ impl SessionEditor {
         window.focus(&picker.read(cx).focus_handle(cx), cx);
         self.icon_picker = Some((picker, sub));
         cx.notify();
+    }
+
+    /// "Add your own…": the system's file dialog, then the picture is in the form; Save writes it.
+    fn add_own_icon(&mut self, cx: &mut Context<Self>) {
+        let chosen = crate::own_icons::choose(cx);
+        cx.spawn(async move |this, cx| {
+            let Some(added) = chosen.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                match added {
+                    Ok(icon) => {
+                        this.icon = Some(icon.id());
+                        this.error = None;
+                    }
+                    Err(why) => this.error = Some(why),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Closes the icon picker; the keyboard goes back to its button.
@@ -7944,6 +7977,66 @@ mod env_custom_ui_tests {
         cx.simulate_keystrokes("home enter");
         cx.run_until_parked();
         assert!(saved(&ed, cx).is_empty());
+    }
+
+    #[test]
+    fn an_own_icon_is_added_in_the_form() {
+        crate::workspace::hosts_ui_tests::in_profile(
+            "session_editor::env_custom_ui_tests::own_icon_child",
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by an_own_icon_is_added_in_the_form"]
+    fn own_icon_child(cx: &mut TestAppContext) {
+        use crate::own_icons::tests::file;
+        let (ed, cx) = open(cx, None);
+        ed.update(cx, |e, cx| {
+            e.page = Page::Bookmark;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let mut add = |file: std::path::PathBuf| {
+            focus(&ed, Stop::Button(Button::Icon), cx);
+            cx.simulate_keystrokes("down");
+            cx.run_until_parked();
+            cx.simulate_input("own");
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            cx.simulate_path_prompt_response(|_| Some(vec![file]));
+            cx.run_until_parked();
+            let look = cx
+                .update(|_, cx| ed.read(cx).build(cx))
+                .expect("the form is valid")
+                .look;
+            (look.own_icon(), ed.read_with(cx, |e, _| e.error.clone()))
+        };
+        let (own, error) = add(file("mine.png", 90, 90, [200, 30, 40, 255]));
+        let own = own.expect("in the form");
+        assert_eq!(error, None);
+        assert_eq!(crate::own_icons::name(own).as_deref(), Some("mine"));
+        // Something that is no picture: the reason is shown, the icon stays.
+        let (same, error) = add(std::env::current_exe().expect("a file"));
+        assert_eq!(same, Some(own));
+        assert!(error.is_some());
+        // Removed from the list: the form goes back to the default.
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        let button = Box::leak(format!("pick-remove-{}", own.id()).into_boxed_str());
+        for _ in 0..2 {
+            let at = cx.debug_bounds(button).expect("button").center();
+            cx.simulate_click(at, gpui::Modifiers::default());
+            cx.run_until_parked();
+        }
+        assert!(
+            ed.read_with(cx, |e, _| e.icon_picker.is_some()),
+            "stays open"
+        );
+        let look = cx
+            .update(|_, cx| ed.read(cx).build(cx))
+            .expect("the form is valid")
+            .look;
+        assert!(look.is_empty());
     }
 
     /// An icon id this build doesn't draw (a newer MyXterm's) is kept when the session is saved unchanged.

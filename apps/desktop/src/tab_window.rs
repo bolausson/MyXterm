@@ -636,7 +636,7 @@ impl Workspace {
             .text_color(c(color::TEXT))
             .font_features(theme::no_ligatures())
             .when_some(self.strips[s].focus.clone(), |d, f| d.track_focus(&f))
-            .key_context(self.key_context(self.tabs.get(self.active_of(s))));
+            .key_context(self.key_context(s));
         let edges = self.csd_resize_edges(window);
         Self::bind_actions(root, cx)
             .child(self.tab_bar(s, window, cx))

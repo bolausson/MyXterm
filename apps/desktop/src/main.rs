@@ -71,6 +71,7 @@ mod nettools_view;
 mod one_time_codes;
 mod open_split;
 mod openssh_changed;
+mod own_icons;
 mod page_scroll;
 mod palette;
 mod password_change;
@@ -803,6 +804,7 @@ fn main() {
                 }
                 assets::USER_FONTS_LOADED.store(loaded, std::sync::atomic::Ordering::Relaxed);
             }
+            own_icons::load();
             bindings(cx);
             text_input::bind_keys(cx);
             reveal::watch_keys(cx);

@@ -27,6 +27,12 @@ src_one = "{n} AI agent command running (disconnected; it may keep running on th
 src_other = "{n} AI agent commands running (disconnected; they may keep running on the host)"
 files = ["apps/desktop/src/close_sheet.rs"]
 
+[msg.0066b7ed48c0ec46]
+kind = "plain"
+ctx = "tab menu"
+src = "This tab already has a tab group of its own"
+files = ["apps/desktop/src/tab_group_view.rs"]
+
 [msg.00797a44596b5953]
 kind = "plain"
 src = "Saving the new secret of “{label}” in the {store}…"
@@ -73,6 +79,11 @@ files = ["apps/desktop/src/tunnels_view.rs"]
 kind = "plain"
 src = "This session"
 files = ["apps/desktop/src/cmd_history.rs"]
+
+[msg.01101cd6522f6eaf]
+kind = "plain"
+src = "Can't use this picture as an icon: {why}."
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.0118db173bbc0d97]
 kind = "plain"
@@ -284,6 +295,11 @@ files = ["apps/desktop/src/update_view.rs"]
 kind = "plain"
 src = "What a click on “+” in the tab strip opens: a local terminal, New session…, Connect… (pick a host), or one saved session, chosen below from the sessions you opened recently (an open one is shown, not opened twice). A right click on “+”, or the arrow next to it, offers all of these and your recent saved sessions, whatever this says."
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.03354ecaffa9fa3f]
+kind = "plain"
+src = "it is more than 8192 pixels wide or high"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.03361efebd205c06]
 kind = "safety"
@@ -1363,6 +1379,12 @@ kind = "safety"
 src = "The file as the host returned it at {time}. MyXterm does not judge it."
 files = ["apps/desktop/src/agent_tab_view/file_block.rs"]
 
+[msg.122f44856b8797d2]
+kind = "plain"
+ctx = "setting search words"
+src = "color, colour, dark, light, mode, appearance, high contrast, night, graphite, grey, gray, dim, soft"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.12528f1e07234cce]
 kind = "plain"
 src_one = "Couldn't start the session: the system's open-file limit ({limit} open files) was reached with {n} terminal open. Close some tabs and try again."
@@ -1442,6 +1464,11 @@ kind = "safety"
 src_one = "{n} signs in in the terminal: check it before Start"
 src_other = "{n} sign in in the terminal: check each before Start"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.12ede7d653ba867a]
+kind = "plain"
+src = "there are 1000 icons already"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.12efe91df8e49328]
 kind = "plain"
@@ -1644,12 +1671,6 @@ kind = "plain"
 src = '"{label}" comes from a password manager, not used in runs yet'
 files = ["apps/desktop/src/run_on.rs"]
 
-[msg.158e71c27d7dff00]
-kind = "plain"
-ctx = "setting search words"
-src = "color, colour, dark, light, mode, appearance, high contrast, night"
-files = ["apps/desktop/src/settings_page.rs"]
-
 [msg.1593dcf41b6bb667]
 kind = "plain"
 src_one = "{n} profile connects through a proxy or a proxy command."
@@ -1757,6 +1778,11 @@ files = ["apps/desktop/src/credentials_view.rs"]
 kind = "plain"
 src = "Serial port *"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.1699e8680cb86c83]
+kind = "plain"
+src = "There is only one tab group"
+files = ["apps/desktop/src/tab_group_view.rs"]
 
 [msg.16c772fc0b66670e]
 kind = "plain"
@@ -1904,10 +1930,21 @@ kind = "button"
 src = "Upload files…"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.18ceff82f6da84ce]
+kind = "plain"
+ctx = "new tab group"
+src = "Below"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.18d3e64bea4ab139]
 kind = "button"
 src = "Choose the file…"
 files = ["apps/desktop/src/moba_passwords.rs"]
+
+[msg.18f3b69c7e1ed4bd]
+kind = "plain"
+src = "Equal tab group sizes"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.19057a9c4db94e08]
 kind = "plain"
@@ -2003,6 +2040,12 @@ files = ["apps/desktop/src/ssh_tab.rs"]
 kind = "plain"
 src = "Choose MobaXterm's exported .reg file"
 files = ["apps/desktop/src/moba_passwords.rs"]
+
+[msg.19f76eaf0e3194ee]
+kind = "plain"
+ctx = "tab menu"
+src = "Arrange tab groups ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.19fa8477e1192b06]
 kind = "button"
@@ -2209,7 +2252,7 @@ files = ["apps/desktop/src/settings_page.rs"]
 [msg.1c233880ba45ba2c]
 kind = "plain"
 src = "Drag to resize · double-click for equal sizes"
-files = ["apps/desktop/src/pane_split.rs"]
+files = ["apps/desktop/src/pane_split.rs", "apps/desktop/src/tab_group_view.rs"]
 
 [msg.1c38a84256cae5f4]
 kind = "plain"
@@ -2244,6 +2287,12 @@ kind = "plain"
 ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.1c88f17215ecd923]
+kind = "plain"
+ctx = "tab menu"
+src = "Close this tab group"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.1c960b32c4f8ffd1]
 kind = "button"
@@ -2464,6 +2513,11 @@ ctx = "saved pane title"
 src = "Unsaved host"
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.1ee2cf4f023fc8a4]
+kind = "plain"
+src = "Next tab group"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.1ef444a0f7790fc4]
 kind = "plain"
 src = "Type the user name and password."
@@ -2473,6 +2527,12 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "plain"
 src = "Built-in: not included in this build"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.1f1906fc71033477]
+kind = "plain"
+ctx = "tab groups"
+src = "Side by side"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.1f1a31798ecdbeb0]
 kind = "plain"
@@ -2763,6 +2823,12 @@ kind = "plain"
 src = "Tab name"
 files = ["apps/desktop/src/tab_menu_view.rs"]
 
+[msg.224afc2173e748b2]
+kind = "plain"
+ctx = "tab menu"
+src = "Only terminal tabs can move to another tab group"
+files = ["apps/desktop/src/tab_group_view.rs"]
+
 [msg.224e6f2f65a431b5]
 kind = "button"
 src = "Resume recording"
@@ -2780,6 +2846,12 @@ ctx = "list"
 note = 'Joins items of a list that ends with "and": all but the last pair.'
 src = "{list}, {item}"
 files = ["apps/desktop/src/lang.rs"]
+
+[msg.228188b94073882e]
+kind = "plain"
+ctx = "new tab group"
+src = "Above"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.228d4fbf37c355eb]
 kind = "button"
@@ -3841,6 +3913,11 @@ kind = "safety"
 src = "Send Ctrl+Alt+Del to {address}? It can reboot a Linux console."
 files = ["apps/desktop/src/vnc_view.rs"]
 
+[msg.2fb88526c9e8944c]
+kind = "plain"
+src = "Tab groups below each other"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.2fcff5a9fd995913]
 kind = "plain"
 src = "The server rejected the saved credential “{label}”: it won't be used again until it is updated. Reconnect and type the new password: the card offers to update the saved one."
@@ -4034,6 +4111,11 @@ files = ["apps/desktop/src/env_labels_page.rs"]
 kind = "plain"
 src = "{n} ACTIVE"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.324d1104eab50f09]
+kind = "plain"
+src = "Session list"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.32621b7a85fae938]
 kind = "plain"
@@ -5330,6 +5412,11 @@ kind = "plain"
 src = "Drag to resize · double-click for the default height"
 files = ["apps/desktop/src/sidebar_history.rs"]
 
+[msg.42d511d9bb88783f]
+kind = "plain"
+src = "Shift+arrow keys switch tabs and scroll"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.42e6f788847a7e48]
 kind = "plain"
 src = "Preferences couldn't be read ({name}: {e}). MyXterm started with defaults and won't save preferences in this run, so the file stays as it is. Session logging is off unless a session turns it on."
@@ -5740,6 +5827,11 @@ files = ["apps/desktop/src/who_view.rs"]
 kind = "plain"
 src = "Portable mode: settings, sessions, logs and known hosts are kept in {location}. Nothing is written to this computer's profile. {passwords}"
 files = ["apps/desktop/src/about.rs"]
+
+[msg.47e49ed70eb245a6]
+kind = "plain"
+src = "it has to be a PNG, JPG, ICO, BMP or SVG file"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.47fa3d6c84aa4f79]
 kind = "plain"
@@ -6359,6 +6451,11 @@ kind = "plain"
 src = "changed {when}"
 files = ["apps/desktop/src/preview_view.rs"]
 
+[msg.4fd017cb582467e5]
+kind = "plain"
+src = "Close this tab group"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.4fd317e289c107b0]
 kind = "plain"
 src = "This proxy credential no longer exists. Pick another."
@@ -6493,6 +6590,11 @@ files = ["apps/desktop/src/web_tab.rs"]
 kind = "plain"
 src = "on: a certificate is trusted for this host and port (Forget TLS record… to change that)"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.5253b4175fe1efa0]
+kind = "plain"
+src = "New tab group above"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.526eb4b321b5b9b0]
 kind = "plain"
@@ -7054,6 +7156,11 @@ kind = "plain"
 src = "No VNC viewer found. Install TigerVNC (https://tigervnc.org) or RealVNC Viewer."
 files = ["apps/desktop/src/remote_desktop.rs"]
 
+[msg.589c7443eac0f7c0]
+kind = "plain"
+src = "New tab group below"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.589e23cb87bfa734]
 kind = "plain"
 ctx = "text encoding"
@@ -7485,6 +7592,11 @@ kind = "button"
 ctx = "card button"
 src = "Reconnect"
 files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/vnc_view.rs"]
+
+[msg.5edf18ee231b069d]
+kind = "plain"
+src = "Use as icon"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.5ee344be194992ec]
 kind = "plain"
@@ -8721,6 +8833,12 @@ kind = "safety"
 src = "If nothing was changed on that server on purpose, something on the network may be interfering: cancel. Continue only if you know the server was reconfigured."
 files = ["apps/desktop/src/rdp_view.rs"]
 
+[msg.6ec7277d928dad38]
+kind = "plain"
+ctx = "new tab group"
+src = "On the left"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.6ecb102e5e546b9d]
 kind = "plain"
 ctx = "tab menu"
@@ -8828,6 +8946,11 @@ kind = "plain"
 ctx = "connect stage"
 src = "Connecting…"
 files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/vnc_view.rs"]
+
+[msg.70a031c700ccb921]
+kind = "plain"
+src = "As in Xshell: Shift+Left and Shift+Right go to the previous and next tab, Shift+Up and Shift+Down scroll the terminal by a line. Off, the keys go to the program in the terminal (vim, mc, tmux). In text fields they select text either way."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.70a044a4414ce900]
 kind = "plain"
@@ -9242,6 +9365,11 @@ kind = "plain"
 src = "The master password itself isn't stored."
 files = ["apps/desktop/src/moba_passwords.rs"]
 
+[msg.75763f52e23d82a4]
+kind = "plain"
+src = "Previous tab group"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.75a4bf350c575a29]
 kind = "plain"
 src = "Local shells can't be logged on Windows yet: their output isn't tapped."
@@ -9497,6 +9625,11 @@ kind = "button"
 src = "Try again"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.7838453eee2e392a]
+kind = "plain"
+src = "New tab group on the left"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.783a206bd75a6ae1]
 kind = "plain"
 src = "none, or the credential's login"
@@ -9743,6 +9876,12 @@ files = ["apps/desktop/src/connect.rs"]
 kind = "plain"
 src = "couldn't watch {client}: {e}"
 files = ["apps/desktop/src/remote_desktop.rs"]
+
+[msg.7b42549879f9f7d5]
+kind = "plain"
+ctx = "tab menu"
+src = "To another tab group ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.7b5de8c313b0288e]
 kind = "plain"
@@ -10089,6 +10228,12 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "plain"
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
 files = ["apps/desktop/src/session_editor/code.rs"]
+
+[msg.7f2228b856a17ab1]
+kind = "plain"
+ctx = "tab menu"
+src = "Next to “{tab}”"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.7f26468bbad22b16]
 kind = "plain"
@@ -10870,6 +11015,11 @@ kind = "plain"
 src = "serial port can't contain control characters"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.8ab9f58930ceac85]
+kind = "plain"
+src = "the file is damaged"
+files = ["apps/desktop/src/own_icons.rs"]
+
 [msg.8ac8ef5105795a3f]
 kind = "plain"
 src = "Disconnected: reconnect the terminal to use Files again."
@@ -10982,6 +11132,11 @@ ctx = "network tools"
 src = "Copied"
 files = ["apps/desktop/src/nettools_view.rs"]
 
+[msg.8c9288e9211c18c7]
+kind = "plain"
+src = "Tab groups are only in the main window"
+files = ["apps/desktop/src/tab_group_view.rs"]
+
 [msg.8c929023895974ae]
 kind = "plain"
 ctx = "reconnect bar"
@@ -11079,6 +11234,11 @@ files = ["apps/desktop/src/app_settings.rs"]
 kind = "plain"
 src = "No saved workspaces yet. Open the tabs you work with, then Save open tabs."
 files = ["apps/desktop/src/workspaces_view.rs"]
+
+[msg.8d868c8cb989bf84]
+kind = "plain"
+src = "Theme: follow system, dark, graphite, light, high contrast"
+files = ["apps/desktop/src/command_bar.rs"]
 
 [msg.8dbe66cee7edef24]
 kind = "safety"
@@ -11460,6 +11620,11 @@ kind = "plain"
 src = "Refresh"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.930dd0d26b244349]
+kind = "plain"
+src = "Own icon that isn't here (kept)"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.931fb36285f6fcad]
 kind = "plain"
 src = "Only the first {max} items are shown."
@@ -11636,6 +11801,12 @@ kind = "plain"
 src = "Select two or more sessions in the tree first"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.95278a91a5b821dc]
+kind = "plain"
+ctx = "setting search words"
+src = "sidebar, tree, sessions, density, spacing, dense, tight, row height, roomy, cozy, compact"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.953c2c83a604894d]
 kind = "plain"
 ctx = "commander bar"
@@ -11686,6 +11857,12 @@ files = ["apps/desktop/src/palette.rs"]
 kind = "plain"
 src = "User name"
 files = ["apps/desktop/src/web_tab.rs"]
+
+[msg.95a794c8c65d29ba]
+kind = "plain"
+ctx = "session list"
+src = "Compact"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.95b5e910f9b2dbb3]
 kind = "plain"
@@ -12710,11 +12887,6 @@ ctx = "setting search words"
 src = "recent, number, count, home page, hide, last used"
 files = ["apps/desktop/src/settings_page.rs"]
 
-[msg.a259411ac35a3a4c]
-kind = "plain"
-src = "Theme: follow system, dark, light, high contrast"
-files = ["apps/desktop/src/command_bar.rs"]
-
 [msg.a269a030cbf817de]
 kind = "plain"
 ctx = "card title"
@@ -13411,6 +13583,12 @@ files = ["apps/desktop/src/update_view.rs"]
 kind = "button"
 src = "Connect to this address"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.abd91043c446ebab]
+kind = "plain"
+ctx = "tab menu"
+src = "New tab group ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.abdad47c925af356]
 kind = "plain"
@@ -14199,6 +14377,11 @@ kind = "plain"
 src = """Can't open "{name}": {why}. Edit the session."""
 files = ["apps/desktop/src/web_session.rs", "apps/desktop/src/workspace.rs"]
 
+[msg.b50ae0cd67683daf]
+kind = "plain"
+src = "Follow the system, or always dark, graphite (softer greys), light or high contrast."
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.b516193b123e95d3]
 kind = "button"
 ctx = "edited file"
@@ -14583,6 +14766,11 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Runs once per host as an SSH exec request in the account's login shell, without a terminal: no rc files, a minimal PATH, nothing can prompt, sudo with requiretty fails. The command text is written to the local audit record unless you tick the box below."
 files = ["apps/desktop/src/run_on_view.rs"]
+
+[msg.baa58ed941c7b3cb]
+kind = "plain"
+src = "Not enough room: a window holds at most 6 tab groups"
+files = ["apps/desktop/src/tab_group_view.rs"]
 
 [msg.babbfd800e004e8a]
 kind = "plain"
@@ -15132,6 +15320,12 @@ kind = "plain"
 src = "Import sessions"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.c0e9e6a47dc1f56d]
+kind = "plain"
+ctx = "new tab group"
+src = "On the right"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.c102dd37328a0ef6]
 kind = "plain"
 src_one = "Put {n} file on clipboard"
@@ -15361,6 +15555,11 @@ kind = "plain"
 src_one = "{n} was already open"
 src_other = "{n} were already open"
 files = ["apps/desktop/src/cold.rs"]
+
+[msg.c374cf1df7ef743e]
+kind = "plain"
+src = "there is no data folder"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.c37e15063f5fca58]
 kind = "plain"
@@ -15720,11 +15919,6 @@ files = ["apps/desktop/src/palette.rs"]
 kind = "plain"
 src = "{path} has no labels."
 files = ["apps/desktop/src/env_labels_page.rs"]
-
-[msg.c85a0cc9353cd679]
-kind = "plain"
-src = "Follow the system, or always dark, light or high contrast."
-files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.c85e8f69cd79881f]
 kind = "safety"
@@ -16462,6 +16656,12 @@ ctx = "setting search words"
 src = "portable, usb, data folder, profile, appdata, location, config"
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.d13cd9b15e1ccbcc]
+kind = "plain"
+ctx = "tab groups"
+src = "One below the other"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.d13cef3512f346d4]
 kind = "plain"
 ctx = "app menu"
@@ -17014,6 +17214,11 @@ ctx = "agent log"
 src = "Waiting for you"
 files = ["apps/desktop/src/agent_tab_view.rs"]
 
+[msg.d818284ae763f960]
+kind = "plain"
+src = "Own icon"
+files = ["apps/desktop/src/own_icons.rs"]
+
 [msg.d8238666a8aba25a]
 kind = "plain"
 ctx = "drag out"
@@ -17312,6 +17517,16 @@ kind = "plain"
 src = "remote command is too long (max {max} characters)"
 files = ["apps/desktop/src/connect.rs"]
 
+[msg.dbdc9921b0e92679]
+kind = "plain"
+src = "This system has no file picker."
+files = ["apps/desktop/src/own_icons.rs"]
+
+[msg.dbffb937dc03de00]
+kind = "plain"
+src = "there is nothing to see in it"
+files = ["apps/desktop/src/own_icons.rs"]
+
 [msg.dc09adf126c57493]
 kind = "plain"
 src = "The page asks"
@@ -17522,6 +17737,11 @@ files = ["apps/desktop/src/vnc_view.rs"]
 kind = "plain"
 src = "user@host, ssh command, or a saved name"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.de2c093df2512022]
+kind = "plain"
+src = "the file is larger than 16 MB"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.de75a270fc6a3b63]
 kind = "button"
@@ -17832,7 +18052,7 @@ files = ["apps/desktop/src/main.rs"]
 kind = "plain"
 ctx = "list name"
 src = "Icon"
-files = ["apps/desktop/src/session_editor.rs", "apps/desktop/src/sidebar_tree.rs"]
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.e1ec08ff3f978b55]
 kind = "plain"
@@ -18067,6 +18287,12 @@ ctx = "drag out"
 src_one = "{n} entry has a name this system can't use; it was not included."
 src_other = "{n} entries have names this system can't use; they were not included."
 files = ["apps/desktop/src/drag_out.rs"]
+
+[msg.e4b216a16dbfb489]
+kind = "plain"
+ctx = "setting search words"
+src = "arrow keys, cursor keys, tabs, next tab, previous tab, scroll, line, xshell, shortcut, keyboard"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.e4b96adaa6fa7ca2]
 kind = "plain"
@@ -18566,6 +18792,12 @@ kind = "plain"
 src = "Grant ends at {time}"
 files = ["apps/desktop/src/agent_tab_view.rs"]
 
+[msg.e9416139916f7d4d]
+kind = "plain"
+ctx = "session list"
+src = "Roomy"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.e95de6fd8f19e2f0]
 kind = "plain"
 src = "The host name has characters a shell would misread"
@@ -18767,6 +18999,12 @@ kind = "plain"
 src = "Session actions…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.ebe3b26148b60526]
+kind = "plain"
+ctx = "theme"
+src = "Graphite"
+files = ["apps/desktop/src/settings_page.rs", "apps/desktop/src/workspace.rs"]
+
 [msg.ebf886310cf8cc2c]
 kind = "safety"
 src = "The certificate of {address} is not the one you trusted. MyXterm stopped before sending anything."
@@ -18781,6 +19019,11 @@ files = ["apps/desktop/src/workspaces_view.rs"]
 kind = "plain"
 src = "System ({language})"
 files = ["apps/desktop/src/lang.rs"]
+
+[msg.ec008152be7f16ab]
+kind = "plain"
+src = "Remove for all sessions?"
+files = ["apps/desktop/src/list_picker.rs"]
 
 [msg.ec099024227f3d55]
 kind = "plain"
@@ -18915,10 +19158,20 @@ kind = "plain"
 src = "About MyXterm"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.edb6ca8dc5fa9b82]
+kind = "plain"
+src = "Can't remove the icon: {why}."
+files = ["apps/desktop/src/own_icons.rs"]
+
 [msg.eddcaffd1068a11c]
 kind = "plain"
 src = "AI agents are off. Turn them on in Settings › AI agents."
 files = ["apps/desktop/src/agents_page.rs"]
+
+[msg.edf1535549c12821]
+kind = "plain"
+src = "Add your own…"
+files = ["apps/desktop/src/own_icons.rs"]
 
 [msg.edfddc3a7c5f1e4f]
 kind = "plain"
@@ -19055,6 +19308,11 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "Import from {source}"
 files = ["apps/desktop/src/import_view.rs"]
+
+[msg.ef7e6856a3d4ba97]
+kind = "plain"
+src = "New tab group on the right"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.efaced0d17de4afb]
 kind = "plain"
@@ -19204,6 +19462,11 @@ kind = "plain"
 src = "Import from PuTTY…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.f1a60eee29a759f6]
+kind = "plain"
+src = "How close the rows in the sidebar are. Compact shows more sessions at once."
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.f1acda5e509e39cd]
 kind = "plain"
 src = "Sends Ctrl+Alt+Del to the remote computer. Clicking also releases the keyboard: click the desktop or press Enter to control it again."
@@ -19275,11 +19538,21 @@ kind = "plain"
 src = "Connect… (no saved session chosen, or it no longer exists)"
 files = ["apps/desktop/src/tab_menu_view.rs"]
 
+[msg.f2de70511ea5fae4]
+kind = "plain"
+src = "Theme: graphite"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.f2e866caa87b54fe]
 kind = "plain"
 ctx = "hosts list column"
 src = "Folder"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.f2e97c9111b3dc09]
+kind = "plain"
+src = "This tab group holds Hosts, so it stays"
+files = ["apps/desktop/src/tab_group_view.rs"]
 
 [msg.f2eae282a99ccd99]
 kind = "plain"
@@ -19641,6 +19914,11 @@ kind = "plain"
 src = "The labels couldn't be saved ({e}); nothing changed."
 files = ["apps/desktop/src/env_labels_page.rs"]
 
+[msg.f6f5a568755e8d17]
+kind = "plain"
+src = "Tab groups side by side"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.f7251cc3624b4cfc]
 kind = "plain"
 ctx = "file dialog"
@@ -19921,6 +20199,12 @@ kind = "plain"
 ctx = "session icon"
 src = "From a newer MyXterm (kept)"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.f9f98adf387891a2]
+kind = "plain"
+ctx = "tab groups"
+src = "Equal sizes"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.f9fbafc1e0966a98]
 kind = "plain"

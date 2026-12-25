@@ -1823,6 +1823,14 @@ impl Store {
             .and_then(|(_, l)| l.folder_icon())
     }
 
+    /// The user's own picture on the folder at `path`.
+    pub fn folder_own_icon(&self, path: &[String]) -> Option<icon::OwnIcon> {
+        self.looks
+            .iter()
+            .find(|(p, _)| p == path)
+            .and_then(|(_, l)| l.own_icon())
+    }
+
     /// Every folder that has a look: (path, look), sorted by path.
     pub fn folder_looks(&self) -> &[(Vec<String>, look::Look)] {
         &self.looks
@@ -2219,10 +2227,10 @@ impl Store {
                 true
             }
             Op::SetIcon { ids, icon } => {
-                if icon
-                    .as_deref()
-                    .is_some_and(|i| icon::SessionIcon::parse(i).is_none())
-                {
+                let known = |i: &str| {
+                    icon::SessionIcon::parse(i).is_some() || icon::OwnIcon::parse(i).is_some()
+                };
+                if icon.as_deref().is_some_and(|i| !known(i)) {
                     return invalid("That icon isn't one MyXterm has.");
                 }
                 let mut changed = false;
@@ -2238,10 +2246,10 @@ impl Store {
                 if path.is_empty() || !self.folder_exists(&path) {
                     return invalid("That folder no longer exists.");
                 }
-                if icon
-                    .as_deref()
-                    .is_some_and(|i| icon::FolderIcon::parse(i).is_none())
-                {
+                let known = |i: &str| {
+                    icon::FolderIcon::parse(i).is_some() || icon::OwnIcon::parse(i).is_some()
+                };
+                if icon.as_deref().is_some_and(|i| !known(i)) {
                     return invalid("That icon isn't one MyXterm has.");
                 }
                 self.edit_look(&path, |l| l.set_icon(icon.as_deref()))
@@ -4453,6 +4461,33 @@ host = "192.0.2.1"
         assert!(named(&s, "a").look.is_empty() && named(&s, "b").look.is_empty());
         let text = std::fs::read_to_string(s.path()).expect("read");
         assert!(!text.contains("look"), "{text}");
+    }
+
+    /// The user's own picture is stored by its number, on a session and on a folder; nothing like a path is.
+    #[test]
+    fn an_own_icon_is_stored_on_sessions_and_folders() {
+        let own = icon::OwnIcon(0xabc);
+        let mut s = store_with("icons-own", &[("a", &["Lab"], None)]);
+        let id = named(&s, "a").id;
+        let mut set = |icon: &str| {
+            let icon = Some(icon.to_string());
+            let session = Op::SetIcon {
+                ids: vec![id.clone()],
+                icon: icon.clone(),
+            };
+            let folder = Op::SetFolderIcon {
+                path: path(&["Lab"]),
+                icon,
+            };
+            (s.apply(session).is_ok(), s.apply(folder).is_ok())
+        };
+        assert_eq!(set("own-../../etc/pass"), (false, false));
+        assert_eq!(set("own-abc"), (false, false));
+        assert_eq!(set(&own.id()), (true, true));
+        let disk = Store::load(s.path()).expect("reload");
+        assert_eq!(named(&disk, "a").look.own_icon(), Some(own));
+        assert_eq!(disk.folder_own_icon(&path(&["Lab"])), Some(own));
+        assert_eq!(disk.folder_icon(&path(&["Lab"])), None);
     }
 
     /// Acceptance check 8 (FABLE_TINT_ICONS B-M4): a folder icon lives on the folder's record; rename, move, ungroup and

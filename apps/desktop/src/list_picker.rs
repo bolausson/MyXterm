@@ -15,6 +15,7 @@ use gpui::{
     Window, div, px, uniform_list,
 };
 use myxterm_l10n::tr;
+use std::collections::HashSet;
 
 /// Rows shown at once before the list scrolls.
 pub const VISIBLE_ROWS: usize = 8;
@@ -40,7 +41,7 @@ pub struct PickItem {
     /// Shown in the preview line while this row is highlighted (fonts).
     pub font: Option<gpui::Font>,
     /// A glyph before the label (session and folder icons, issue #343).
-    pub icon: Option<&'static str>,
+    pub icon: Option<crate::session_icons::Glyph>,
     /// More words the search finds this row by, never shown (English names, short forms).
     pub words: Option<SharedString>,
 }
@@ -48,6 +49,8 @@ pub struct PickItem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PickerEvent {
     Picked(SharedString),
+    /// A removable row was taken away: its button, or Delete, pressed twice. The list stays open.
+    Remove(SharedString),
     Dismissed,
 }
 
@@ -66,6 +69,15 @@ pub struct ListPicker {
     /// Shown when the list has only what was there before loading (e.g. no other fonts found).
     only_note: Option<SharedString>,
     footer: Option<SharedString>,
+    /// Rows that can be taken away, and the one whose button was pressed once.
+    removable: HashSet<SharedString>,
+    removing: Option<SharedString>,
+    /// Delete is down: its repeats answer no question.
+    delete_down: bool,
+    /// Enter answered a question and is still down: its repeats pick nothing.
+    enter_down: bool,
+    /// Where a remove button was pressed: another click on that spot isn't for the row that is there by then.
+    pressed_at: Option<gpui::Point<gpui::Pixels>>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -152,6 +164,11 @@ impl ListPicker {
             status: None,
             only_note: None,
             footer: None,
+            removable: HashSet::new(),
+            removing: None,
+            delete_down: false,
+            enter_down: false,
+            pressed_at: None,
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             _subs: subs,
@@ -198,7 +215,69 @@ impl ListPicker {
         self.footer = footer;
     }
 
+    /// Which rows have a button that takes them away.
+    pub fn set_removable(&mut self, ids: HashSet<SharedString>) {
+        self.removable = ids;
+    }
+
+    /// The first press asks, the second one takes the row away.
+    fn remove(&mut self, id: SharedString, cx: &mut Context<Self>) {
+        if self.removing.as_ref() == Some(&id) {
+            self.removing = None;
+            cx.emit(PickerEvent::Remove(id));
+        } else {
+            // The keyboard is for the row that is asked about.
+            let at = self.shown.iter().position(|&i| self.items[i].id == id);
+            self.highlight = at.or(self.highlight);
+            self.removing = Some(id);
+        }
+        cx.notify();
+    }
+
+    /// Takes a row out of the open list. The others stay where they are: the next click is for what is seen there.
+    pub fn drop_row(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(i) = self.items.iter().position(|it| it.id == id) else {
+            return;
+        };
+        let gone = self.shown.iter().position(|&s| s == i);
+        self.items.remove(i);
+        self.shown.retain(|&s| s != i);
+        for s in self.shown.iter_mut().filter(|s| **s > i) {
+            *s -= 1;
+        }
+        self.highlight = match (self.highlight, self.shown.len()) {
+            (_, 0) | (None, _) => None,
+            (Some(h), n) if gone.is_some_and(|g| g < h) => Some((h - 1).min(n - 1)),
+            (Some(h), n) => Some(h.min(n - 1)),
+        };
+        self.removable.remove(id);
+        self.removing = None;
+        cx.notify();
+    }
+
+    /// Delete in the empty search field is for the highlighted row.
+    fn delete_key(
+        &mut self,
+        _: &crate::text_input::Delete,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Held down (it may have cleared the search until now), it repeats.
+        let repeat = std::mem::replace(&mut self.delete_down, true);
+        let id = self.highlighted().map(|it| it.id.clone());
+        match id.filter(|id| self.removable.contains(id)) {
+            Some(id) if self.query(cx).is_empty() => {
+                if !repeat {
+                    self.remove(id, cx);
+                }
+                cx.stop_propagation();
+            }
+            _ => cx.propagate(),
+        }
+    }
+
     fn refilter(&mut self, cx: &mut Context<Self>) {
+        self.removing = None;
         let q = self.query(cx);
         self.shown = filter(&self.items, &q);
         // The chosen row while nothing is typed; the first match while searching.
@@ -224,6 +303,7 @@ impl ListPicker {
     }
 
     fn pick(&mut self, at: usize, cx: &mut Context<Self>) {
+        self.removing = None;
         if let Some(&i) = self.shown.get(at) {
             let id = self.items[i].id.clone();
             cx.emit(PickerEvent::Picked(id));
@@ -239,7 +319,11 @@ impl ListPicker {
         match key {
             "escape" | "tab" => cx.emit(PickerEvent::Dismissed),
             "enter" => {
-                if let Some(h) = self.highlight {
+                if let Some(id) = self.removing.clone() {
+                    // "Remove for all sessions?"
+                    self.enter_down = true;
+                    self.remove(id, cx);
+                } else if let Some(h) = self.highlight.filter(|_| !self.enter_down) {
                     self.pick(h, cx);
                 }
             }
@@ -247,6 +331,7 @@ impl ListPicker {
                 let empty = self.query(cx).trim().is_empty();
                 match moved(key, self.highlight, self.shown.len(), empty) {
                     Some(h) => {
+                        self.removing = None;
                         self.highlight = Some(h);
                         self.scroll.scroll_to_item(h, ScrollStrategy::Nearest);
                     }
@@ -256,6 +341,44 @@ impl ListPicker {
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// The button at the end of a removable row.
+    fn remove_button(&self, id: SharedString, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let asks = self.removing.as_ref() == Some(&id);
+        let selector = format!("pick-remove-{id}");
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex_none()
+            .h(px(20.0))
+            .px(px(4.0))
+            .flex()
+            .items_center()
+            .rounded(px(size::R_SM))
+            .text_size(px(size::UI_SECONDARY))
+            .hover(|s| s.bg(c(color::SURFACE)))
+            // The keyboard stays in the search field.
+            .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                window.prevent_default()
+            })
+            .on_click(cx.listener(move |p, ev: &gpui::ClickEvent, _, cx| {
+                cx.stop_propagation();
+                // The second click of a double click hasn't read the question.
+                if ev.click_count() < 2 {
+                    p.pressed_at = Some(ev.position());
+                    p.remove(id.clone(), cx);
+                }
+            }))
+            .map(|d| {
+                if asks {
+                    d.text_color(c(color::ERROR))
+                        .child(tr!("Remove for all sessions?"))
+                } else {
+                    d.child(icon("close", 12.0, color::TEXT_TERTIARY))
+                }
+            })
+            .into_any_element()
     }
 
     fn rows(&self, range: std::ops::Range<usize>, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
@@ -293,6 +416,7 @@ impl ListPicker {
                 Some(
                     div()
                         .id(("pick-row", pos))
+                        .w_full()
                         .h(px(ROW_H))
                         .px(px(8.0))
                         .flex()
@@ -306,7 +430,19 @@ impl ListPicker {
                             d.border_2().border_color(c(color::ACCENT))
                         })
                         .when(!lit_row, |d| d.hover(|s| s.bg(c(color::HOVER))))
-                        .on_click(cx.listener(move |p, _, _, cx| p.pick(pos, cx)))
+                        // The keyboard stays in the search field, also after a click that counts for nothing.
+                        .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                            window.prevent_default()
+                        })
+                        .on_click(cx.listener(move |p, ev: &gpui::ClickEvent, _, cx| {
+                            let same_spot = p.pressed_at.is_some_and(|at| {
+                                let d = ev.position() - at;
+                                d.x.abs() < px(4.0) && d.y.abs() < px(4.0)
+                            });
+                            if ev.click_count() < 2 && !same_spot {
+                                p.pick(pos, cx)
+                            }
+                        }))
                         .child(
                             div()
                                 .w(px(14.0))
@@ -315,7 +451,7 @@ impl ListPicker {
                         )
                         .children(swatch)
                         .when_some(it.icon, |d, name| {
-                            d.child(icon(name, 16.0, color::TEXT_SECONDARY))
+                            d.child(name.draw(16.0, color::TEXT_SECONDARY))
                         })
                         .child(
                             div()
@@ -336,6 +472,9 @@ impl ListPicker {
                                     .text_color(c(color::TEXT_SECONDARY))
                                     .child(detail),
                             )
+                        })
+                        .when(self.removable.contains(&it.id), |d| {
+                            d.child(self.remove_button(it.id.clone(), cx))
                         })
                         .into_any_element(),
                 )
@@ -368,6 +507,14 @@ impl Render for ListPicker {
             .role(gpui::Role::Dialog)
             .aria_label(self.name)
             .on_key_down(cx.listener(Self::key_down))
+            .capture_action(cx.listener(Self::delete_key))
+            .on_key_up(cx.listener(
+                |p, ev: &gpui::KeyUpEvent, _, _| match ev.keystroke.key.as_str() {
+                    "delete" => p.delete_down = false,
+                    "enter" => p.enter_down = false,
+                    _ => {}
+                },
+            ))
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PickerEvent::Dismissed)))
             .occlude()
             .w(px(WIDTH))

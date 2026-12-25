@@ -460,7 +460,11 @@ mod tests {
             println!("{scheme:?}: {:.3} of the picture", most(&p));
             // XTerm's dark green on black has little contrast to give away: a picture is hardly more than a hint there.
             let least = if scheme == Scheme::XTerm { 0.01 } else { 0.05 };
-            assert!(moved && most(&p) >= least, "{scheme:?} has no room: {}", most(&p));
+            assert!(
+                moved && most(&p) >= least,
+                "{scheme:?} has no room: {}",
+                most(&p)
+            );
         }
     }
 

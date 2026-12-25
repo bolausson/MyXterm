@@ -12,6 +12,7 @@ use crate::multi_input::{self, Broadcast, Guard, Member, Why};
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
 use crate::session_editor::{EditorEvent, SessionEditor};
+use crate::session_icons::Glyph;
 use crate::splits::Splits;
 use crate::terminal_view::{Identity, PaneAction, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
@@ -4665,13 +4666,13 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The key context of a window's root, which shows tab `shown`: `Workspace`, plus [`crate::SPLIT_TAB`] while that tab is
+    /// The key context of the root of strip `s`'s window: `Workspace`, plus [`crate::SPLIT_TAB`] while that tab is
     /// split (only then are Alt+[ and Alt+] the app's, issue #463), plus [`crate::SHIFT_ARROWS`] with "Shift+arrow keys
     /// switch tabs and scroll" on; not while the session editor is open, where these keys belong to the form.
-    pub(super) fn key_context(&self, shown: Option<&Tab>) -> gpui::KeyContext {
+    pub(super) fn key_context(&self, s: usize) -> gpui::KeyContext {
         let mut keys = gpui::KeyContext::default();
         keys.add("Workspace"); // l10n: not-ui key context name
-        if matches!(shown, Some(Tab::Terminal(t)) if t.panes.len() > 1) {
+        if matches!(self.tabs.get(self.active_of(s)), Some(Tab::Terminal(t)) if t.panes.len() > 1) {
             keys.add(crate::SPLIT_TAB);
         }
         if self.shift_arrows && self.editor.is_none() {
@@ -4679,7 +4680,6 @@ impl Workspace {
         }
         keys
     }
-
 
     fn refocus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.tabs.get(self.active_in(window)) {
@@ -7792,7 +7792,6 @@ impl Workspace {
     }
 }
 
-
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Issue #342: a detached window draws its own strip; a window that draws none (being closed) draws nothing.
@@ -7926,7 +7925,7 @@ impl Render for Workspace {
             // Inherited by every text below: no ligatures anywhere (hosts, ports and commands are facts).
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
-            .key_context(self.key_context(self.tabs.get(self.active_in(window))));
+            .key_context(self.key_context(self.strip_in(window)));
         Self::bind_actions(root, cx)
             .children(bar)
             .child(
@@ -8712,13 +8711,8 @@ impl Workspace {
         let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
         let edge = card_edge(e.environment.as_deref());
-        let (own_icon, own_mark) = match e.look.session_icon() {
-            Some(i) => (
-                Some(crate::session_icons::session_asset(i)),
-                crate::session_icons::protocol_mark(e.kind),
-            ),
-            None => (None, None),
-        };
+        let own_icon = crate::session_icons::chosen_glyph(e);
+        let own_mark = own_icon.and_then(|_| crate::session_icons::protocol_mark(e.kind));
         focusable(div().id(("host-card", key)))
             .debug_selector(move || format!("host-card-{key}"))
             .w(px(width))
@@ -8808,7 +8802,7 @@ impl Workspace {
                             .gap_2()
                             // Issue #343 (B-S14): a session with its own icon shows it, and keeps its protocol.
                             .when_some(own_icon, |d, glyph| {
-                                d.child(icon(glyph, 16.0, color::TEXT_TERTIARY))
+                                d.child(glyph.draw(16.0, color::TEXT_TERTIARY))
                             })
                             .child(
                                 div()
@@ -9657,7 +9651,7 @@ impl Workspace {
                             .overflow_hidden()
                             // Every list row has its glyph (R1 §3.3: a column with holes reads as missing data): the
                             // session's own icon, with its protocol kept beside the name (issue #343, B-M1, B-S14).
-                            .child(icon(glyph, 16.0, color::TEXT_TERTIARY))
+                            .child(glyph.draw(16.0, color::TEXT_TERTIARY))
                             .child(
                                 div()
                                     .min_w_0()
@@ -12355,67 +12349,67 @@ impl Workspace {
             // icon · label · "open" · plate · detail (mono, right) · shortcut keycaps
             let mut keys: &'static str = "";
             let mut open = false;
-            let (icon_name, label, detail, env): (&'static str, String, String, Option<String>) =
-                match item {
-                    PaletteItem::Command(i) => {
-                        let c = &cmds[*i];
-                        keys = c.shortcut;
-                        (c.icon, c.label.to_string(), String::new(), None)
+            let (glyph, label, detail, env): (Glyph, String, String, Option<String>) = match item {
+                PaletteItem::Command(i) => {
+                    let c = &cmds[*i];
+                    keys = c.shortcut;
+                    (c.icon.into(), c.label.to_string(), String::new(), None)
+                }
+                PaletteItem::Host(id) => match self.entry_by_id(id) {
+                    Some(e) => {
+                        open = self.is_open(id);
+                        // Issue #343: the session's own icon; its protocol stays in the detail (B-M1).
+                        let (glyph, mark) = crate::session_icons::row_glyph(e);
+                        (
+                            glyph,
+                            e.name.clone(),
+                            match mark {
+                                Some(m) => format!("{m}  {}", e.label()),
+                                None => e.label(),
+                            },
+                            e.environment.clone(),
+                        )
                     }
-                    PaletteItem::Host(id) => match self.entry_by_id(id) {
-                        Some(e) => {
-                            open = self.is_open(id);
-                            // Issue #343: the session's own icon; its protocol stays in the detail (B-M1).
-                            let (glyph, mark) = crate::session_icons::row_glyph(e);
-                            (
-                                glyph,
-                                e.name.clone(),
-                                match mark {
-                                    Some(m) => format!("{m}  {}", e.label()),
-                                    None => e.label(),
-                                },
-                                e.environment.clone(),
-                            )
+                    None => continue,
+                },
+                PaletteItem::Tab(i) => match self.tabs.get(*i) {
+                    Some(t) => {
+                        let host = match t {
+                            Tab::Terminal(tt) => tt.pane().view.read(cx).identity().default_title(),
+                            _ => String::new(),
+                        };
+                        (
+                            t.icon(cx).into(),
+                            self.tab_title(t, cx),
+                            host,
+                            self.tab_env(t, cx),
+                        )
+                    }
+                    None => continue,
+                },
+                PaletteItem::Connect(t) => (
+                    "bolt".into(),
+                    tr!("Connect to {target}", target = t),
+                    String::new(),
+                    None,
+                ),
+                PaletteItem::Snippet(id) => {
+                    match self.palette_snippets().iter().find(|s| s.id == *id) {
+                        Some(s) => {
+                            let first = s.text.lines().next().unwrap_or_default();
+                            ("terminal".into(), s.name.clone(), first.to_owned(), None)
                         }
                         None => continue,
-                    },
-                    PaletteItem::Tab(i) => match self.tabs.get(*i) {
-                        Some(t) => {
-                            let host = match t {
-                                Tab::Terminal(tt) => {
-                                    tt.pane().view.read(cx).identity().default_title()
-                                }
-                                _ => String::new(),
-                            };
-                            (t.icon(cx), self.tab_title(t, cx), host, self.tab_env(t, cx))
-                        }
+                    }
+                }
+                // R1 Q8: the row says what Enter does and how much.
+                PaletteItem::Workspace(id) | PaletteItem::Template(id) => {
+                    match self.palette_workspace_row(id, matches!(item, PaletteItem::Template(_))) {
+                        Some((icon, label, detail, env)) => (icon.into(), label, detail, env),
                         None => continue,
-                    },
-                    PaletteItem::Connect(t) => (
-                        "bolt",
-                        tr!("Connect to {target}", target = t),
-                        String::new(),
-                        None,
-                    ),
-                    PaletteItem::Snippet(id) => {
-                        match self.palette_snippets().iter().find(|s| s.id == *id) {
-                            Some(s) => {
-                                let first = s.text.lines().next().unwrap_or_default();
-                                ("terminal", s.name.clone(), first.to_owned(), None)
-                            }
-                            None => continue,
-                        }
                     }
-                    // R1 Q8: the row says what Enter does and how much.
-                    PaletteItem::Workspace(id) | PaletteItem::Template(id) => {
-                        match self
-                            .palette_workspace_row(id, matches!(item, PaletteItem::Template(_)))
-                        {
-                            Some(r) => r,
-                            None => continue,
-                        }
-                    }
-                };
+                }
+            };
             let pane_count = match item {
                 PaletteItem::Tab(i) => match self.tabs.get(*i) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => t.panes.len(),
@@ -12450,8 +12444,7 @@ impl Workspace {
                             ws.run_palette_item(item, m.shift, m.secondary(cx), window, cx);
                         }
                     }))
-                    .child(icon(
-                        icon_name,
+                    .child(glyph.draw(
                         16.0,
                         if on {
                             color::TEXT_SECONDARY
@@ -14210,7 +14203,7 @@ pub(crate) mod hosts_ui_tests {
 
     /// Runs test `name` of this binary in a child process whose home and config folders are a fresh temporary
     /// directory, so the workspace reads nothing of the user's own profile and writes nothing into it.
-    pub(super) fn in_profile(name: &str) {
+    pub(crate) fn in_profile(name: &str) {
         in_profile_with(name, &[]);
     }
 
@@ -16778,7 +16771,7 @@ mod shift_arrow_ui_tests {
             let mut map = gpui::Keymap::default();
             map.add_bindings(keys);
             let inner = gpui::KeyContext::parse(name).expect("context");
-            let root = ws.read_with(cx, |ws, _| ws.key_context());
+            let root = ws.read_with(cx, |ws, _| ws.key_context(MAIN_STRIP));
             let stroke = gpui::Keystroke::parse("shift-right").expect("key");
             let (hits, _) = map.bindings_for_input(&[stroke], &[root, inner]);
             assert!(hits.is_empty(), "{name}");
