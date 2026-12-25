@@ -171,6 +171,8 @@ pub(super) struct TreeState {
     /// (review M7); the sheet shows them under the draft. `None` in English and for a reviewed translation.
     pub confirm_original: Option<(String, Vec<String>)>,
     pub confirm_focus: FocusHandle,
+    /// The question's lines scroll when the window is too low for them.
+    pub confirm_scroll: crate::page_scroll::PageScroll,
     /// The inline create / rename row.
     pub edit: Option<TreeEdit>,
     /// Undoable tree operations, oldest first.
@@ -234,6 +236,7 @@ impl TreeState {
             confirm_ret: None,
             confirm_original: None,
             confirm_focus: cx.focus_handle(),
+            confirm_scroll: crate::page_scroll::PageScroll::new(),
             edit: None,
             undo: Vec::new(),
             undo_seq: 0,
@@ -996,6 +999,8 @@ impl Workspace {
         self.tree.confirm = Some(confirm);
         self.tree.confirm_original = None;
         self.tree.confirm_ret = window.focused(cx);
+        let top = gpui::Point::default();
+        self.tree.confirm_scroll.handle.set_offset(top);
         window.focus(&self.tree.confirm_focus, cx);
         cx.notify();
     }
@@ -1069,7 +1074,7 @@ impl Workspace {
                 } => self.open_split_now(&terminals, &desktops, shared, move_open, window, cx),
                 ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
-                ConfirmAction::Import(p) => self.finish_import(*p, cx),
+                ConfirmAction::Import(p) => self.import_confirmed(*p, window, cx),
                 ConfirmAction::PickImport(source, pick, _) => self.pick_import(source, pick, cx),
                 ConfirmAction::MouseHabits => self.use_mouse_habits(cx),
                 ConfirmAction::DeleteQuick(set, command) => {
@@ -1092,7 +1097,16 @@ impl Workspace {
         let prod = conf.prod > 0;
         let at = conf.at;
         let alt = conf.alt.clone();
-        let mut body = div().flex().flex_col().gap_1();
+        // Many lines scroll: the buttons stay in the window.
+        let mut body = div()
+            .id("tree-confirm-lines")
+            .min_h_0()
+            .overflow_y_scroll()
+            // Room for the scroll bar.
+            .pr(px(10.0))
+            .flex()
+            .flex_col()
+            .gap_1();
         let say = |at: usize, text: String| crate::select_text::select_text("question", at, text);
         for (i, l) in conf.lines.iter().enumerate() {
             body = body.child(
@@ -1117,6 +1131,11 @@ impl Workspace {
                         .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
                                 "escape" => ws.close_confirm(Stop::Cancel, window, cx),
+                                k @ ("up" | "down" | "pageup" | "pagedown") => {
+                                    let down = k.ends_with("down");
+                                    ws.tree.confirm_scroll.step(down, k.starts_with("page"));
+                                    cx.notify();
+                                }
                                 k @ ("tab" | "left" | "right") => {
                                     let back =
                                         k == "left" || (k == "tab" && ev.keystroke.modifiers.shift);
@@ -1146,6 +1165,7 @@ impl Workspace {
                         }))
                         .w(px(480.0))
                         .max_w(gpui::relative(0.92))
+                        .max_h(gpui::relative(0.92))
                         .p_4()
                         .bg(c(color::SURFACE))
                         .border_1()
@@ -1170,7 +1190,11 @@ impl Workspace {
                                 .when(prod, |d| d.child(env_plate("prod", true)))
                                 .child(say(0, conf.title.clone())),
                         )
-                        .child(body)
+                        .child(
+                            self.tree
+                                .confirm_scroll
+                                .wrap_in(div().w_full().min_h_0().flex().flex_col(), body),
+                        )
                         .when_some(original, |d, (title, lines)| {
                             d.child(
                                 div()

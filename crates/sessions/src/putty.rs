@@ -19,7 +19,7 @@
 //! applied. Key paths are kept (`.ppk` works as it is); Windows key paths seen on another OS are flagged
 //! for re-linking (REG-023).
 //!
-//! This module also holds the result type and helpers shared with [`crate::securecrt`].
+//! This module also holds the result type and helpers shared with [`crate::securecrt`] and [`crate::xshell`].
 
 pub use crate::mobaxterm::Skipped;
 use crate::mobaxterm::decode_bytes;
@@ -44,7 +44,7 @@ const MAX_HOST_LEN: usize = 255;
 const MAX_USER_LEN: usize = 255;
 const MAX_DISPLAY_NAME: usize = 80;
 
-/// Result of one import (PuTTY or SecureCRT). Nothing is written anywhere; the caller previews and then stores
+/// Result of one import (PuTTY, SecureCRT or Xshell). Nothing is written anywhere; the caller previews and then stores
 /// `entries` with [`crate::Store::import`] (stable ids make re-import idempotent).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Import {
@@ -53,8 +53,17 @@ pub struct Import {
     pub skipped: Vec<Skipped>,
     /// Settings seen on imported sessions but not applied (or applied with a caveat), with session counts.
     pub unsupported_fields: Vec<String>,
-    /// Sessions that had a saved (encrypted) password in the source. The passwords were never read or decoded.
+    /// Settings the entries bring along that act on connect and deserve a look before saving (agent forwarding, port
+    /// forwards), with session counts. Filled by the Xshell importer.
+    pub carried: Vec<String>,
+    /// (entry id, key name) of sessions whose SSH key is in the other program's own key store. Filled by the Xshell
+    /// importer; the entry's `identity_file` is empty until the key was copied.
+    pub stored_keys: Vec<(String, String)>,
+    /// Sessions that had a saved (encrypted) password in the source. None is decoded; see [`Import::sealed`].
     pub saved_passwords: usize,
+    /// (entry id, saved password, still encrypted) of those that can be opened with Xshell's master password, should the
+    /// user want that. Filled by the Xshell importer.
+    pub sealed: Vec<(String, crate::xshell_passwords::Sealed)>,
 }
 
 #[derive(Debug)]
@@ -731,6 +740,7 @@ pub(crate) struct Builder {
     out: Import,
     ids: HashSet<String>,
     unsupported: BTreeMap<&'static str, usize>,
+    carried: BTreeMap<&'static str, usize>,
     pub(crate) seen: usize,
     pub(crate) limit_reported: bool,
 }
@@ -765,8 +775,20 @@ impl Builder {
         *self.unsupported.entry(what).or_default() += 1;
     }
 
+    pub(crate) fn stored_key(&mut self, id: &str, key: &str) {
+        self.out.stored_keys.push((id.to_string(), key.to_string()));
+    }
+
+    pub(crate) fn carried(&mut self, what: &'static str) {
+        *self.carried.entry(what).or_default() += 1;
+    }
+
     pub(crate) fn saved_password(&mut self) {
         self.out.saved_passwords += 1;
+    }
+
+    pub(crate) fn sealed(&mut self, id: &str, password: crate::xshell_passwords::Sealed) {
+        self.out.sealed.push((id.to_string(), password));
     }
 
     /// True if `id` is new in this import.
@@ -779,14 +801,16 @@ impl Builder {
     }
 
     pub(crate) fn finish(mut self) -> Import {
-        let mut list: Vec<String> = self
-            .unsupported
-            .iter()
-            .map(|(what, n)| {
-                let s = if *n == 1 { "" } else { "s" };
-                format!("{what} ({n} session{s})")
-            })
-            .collect();
+        let counted = |m: &BTreeMap<&'static str, usize>| -> Vec<String> {
+            m.iter()
+                .map(|(what, n)| {
+                    let s = if *n == 1 { "" } else { "s" };
+                    format!("{what} ({n} session{s})")
+                })
+                .collect()
+        };
+        self.out.carried = counted(&self.carried);
+        let mut list = counted(&self.unsupported);
         if self.out.saved_passwords > 0 {
             let n = self.out.saved_passwords;
             let s = if n == 1 { "" } else { "s" };

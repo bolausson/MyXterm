@@ -80,6 +80,23 @@ impl PageScroll {
         PageScroll::default()
     }
 
+    /// Scrolls by a page or by a line, for the keyboard.
+    pub fn step(&self, down: bool, page: bool) {
+        let h = &self.handle;
+        let step = if page {
+            (h.bounds().size.height - px(24.0)).max(px(24.0))
+        } else {
+            px(24.0)
+        };
+        let offset = h.offset();
+        let y = if down {
+            offset.y - step
+        } else {
+            offset.y + step
+        };
+        h.set_offset(gpui::point(offset.x, y.clamp(-h.max_offset().y, px(0.0))));
+    }
+
     /// `page`: the page's scroll container (an id, `size_full`, `overflow_y_scroll`). Returns it with its scroll
     /// position kept in [`PageScroll::handle`] and the bar over its right edge.
     pub fn wrap(&self, page: Stateful<Div>) -> gpui::AnyElement {

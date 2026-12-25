@@ -358,7 +358,8 @@ pub(crate) struct Files {
     pub read: fn(&mut Builder, &[String], &str, &str),
 }
 
-/// Reads every session file below `dir`, one file per session, sorted by name. Links aren't followed.
+/// Reads every session file below `dir`, one file per session, sorted by name. Links aren't followed. A folder or file
+/// in it that can't be read is reported, and the rest comes in.
 pub(crate) fn walk(
     b: &mut Builder,
     dir: &Path,
@@ -407,7 +408,11 @@ pub(crate) fn walk(
             folder.push(fname.to_string());
             let r = walk(b, &path, folder, files);
             folder.pop();
-            r?;
+            if let Err(e) = r
+                && b.admit()
+            {
+                b.skip(fname, "malformed", format!("the folder can't be read: {e}"));
+            }
             continue;
         }
         if !meta.is_file() {
@@ -434,7 +439,7 @@ pub(crate) fn walk(
                 "malformed",
                 "session file is larger than 1 MiB and was ignored".into(),
             ),
-            Err(e) => return Err(ImportError::Io(path, e)),
+            Err(e) => b.skip(stem, "malformed", format!("the file can't be read: {e}")),
         }
     }
     Ok(())

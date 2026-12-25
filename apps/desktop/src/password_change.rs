@@ -114,12 +114,12 @@ pub(crate) fn not_saved_text(e: &str) -> String {
 /// Runs a store `job` on the vault thread for view `T`. If the store hasn't answered after
 /// [`crate::vault_io::STORE_TIMEOUT`], `slow` runs once (say so) and the wait goes on; `done` gets the result on the
 /// UI thread (a job that panicked reports [`crate::vault_io::lost()`]).
-pub(crate) fn run_job<T: 'static>(
+pub(crate) fn run_job<T: 'static, R: Send + 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
-    job: impl FnOnce() -> Result<(), String> + Send + 'static,
+    job: impl FnOnce() -> Result<R, String> + Send + 'static,
     slow: impl FnOnce(&mut T, &mut Context<T>) + 'static,
-    done: impl FnOnce(&mut T, Result<(), String>, &mut Window, &mut Context<T>) + 'static,
+    done: impl FnOnce(&mut T, Result<R, String>, &mut Window, &mut Context<T>) + 'static,
 ) -> Task<()> {
     let rx = crate::vault_io::spawn(job);
     cx.spawn_in(window, async move |this, cx| {

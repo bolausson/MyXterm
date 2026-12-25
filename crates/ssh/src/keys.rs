@@ -520,6 +520,15 @@ pub(crate) fn unsupported_phrase(text: &str) -> String {
     }
 }
 
+/// The key in the OpenSSH private-key file `path` and whether it has a passphrase. Nothing for other formats: OpenSSH
+/// can't load a PuTTY file, and a PEM file doesn't say which key it is (a `.pub` beside it proves nothing:
+/// KEY_MANAGER_R3 M2).
+pub(crate) fn private_facts(path: &Path) -> Option<(KeyInfo, bool)> {
+    let bytes = read_small_file(path, MAX_KEY_FILE_BYTES).ok()?;
+    let facts = inspect_private(&bytes).filter(|f| f.format == KeyFormat::OpenSsh)?;
+    Some((facts.public?, facts.encrypted?))
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Generation
 // ---------------------------------------------------------------------------------------------------------------------
@@ -668,14 +677,30 @@ pub fn key_paths(dir: &Path, name: &str) -> (PathBuf, PathBuf) {
 pub fn generate_key(req: &KeyGenRequest) -> Result<GeneratedKey, String> {
     validate_key_name(&req.name)?;
     validate_comment(&req.comment)?;
-    if let Some(p) = &req.passphrase
-        && p.chars().count() < MIN_PASSPHRASE_CHARS
-    {
+    if let Some(p) = &req.passphrase {
+        check_passphrase(p)?;
+    }
+    check_target(&req.dir, &req.name)?;
+    // `UnwrapErr` panics only if the operating system's random source fails; that becomes an error here, not a crash.
+    let made = std::panic::catch_unwind(|| make_key(req))
+        .map_err(|_| "The system random number generator failed.".to_string())??;
+    save_key(&req.dir, &req.name, made, req.passphrase.as_ref())
+}
+
+/// A passphrase chosen for a new file: not shorter than OpenSSH allows.
+pub(crate) fn check_passphrase(p: &Zeroizing<String>) -> Result<(), String> {
+    if p.chars().count() < MIN_PASSPHRASE_CHARS {
         return Err(format!(
             "Use a passphrase of at least {MIN_PASSPHRASE_CHARS} characters, or choose no passphrase."
         ));
     }
-    let (private_path, public_path) = key_paths(&req.dir, &req.name);
+    Ok(())
+}
+
+/// What a new key file needs before anything slow starts: a plain name and no file in the way.
+fn check_target(dir: &Path, name: &str) -> Result<(), String> {
+    validate_key_name(name)?;
+    let (private_path, public_path) = key_paths(dir, name);
     for p in [&private_path, &public_path] {
         if std::fs::symlink_metadata(p).is_ok() {
             return Err(format!(
@@ -684,12 +709,30 @@ pub fn generate_key(req: &KeyGenRequest) -> Result<GeneratedKey, String> {
             ));
         }
     }
+    Ok(())
+}
 
-    // `UnwrapErr` panics only if the operating system's random source fails; that becomes an error here, not a crash.
-    let made = std::panic::catch_unwind(|| make_key(req))
-        .map_err(|_| "The system random number generator failed.".to_string())??;
-
-    ensure_dir(&req.dir).map_err(|e| format!("Could not create {}: {e}", req.dir.display()))?;
+/// Writes an unencrypted `key` as an OpenSSH key pair, encrypted with `passphrase` if there is one, and reads it back.
+/// Never overwrites a file; whatever this call created is removed on failure.
+pub fn save_key(
+    dir: &Path,
+    name: &str,
+    key: PrivateKey,
+    passphrase: Option<&Zeroizing<String>>,
+) -> Result<GeneratedKey, String> {
+    check_target(dir, name)?;
+    let made = match passphrase {
+        Some(p) => {
+            let locked =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| encrypt(&key, p)))
+                    .map_err(|_| "The system random number generator failed.".to_string())??;
+            drop(key);
+            locked
+        }
+        None => key,
+    };
+    let (private_path, public_path) = key_paths(dir, name);
+    ensure_dir(dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
     let private_text = made
         .to_openssh(LineEnding::LF)
         .map_err(|e| format!("Could not encode the key: {e}"))?;
@@ -708,9 +751,9 @@ pub fn generate_key(req: &KeyGenRequest) -> Result<GeneratedKey, String> {
         let _ = std::fs::remove_file(&private_path);
         return Err(format!("Could not write {}: {e}", public_path.display()));
     }
-    sync_dir(&req.dir);
+    sync_dir(dir);
 
-    if let Err(e) = self_check(req, &private_path, &public_path, &info) {
+    if let Err(e) = self_check(passphrase, &private_path, &public_path, &info) {
         let _ = std::fs::remove_file(&private_path);
         let _ = std::fs::remove_file(&public_path);
         return Err(format!(
@@ -726,7 +769,7 @@ pub fn generate_key(req: &KeyGenRequest) -> Result<GeneratedKey, String> {
 }
 
 fn make_key(req: &KeyGenRequest) -> Result<PrivateKey, String> {
-    use getrandom::rand_core::{Rng, UnwrapErr};
+    use getrandom::rand_core::UnwrapErr;
     let mut rng = UnwrapErr(getrandom::SysRng);
     let data: KeypairData = match req.key_type {
         KeyType::Ed25519 => Ed25519Keypair::random(&mut rng).into(),
@@ -743,10 +786,12 @@ fn make_key(req: &KeyGenRequest) -> Result<PrivateKey, String> {
             .map_err(|e| e.to_string())?
             .into(),
     };
-    let key = PrivateKey::new(data, req.comment.as_str()).map_err(|e| e.to_string())?;
-    let Some(pass) = &req.passphrase else {
-        return Ok(key);
-    };
+    PrivateKey::new(data, req.comment.as_str()).map_err(|e| e.to_string())
+}
+
+fn encrypt(key: &PrivateKey, pass: &Zeroizing<String>) -> Result<PrivateKey, String> {
+    use getrandom::rand_core::{Rng, UnwrapErr};
+    let mut rng = UnwrapErr(getrandom::SysRng);
     let mut salt = vec![0u8; 16];
     rng.fill_bytes(&mut salt);
     key.encrypt_with(
@@ -763,7 +808,7 @@ fn make_key(req: &KeyGenRequest) -> Result<PrivateKey, String> {
 
 /// Reads both files back: the private key parses, decrypts with the passphrase (if any) and matches the public key.
 fn self_check(
-    req: &KeyGenRequest,
+    passphrase: Option<&Zeroizing<String>>,
     private_path: &Path,
     public_path: &Path,
     info: &KeyInfo,
@@ -771,7 +816,7 @@ fn self_check(
     let bytes = read_small_file(private_path, MAX_KEY_FILE_BYTES).map_err(|e| e.to_string())?;
     let key = PrivateKey::from_openssh(&*bytes).map_err(|e| e.to_string())?;
     drop(bytes);
-    let key = match &req.passphrase {
+    let key = match passphrase {
         Some(p) => {
             if !key.is_encrypted() {
                 return Err("the key is not encrypted".into());

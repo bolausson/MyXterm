@@ -24,6 +24,8 @@ apps/desktop/src/file_list.rs
 apps/desktop/src/files_panel.rs
 apps/desktop/src/find_bar.rs
 apps/desktop/src/host_key_rule.rs
+apps/desktop/src/import_keys.rs
+apps/desktop/src/import_passwords.rs
 apps/desktop/src/import_view.rs
 apps/desktop/src/keys_view.rs
 apps/desktop/src/lang.rs

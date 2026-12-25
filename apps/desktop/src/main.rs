@@ -56,6 +56,8 @@ mod host_index;
 #[cfg(test)]
 mod host_index_reference;
 mod host_key_rule;
+mod import_keys;
+mod import_passwords;
 mod interface_size;
 mod keys;
 mod keys_view;
@@ -516,17 +518,30 @@ fn menus(cx: &mut App) {
         if name == palette::HELP {
             continue; // About is in the app menu on macOS
         }
-        let items: Vec<MenuItem> = cmds
-            .iter()
-            .filter(|c| c.section == name && c.menu)
-            .map(|c| MenuItem::Action {
-                name: c.label.into(),
-                action: (c.action)(),
-                os_action: None,
-                checked: false,
-                disabled: false,
-            })
-            .collect();
+        let row = |label: gpui::SharedString, c: &palette::Cmd| MenuItem::Action {
+            name: label,
+            action: (c.action)(),
+            os_action: None,
+            checked: false,
+            disabled: false,
+        };
+        let mut items: Vec<MenuItem> = Vec::new();
+        let mut imports: Vec<MenuItem> = Vec::new();
+        let mut imports_at = 0;
+        for c in cmds.iter().filter(|c| c.section == name) {
+            if let Some(product) = c.import {
+                if imports.is_empty() {
+                    imports_at = items.len();
+                }
+                imports.push(row(format!("{product}…").into(), c));
+            } else if c.menu {
+                items.push(row(c.label.into(), c));
+            }
+        }
+        if !imports.is_empty() {
+            let sub = Menu::new(palette::import_title()).items(imports);
+            items.insert(imports_at, MenuItem::submenu(sub));
+        }
         menus.push(Menu::new(palette::menu_title(name)).items(items));
     }
     menus.push(Menu::new(tr!("Window")).items(window_menu()));
