@@ -43,6 +43,11 @@ kind = "safety"
 src = "TLS · no NLA"
 files = ["apps/desktop/src/rdp_view.rs"]
 
+[msg.0083caf7ae9eede9]
+kind = "plain"
+src = "{note} It may be sent unencrypted: allowing it includes that."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.00a7f0349f299cd3]
 kind = "plain"
 src = "Nothing runs yet: you press Enter in the terminal, or go through the preview of “Run command on hosts”."
@@ -52,6 +57,12 @@ files = ["apps/desktop/src/snippet_sheet.rs"]
 kind = "plain"
 src = "100% = one CPU"
 files = ["apps/desktop/src/sidebar_monitor.rs"]
+
+[msg.00c2915055fadd7d]
+kind = "plain"
+ctx = "menu title"
+src = "Theme"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.00c416469430187a]
 kind = "plain"
@@ -500,11 +511,6 @@ kind = "plain"
 src = "CPUs: {n}"
 files = ["apps/desktop/src/sidebar_monitor.rs"]
 
-[msg.05544923695ce099]
-kind = "plain"
-src = "On: closing a tab or split pane with a connected session or a running program asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask."
-files = ["apps/desktop/src/settings_page.rs"]
-
 [msg.0567ffd613a97e78]
 kind = "safety"
 ctx = "identity strip: serial BREAK signal (keep BREAK)"
@@ -883,6 +889,11 @@ kind = "plain"
 src = "connect timeout must be 1–3600 seconds"
 files = ["apps/desktop/src/connect.rs"]
 
+[msg.0a1afded4953b235]
+kind = "plain"
+src = "This login may be used for {host} now. If ~/.ssh/config turns that name into another address, that address must be allowed as well."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.0a4864a237a1e7ec]
 kind = "plain"
 src = "No command output found (needs shell integration, OSC 133)"
@@ -1034,6 +1045,11 @@ src_one = "{n} approved in the last 5 minutes"
 src_other = "{n} approved in the last 5 minutes"
 files = ["apps/desktop/src/agent_tab_view.rs"]
 
+[msg.0c37103363627783]
+kind = "plain"
+src = "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.0c4ec5bf666956fb]
 kind = "plain"
 ctx = "password field"
@@ -1162,6 +1178,12 @@ files = ["apps/desktop/src/tab_menu_view.rs"]
 kind = "plain"
 src = "Saved sessions are unavailable right now"
 files = ["apps/desktop/src/cold.rs"]
+
+[msg.0e2f5b75fd9a19f8]
+kind = "plain"
+ctx = "password field"
+src = "optional"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.0e371591672fa0c5]
 kind = "plain"
@@ -1327,6 +1349,11 @@ ctx = "text field menu"
 src = "Select all"
 files = ["apps/desktop/src/text_input.rs"]
 
+[msg.1082259d35684ed4]
+kind = "plain"
+src = "The session is saved, but its password isn't, so it is asked for when you connect: {e}"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.10b212f6dee6223e]
 kind = "plain"
 src = "Reading the file…"
@@ -1359,6 +1386,11 @@ files = ["apps/desktop/src/close_sheet.rs"]
 kind = "plain"
 src = "Login password"
 files = ["apps/desktop/src/credentials_view.rs"]
+
+[msg.1133657c8dd55cce]
+kind = "plain"
+src = "Not on Windows yet."
+files = ["apps/desktop/src/tab_history.rs"]
 
 [msg.113731e1c42e7e1a]
 kind = "plain"
@@ -1417,6 +1449,11 @@ files = ["apps/desktop/src/about.rs"]
 kind = "plain"
 src = "entry path in the database, e.g. Network/core-switch"
 files = ["apps/desktop/src/credentials_view.rs"]
+
+[msg.11f37eefe408111c]
+kind = "safety"
+src = "Set up for {who}. The sign-in card offers “Send code”; nothing is sent without that press."
+files = ["apps/desktop/src/session_editor/code.rs"]
 
 [msg.120760d40948b3d9]
 kind = "safety"
@@ -1638,6 +1675,11 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "safety"
 src = "Type {expected} exactly as shown, capitals included."
 files = ["apps/desktop/src/auth_card/replace.rs"]
+
+[msg.14a39c18dbda1921]
+kind = "safety"
+src = "Enter doesn't trust this key: another key was pressed in this pane while it was connecting."
+files = ["apps/desktop/src/auth_card.rs"]
 
 [msg.14adc2f11ccb13d7]
 kind = "plain"
@@ -1886,6 +1928,11 @@ files = ["apps/desktop/src/sidebar_history.rs"]
 [msg.1716bef6d6029eb9]
 kind = "plain"
 src = "On Windows, stored passwords need the built-in SSH engine: turn it on in Advanced SSH."
+files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.1733804c35fba755]
+kind = "plain"
+src = "Allow it for this PROD server? Click again"
 files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.17493c6db6d975a2]
@@ -2145,6 +2192,11 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "plain"
 src = "Open Files automatically"
 files = ["apps/desktop/src/palette.rs", "apps/desktop/src/session_editor.rs", "apps/desktop/src/settings_page.rs"]
+
+[msg.1a65f0d94903c076]
+kind = "plain"
+src = "Copied the line."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.1a664f3df29f6af8]
 kind = "plain"
@@ -2536,6 +2588,11 @@ kind = "plain"
 src = "Edit in local editor: {why}"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.1e3eed04ee6714eb]
+kind = "plain"
+src = "Local tabs keep the shared command history: the folder for their own can’t be used ({e})."
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.1e43d9349a52cdf9]
 kind = "plain"
 src = "Files for {label} (PROD)  {keys}"
@@ -2622,6 +2679,11 @@ kind = "plain"
 src = "Next tab group"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.1eefcc9497826e11]
+kind = "plain"
+src = "Choose a folder"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.1ef444a0f7790fc4]
 kind = "plain"
 src = "Type the user name and password."
@@ -2636,13 +2698,18 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "plain"
 ctx = "tab groups"
 src = "Side by side"
-files = ["apps/desktop/src/tab_menu.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.1f1a31798ecdbeb0]
 kind = "plain"
 ctx = "text field menu name"
 src = "Edit"
 files = ["apps/desktop/src/text_input.rs"]
+
+[msg.1f1bf0a8399b1429]
+kind = "plain"
+src = "{key}: close this tab"
+files = ["apps/desktop/src/auth_card.rs"]
 
 [msg.1f366434d4af1552]
 kind = "plain"
@@ -3238,6 +3305,11 @@ ctx = "update source"
 src = "Source"
 files = ["apps/desktop/src/update_view.rs"]
 
+[msg.24f7343c574aa7ca]
+kind = "plain"
+src = "This login was saved for other servers, so its password isn't sent to {host}."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.24f7c7fbd951900a]
 kind = "plain"
 ctx = "agent card"
@@ -3371,6 +3443,12 @@ kind = "plain"
 ctx = "file dialog"
 src = "Upload"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.276f4ec0b8ac1841]
+kind = "plain"
+ctx = "session editor"
+src = "Password"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.2770844cca808dc8]
 kind = "plain"
@@ -3581,7 +3659,7 @@ files = ["apps/desktop/src/agents_page.rs", "apps/desktop/src/update_view.rs"]
 kind = "plain"
 ctx = "theme menu"
 src = "Light"
-files = ["apps/desktop/src/workspace.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/workspace.rs"]
 
 [msg.2a05e1e32688aeae]
 kind = "plain"
@@ -4145,6 +4223,12 @@ kind = "plain"
 src = "Open at start"
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.30c509c0b9cd7bdd]
+kind = "plain"
+ctx = "menu title"
+src = "Tab groups"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.30c6dffd74032f4b]
 kind = "plain"
 src = "NLA · handed over"
@@ -4160,6 +4244,11 @@ kind = "plain"
 ctx = "text field menu"
 src = "Unavailable"
 files = ["apps/desktop/src/text_input.rs"]
+
+[msg.30f1d35ba7c6bd1e]
+kind = "plain"
+src = "Still open: its files were being copied or edited"
+files = ["apps/desktop/src/terminal_view.rs"]
 
 [msg.313f27c3cb3e0994]
 kind = "plain"
@@ -4515,6 +4604,11 @@ src_one = "{n} asking who signs in"
 src_other = "{n} asking who signs in"
 files = ["apps/desktop/src/cold.rs"]
 
+[msg.36148af993928675]
+kind = "button"
+src = "Copy lines for zsh"
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.3616ea831f68d027]
 kind = "plain"
 src = "Copy user"
@@ -4531,6 +4625,11 @@ kind = "plain"
 ctx = "folder dialog"
 src = "Save here"
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.3667fd0c58ad66b8]
+kind = "plain"
+src = "This login may be used for {host} now."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.3673b1d1548bb64b]
 kind = "plain"
@@ -4783,10 +4882,22 @@ kind = "plain"
 src = "Copy and paste text between this computer and the remote session. Your text goes to the remote only when it asks while you are working in that tab; text the remote copies reaches your clipboard only right after you used the tab (otherwise “Copy remote text” appears). PROD hosts get your text only when you paste, and multi-line text needs a second paste press. On macOS, ⌘C, ⌘X and ⌘V are sent as Ctrl. Files (not for PROD hosts): files the remote copies appear as “Save N remote files…” and download only when you choose a folder, never replacing a file; your files go over with “Send files…”, by dropping them on the desktop, or by pasting files copied in Finder or Explorer, and are taken off the remote clipboard when you leave the tab. Folders: not yet."
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.3971c3e322537af3]
+kind = "plain"
+ctx = "tab groups"
+src = "New below"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.39731759cab71650]
 kind = "safety"
 src = "Multi-input sends it to the other panes too."
 files = ["apps/desktop/src/admin.rs"]
+
+[msg.399aa441adc9c335]
+kind = "plain"
+ctx = "list name"
+src = "Login"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.39a8460eb6f2e76d]
 kind = "plain"
@@ -4910,12 +5021,6 @@ kind = "plain"
 ctx = "setting search words"
 src = "sidebar, side, left, right, sessions, panel, width"
 files = ["apps/desktop/src/settings_page.rs"]
-
-[msg.3b4bc520c9f268cc]
-kind = "plain"
-src_one = "{n} saved password in the file was not read: add them as credentials."
-src_other = "{n} saved passwords in the file were not read: add them as credentials."
-files = ["apps/desktop/src/import_view.rs"]
 
 [msg.3b4ea5c604e6bd52]
 kind = "plain"
@@ -5229,6 +5334,11 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "plain"
 src = "unavailable (no home folder)"
 files = ["apps/desktop/src/about.rs"]
+
+[msg.3ebdad9b4f7cd6e3]
+kind = "plain"
+src = "That login is for another user or server. Type this session's password under “Password”."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.3ecffc792e5e2ab4]
 kind = "safety"
@@ -5631,6 +5741,11 @@ kind = "plain"
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.43220d436bd31e11]
+kind = "plain"
+src = "Use the same password for {user}?"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.432acd136f3a56b2]
 kind = "plain"
 src = "Not sent: answer the question that is open first."
@@ -5640,6 +5755,11 @@ files = ["apps/desktop/src/quick_bar.rs"]
 kind = "button"
 src = "Remove? Click again"
 files = ["apps/desktop/src/credentials_view.rs", "apps/desktop/src/session_editor/code.rs"]
+
+[msg.435ba9370cdf1aa8]
+kind = "plain"
+src = "Keep the same password"
+files = ["apps/desktop/src/workspace.rs"]
 
 [msg.435f81b044ae7124]
 kind = "plain"
@@ -5918,6 +6038,11 @@ kind = "plain"
 src = "{font} (bundled)"
 files = ["apps/desktop/src/term_settings.rs"]
 
+[msg.46e4e7543a44740e]
+kind = "plain"
+src = "The saved login isn't for {host}. Type the password here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.4701f1b94c6a7df0]
 kind = "plain"
 src = "Lines that couldn't be read: {n}"
@@ -6032,6 +6157,11 @@ files = ["apps/desktop/src/agent_tab_view.rs"]
 kind = "plain"
 src = "No clients yet. Add one for the program your agent runs in."
 files = ["apps/desktop/src/agents_page.rs"]
+
+[msg.47c849f59a453317]
+kind = "plain"
+src = "On: closing a tab or split pane with a connected session, a running program or files being copied asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.47c951b7410b19c8]
 kind = "plain"
@@ -6554,6 +6684,11 @@ kind = "plain"
 src = "Your Downloads folder"
 files = ["apps/desktop/src/edit_guard.rs"]
 
+[msg.4db064271772ceef]
+kind = "plain"
+src = "That login is for another user or server. Choose another one under “Sign in with”."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.4dc25114bd760032]
 kind = "plain"
 src = "No password was stored: {e}"
@@ -6694,6 +6829,12 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "changed {when}"
 files = ["apps/desktop/src/preview_view.rs"]
+
+[msg.4fa9433b1c143190]
+kind = "plain"
+ctx = "setting search words"
+src = "ctrl+d, exit, logout, disconnect, ended, close, tab, shell, powershell"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.4fd017cb582467e5]
 kind = "plain"
@@ -7315,6 +7456,11 @@ src_one = "Copied {n} file to the remote ({total})."
 src_other = "Copied {n} files to the remote ({total})."
 files = ["apps/desktop/src/rdp_files.rs"]
 
+[msg.573dd13c61b8cf84]
+kind = "plain"
+src = "Each local tab keeps its own commands for the arrow-up key, and a workspace or the restored last session brings them back. New tabs only. bash works at once, unless your .bashrc sets HISTFILE; zsh and tcsh need a few lines in their start file, copied here. Other shells keep one history. The commands are plain text in the data folder and may contain passwords you typed. Shells started from the tab with su, sudo -E, tmux or screen can write to the same file."
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.574da7b071a9b688]
 kind = "plain"
 src = "{source} import: {sessions}, {dup} already present, {skipped} skipped (session types not imported yet), {unsupported}."
@@ -7824,6 +7970,11 @@ src_one = "{n} item with names that aren't valid UTF-8 is not shown."
 src_other = "{n} items with names that aren't valid UTF-8 are not shown."
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.5d9e2f2fb45084a7]
+kind = "plain"
+src = "Reading which servers they are for…"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.5dabb715e1e06428]
 kind = "plain"
 src = "Opens in another app, so it never opens by itself. ↩ opens it."
@@ -8071,7 +8222,7 @@ files = ["apps/desktop/src/tab_menu.rs"]
 kind = "button"
 ctx = "settings"
 src = "Cancel"
-files = ["apps/desktop/src/settings_page.rs"]
+files = ["apps/desktop/src/settings_page.rs", "apps/desktop/src/tab_history.rs"]
 
 [msg.6141ec8e75904eb5]
 kind = "plain"
@@ -8283,6 +8434,11 @@ kind = "plain"
 src = "{client} closed right away (exit code {code}): {tail}"
 files = ["apps/desktop/src/remote_desktop.rs"]
 
+[msg.6385cd698166ff6e]
+kind = "button"
+src = "Copy lines for tcsh"
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.638d88faf8eeff94]
 kind = "plain"
 src = "paused: a saved secret appeared in a command or its output"
@@ -8440,6 +8596,11 @@ kind = "plain"
 src = "Move {what} to…"
 files = ["apps/desktop/src/sidebar_tree.rs"]
 
+[msg.65216b559c7eaddf]
+kind = "plain"
+src = "Allow it for this server, too"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.6537c1eeb313ecc6]
 kind = "plain"
 src_one = "{n} session uses an SSH key from {source}: the next step can copy it."
@@ -8551,6 +8712,11 @@ files = ["apps/desktop/src/import_view.rs"]
 kind = "safety"
 src = "It was found in the text; the program didn't mark it as a link. It opens in your browser:"
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.668fb253aeae58ae]
+kind = "plain"
+src = "Windows' own shells don't end with Ctrl+D. In PowerShell 7 (pwsh) you can change that: paste this line there once (it adds the setting to your profile) and open a new tab. In Windows PowerShell 5 and cmd, use exit."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.66904848dc2919a4]
 kind = "plain"
@@ -9179,6 +9345,12 @@ kind = "safety"
 src = "This version has a known security issue. Nothing will restart unless you choose it."
 files = ["apps/desktop/src/update_view.rs"]
 
+[msg.6ea9da92e77e21f7]
+kind = "plain"
+src_one = "{n} saved password was not imported: add it as a credential."
+src_other = "{n} saved passwords were not imported: add them as credentials."
+files = ["apps/desktop/src/import_view.rs"]
+
 [msg.6eb1e9296ba976a3]
 kind = "safety"
 src = "If nothing was changed on that server on purpose, something on the network may be interfering: cancel. Continue only if you know the server was reconfigured."
@@ -9216,6 +9388,11 @@ files = ["apps/desktop/src/workspaces_view.rs"]
 kind = "button"
 src = "Start XQuartz"
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.6f195b778dc3bf94]
+kind = "plain"
+src = "(deleted login)"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.6f3380b36b9a4b98]
 kind = "safety"
@@ -9298,6 +9475,11 @@ ctx = "folder icon"
 src = "Cloud"
 files = ["apps/desktop/src/session_icons.rs"]
 
+[msg.70791e6b661d7c75]
+kind = "plain"
+src = "The saved histories couldn’t all be deleted: {e}"
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.707d430dbed8debb]
 kind = "plain"
 ctx = "connect stage"
@@ -9320,6 +9502,11 @@ kind = "plain"
 ctx = "session menu"
 src = "Move to…"
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.70b877ec365d3925]
+kind = "plain"
+src = "This login was saved for other servers. Its password is sent to {host} only if ~/.ssh/config says that this is another name for one of them."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.70bb93c35551c1e6]
 kind = "plain"
@@ -9397,6 +9584,17 @@ kind = "safety"
 src = "If the server's certificate was replaced on purpose, remove the line “rdp {address}” from {file} and connect again."
 files = ["apps/desktop/src/rdp_view.rs"]
 
+[msg.716adfb3045cf3e0]
+kind = "safety"
+src = "Codes go only to {who}, only to a host with this key, and only when you press “Send code”:"
+files = ["apps/desktop/src/session_editor/code.rs"]
+
+[msg.7180fd37d19d24e6]
+kind = "plain"
+ctx = "tab groups"
+src = "Next group"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.7184d1e63db9daf7]
 kind = "plain"
 ctx = "status bar hint"
@@ -9443,6 +9641,11 @@ files = ["apps/desktop/src/about.rs"]
 [msg.71e1d7f7ee8c68fe]
 kind = "plain"
 src = "Ask for credentials on connect"
+files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.7209d8cbb1033c34]
+kind = "plain"
+src = "Saving in the {store}…"
 files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.7211263a00e590f8]
@@ -9576,11 +9779,6 @@ kind = "plain"
 src = "{names} and {more} more"
 files = ["apps/desktop/src/import_keys.rs", "apps/desktop/src/import_view.rs", "apps/desktop/src/moba_passwords.rs"]
 
-[msg.73b40e2e372e43cc]
-kind = "plain"
-src = "Enter: close this tab"
-files = ["apps/desktop/src/auth_card.rs"]
-
 [msg.73bb131acffff552]
 kind = "plain"
 src = "Open in Commander"
@@ -9611,6 +9809,11 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "ZMODEM: the remote program is waiting for files"
 files = ["apps/desktop/src/zmodem_card.rs"]
+
+[msg.73eb777723830321]
+kind = "plain"
+src = "Not every login can be found by its server: {why}"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.742448347b10af19]
 kind = "safety"
@@ -9940,6 +10143,11 @@ kind = "plain"
 ctx = "quick command type"
 src = "Start program"
 files = ["apps/desktop/src/quick_editor.rs"]
+
+[msg.76fe98ca0c7961db]
+kind = "safety"
+src = "Tab goes to the buttons of this card; Esc is the safe choice."
+files = ["apps/desktop/src/files_panel.rs"]
 
 [msg.7707ad2791ca4ce5]
 kind = "plain"
@@ -10647,6 +10855,11 @@ kind = "plain"
 src = "host name or IP, e.g. 192.0.2.10 or switch01.lab.example"
 files = ["apps/desktop/src/nettools_view.rs"]
 
+[msg.7ec16c5be3c35729]
+kind = "plain"
+src = "the login was changed meanwhile: look at it again"
+files = ["apps/desktop/src/login_picker.rs"]
+
 [msg.7ec62b75f5d5defe]
 kind = "plain"
 src = "Couldn't save the password: {reason}"
@@ -10704,7 +10917,7 @@ files = ["apps/desktop/src/pane_move.rs"]
 kind = "plain"
 ctx = "theme"
 src = "System"
-files = ["apps/desktop/src/settings_page.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/settings_page.rs"]
 
 [msg.7f84c7494310eb30]
 kind = "plain"
@@ -11214,6 +11427,12 @@ kind = "plain"
 src = "it is larger than 256 KiB."
 files = ["apps/desktop/src/agents_file.rs"]
 
+[msg.8699fe7ed383059e]
+kind = "plain"
+ctx = "tab groups"
+src = "New on the right"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.869a0cbbf64b639c]
 kind = "plain"
 ctx = "setting search words"
@@ -11590,6 +11809,11 @@ kind = "plain"
 src = "Use {typed} directly"
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.8c6097bcfd3e38b0]
+kind = "plain"
+src = "Ask when connecting"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.8c6a10bd964e53ad]
 kind = "plain"
 src = "Permission denied"
@@ -11687,6 +11911,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Blocked a link to a file on this computer (file:). Web tabs open http and https only."
 files = ["apps/desktop/src/web_tab.rs"]
+
+[msg.8d4732750f75b3ff]
+kind = "plain"
+ctx = "tab groups"
+src = "New above"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.8d48d002aee8ae4b]
 kind = "button"
@@ -11834,6 +12064,11 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "plain"
 src = "Saved passwords: from MobaXterm and Xshell, with the master password."
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.8f5cf5d9258d2255]
+kind = "plain"
+src = "Ctrl+D, exit or logout in the last shell closes the tab (in a split, the pane) at once. It stays open when the connection is lost, when the session ends without you, and if its files were being copied or edited. Off: the tab stays open with its output. Ctrl+D again, or exit, closes it."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.8f6c76f3a19e9c72]
 kind = "plain"
@@ -12084,6 +12319,11 @@ kind = "plain"
 src = "Requests from this agent on this host appear here."
 files = ["apps/desktop/src/agent_tab_view.rs"]
 
+[msg.9257f0a4dd6e31b4]
+kind = "plain"
+src = "Close the tab when you end the session"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.92a49cf2a54738b9]
 kind = "plain"
 ctx = "palette group"
@@ -12290,6 +12530,12 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "Quick commands are stored as plain text: no passwords here."
 files = ["apps/desktop/src/quick_editor.rs"]
+
+[msg.9508387ed8c9891b]
+kind = "plain"
+ctx = "setting search words"
+src = "shell history, commands, bash, zsh, tcsh, arrow up, HISTFILE, per tab"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.950ce95531cc1a52]
 kind = "plain"
@@ -12504,12 +12750,6 @@ files = ["apps/desktop/src/import_keys.rs"]
 kind = "plain"
 src = "ZMODEM: Receiving… (waiting for the remote program)"
 files = ["apps/desktop/src/zmodem_card.rs"]
-
-[msg.977afe70ced942d5]
-kind = "plain"
-src_one = "{n} saved password(s) were not imported: add them as credentials."
-src_other = "{n} saved password(s) were not imported: add them as credentials."
-files = ["apps/desktop/src/import_view.rs"]
 
 [msg.97995f4ff82487b9]
 kind = "plain"
@@ -12924,6 +13164,11 @@ ctx = "tab title"
 src = "Settings"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.9c40488b88b7576e]
+kind = "plain"
+src = "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.9c40975b8424a1d6]
 kind = "button"
 ctx = "agents page"
@@ -13255,6 +13500,12 @@ files = ["apps/desktop/src/nettools_view.rs"]
 kind = "plain"
 src = """Can't open "{name}": {why}"""
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.9fcdcbf92ae646dc]
+kind = "plain"
+src_one = "{n} tab has saved commands."
+src_other = "{n} tabs have saved commands."
+files = ["apps/desktop/src/tab_history.rs"]
 
 [msg.9fce18ac99c19706]
 kind = "plain"
@@ -13608,6 +13859,16 @@ kind = "plain"
 src = "also selected as {names}"
 files = ["apps/desktop/src/run_on_view.rs"]
 
+[msg.a40abbf0170a5916]
+kind = "plain"
+src = "No folder"
+files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.a41f9177cfd7ed54]
+kind = "plain"
+src = "This session's saved password is for {whose}."
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.a43618e3d1ed306d]
 kind = "plain"
 src = "AI agents are not available while MyXterm runs as administrator."
@@ -13763,6 +14024,11 @@ ctx = "drag chip"
 src_one = "{n} item"
 src_other = "{n} items"
 files = ["apps/desktop/src/file_list.rs"]
+
+[msg.a5d3c2b341f5ce97]
+kind = "plain"
+src = "Copy the line"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.a5ea5dcf2492ad47]
 kind = "plain"
@@ -14541,6 +14807,12 @@ src_one = "Saved workspace “{name}” ({n} tab)."
 src_other = "Saved workspace “{name}” ({n} tabs)."
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.af43d728e1a47a53]
+kind = "button"
+ctx = "saved histories"
+src = "Delete"
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.af539baf6cdc6ece]
 kind = "plain"
 ctx = "quick command field"
@@ -14557,6 +14829,11 @@ kind = "plain"
 ctx = "quick command type"
 src = "MyXterm command"
 files = ["apps/desktop/src/quick_editor.rs"]
+
+[msg.af78f4b7ecf8358a]
+kind = "plain"
+src = "Copied. Paste the lines at the end of ~/.zshrc, then open a new tab."
+files = ["apps/desktop/src/tab_history.rs"]
 
 [msg.af8b0d83271005f4]
 kind = "plain"
@@ -14727,6 +15004,12 @@ kind = "button"
 ctx = "toast action"
 src = "Show"
 files = ["apps/desktop/src/toasts.rs"]
+
+[msg.b16ec8049670f247]
+kind = "plain"
+src_one = "{n} saved password in the file was not read: add it as a credential."
+src_other = "{n} saved passwords in the file were not read: add them as credentials."
+files = ["apps/desktop/src/import_view.rs"]
 
 [msg.b1708624db1f267c]
 kind = "plain"
@@ -15424,6 +15707,11 @@ ctx = "zmodem"
 src = "Receive"
 files = ["apps/desktop/src/zmodem_card.rs"]
 
+[msg.ba418fa8d16b9033]
+kind = "plain"
+src = "Copied. Paste the lines at the end of ~/.tcshrc, then open a new tab."
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.ba47b5702a8fc9eb]
 kind = "plain"
 src = "The terminal is on a different host ({host}); Files stays on {bound}"
@@ -15571,11 +15859,6 @@ kind = "safety"
 src = "Couldn't save the trusted certificate: {e}"
 files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/vnc_view.rs"]
 
-[msg.bbcce27ce0e8899d]
-kind = "safety"
-src = "Fill code for {target}"
-files = ["apps/desktop/src/auth_card.rs"]
-
 [msg.bbd3d2e66e2440fb]
 kind = "button"
 ctx = "shared input ready strip"
@@ -15602,6 +15885,12 @@ kind = "button"
 src = "Copy list"
 files = ["apps/desktop/src/zmodem_card.rs"]
 
+[msg.bc4ad9770e6a867c]
+kind = "plain"
+ctx = "list name"
+src = "Folder"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.bc73c86ab046844c]
 kind = "plain"
 src = "“{name}” didn't reach the remote: files stay on the remote clipboard for {minutes} minutes. Copy it again."
@@ -15621,6 +15910,11 @@ files = ["apps/desktop/src/keys_view.rs"]
 kind = "plain"
 src = "Starting TLS…"
 files = ["apps/desktop/src/vnc_view.rs"]
+
+[msg.bca750fffbca3e18]
+kind = "plain"
+src = "This login isn't tied to a server. Its password is sent to {host} only when the login names that server."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.bcac258c865f3829]
 kind = "safety"
@@ -16031,6 +16325,12 @@ ctx = "quick command field"
 src = "Send to"
 files = ["apps/desktop/src/quick_editor.rs"]
 
+[msg.c0dca70543eb3a05]
+kind = "plain"
+ctx = "tab groups"
+src = "New on the left"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.c0dce1f48964f7c9]
 kind = "plain"
 src = "Import sessions"
@@ -16245,6 +16545,11 @@ kind = "plain"
 ctx = "pane"
 src = "Split down"
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.c326e52e1758b60c]
+kind = "safety"
+src = "Nothing is running there any more."
+files = ["apps/desktop/src/close_sheet.rs"]
 
 [msg.c32833fd80b4e663]
 kind = "safety"
@@ -16552,6 +16857,11 @@ kind = "plain"
 src = "Never only stops the automatic start: Pane › Start or stop logging still works and uses the settings below."
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.c6d66f202fe4f4f7]
+kind = "plain"
+src = "for this server"
+files = ["apps/desktop/src/login_picker.rs"]
+
 [msg.c6fee4293a37e8bf]
 kind = "plain"
 src = "The process in this pane has exited."
@@ -16572,11 +16882,6 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "If the log file exists"
 files = ["apps/desktop/src/settings_page.rs"]
-
-[msg.c7403bb1fe4f7845]
-kind = "safety"
-src = "Codes go only to {who}, only to a host with this key, and only when you press “Fill code”:"
-files = ["apps/desktop/src/session_editor/code.rs"]
 
 [msg.c740964f5e3045c7]
 kind = "plain"
@@ -16615,6 +16920,11 @@ kind = "plain"
 ctx = "drag out notice"
 src = "Dragging files out of MyXterm isn't supported on Linux yet."
 files = ["apps/desktop/src/drag_out.rs"]
+
+[msg.c7900868164cca2e]
+kind = "safety"
+src = "Send code for {target}"
+files = ["apps/desktop/src/auth_card.rs"]
 
 [msg.c79152844b067dbc]
 kind = "plain"
@@ -16710,7 +17020,7 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 ctx = "setting value"
 src = "High contrast"
-files = ["apps/desktop/src/settings_page.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/settings_page.rs"]
 
 [msg.c887e4cdc1d5445c]
 kind = "button"
@@ -17089,6 +17399,11 @@ kind = "plain"
 src = "MyXterm's program path isn't absolute; use the built-in SSH engine for proxies"
 files = ["apps/desktop/src/connect.rs"]
 
+[msg.ccd38351a12fe5ab]
+kind = "plain"
+src = "The session is saved, but not the new password, so the old one is still stored: {e}"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.ccd6e021a2814741]
 kind = "plain"
 src = "The host key of {host}:{port} is not the one pinned. Revoke this grant and make a new one."
@@ -17267,6 +17582,11 @@ files = ["apps/desktop/src/workspace.rs"]
 kind = "safety"
 src = "Not remembered: without NLA MyXterm can't tell whether the password was right."
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.cf48a8fe976e4a5d]
+kind = "plain"
+src = "Own command history per local tab"
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.cf5d25d95fc772da]
 kind = "plain"
@@ -17452,7 +17772,7 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "plain"
 ctx = "tab groups"
 src = "One below the other"
-files = ["apps/desktop/src/tab_menu.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.d13cef3512f346d4]
 kind = "plain"
@@ -17567,6 +17887,11 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Deploy the public key “{name}”"
 files = ["apps/desktop/src/keys_view.rs"]
+
+[msg.d260871df51b9e04]
+kind = "safety"
+src = "Delete the exported file afterwards: with the master password, anyone can read the passwords in it."
+files = ["apps/desktop/src/moba_passwords.rs"]
 
 [msg.d26a4a556846a33d]
 kind = "plain"
@@ -17782,6 +18107,11 @@ kind = "plain"
 src = "Filter open tabs"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.d4d82b5f9a1990aa]
+kind = "safety"
+src = "Closing stops {stops}."
+files = ["apps/desktop/src/close_sheet.rs"]
+
 [msg.d4f38d44a7fe371e]
 kind = "button"
 ctx = "unsaved edits"
@@ -17838,7 +18168,7 @@ files = ["apps/desktop/src/update_view.rs"]
 kind = "plain"
 ctx = "theme menu"
 src = "Dark"
-files = ["apps/desktop/src/workspace.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/workspace.rs"]
 
 [msg.d5e4d3fffef32cec]
 kind = "plain"
@@ -19032,6 +19362,11 @@ kind = "plain"
 src = "No other fixed-width fonts found on this computer. {font} is built in."
 files = ["apps/desktop/src/term_settings.rs"]
 
+[msg.e378e4bf9ff8375a]
+kind = "plain"
+src = "Save stores it in the {store}, for this server only, and the session signs in with it."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.e3813d69f8cf9795]
 kind = "plain"
 src = "“Move them here” keeps their connections; one that can't move then gets a second connection, and you'll be told which."
@@ -19054,6 +19389,11 @@ src_one = "PROD host: press paste again within 5 s to paste {n} line into {host}
 src_other = "PROD host: press paste again within 5 s to paste {n} lines into {host}."
 files = ["apps/desktop/src/rdp_view.rs"]
 
+[msg.e3ac58a8e4991a44]
+kind = "plain"
+src = "The password was saved as “{label}”, but the session was changed meanwhile and doesn't use it."
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.e3b3f5e5eda56085]
 kind = "plain"
 src = "Expires after"
@@ -19063,6 +19403,12 @@ files = ["apps/desktop/src/agents_grant.rs"]
 kind = "plain"
 src = "Open a terminal tab first."
 files = ["apps/desktop/src/workspace.rs"]
+
+[msg.e3beb341b24507c6]
+kind = "plain"
+ctx = "palette group"
+src = "Settings"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.e3cd9938d724c4fe]
 kind = "safety"
@@ -19220,6 +19566,11 @@ ctx = "reconnect bar"
 src = "Not automatic: it connects through a proxy command."
 files = ["apps/desktop/src/auto_reconnect.rs"]
 
+[msg.e5678cf34c5ef816]
+kind = "plain"
+src = "Not allowed for {host}: {e}"
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.e56b46b6ad408a1e]
 kind = "plain"
 src = "Upload {name} to {path} on {host}"
@@ -19250,6 +19601,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "button"
 src = "Save open tabs…"
 files = ["apps/desktop/src/workspaces_view.rs"]
+
+[msg.e5af9ec82912137f]
+kind = "plain"
+ctx = "tab groups"
+src = "Close this group"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.e5bc37ed0a4f80d8]
 kind = "plain"
@@ -19884,7 +20241,7 @@ files = ["apps/desktop/src/palette.rs"]
 kind = "plain"
 ctx = "theme"
 src = "Graphite"
-files = ["apps/desktop/src/settings_page.rs", "apps/desktop/src/workspace.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/settings_page.rs", "apps/desktop/src/workspace.rs"]
 
 [msg.ebf886310cf8cc2c]
 kind = "safety"
@@ -20065,6 +20422,12 @@ kind = "plain"
 src = "defaults to user@host"
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.ee0422ba650ab26a]
+kind = "plain"
+ctx = "tab groups"
+src = "Previous group"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.ee088c87b3e77b00]
 kind = "plain"
 src_one = "Saved {n} line from {label} to {place} (a full-screen program was showing: only its screen was saved)."
@@ -20102,6 +20465,11 @@ files = ["apps/desktop/src/tunnels_view.rs"]
 kind = "button"
 src = "Reconnect"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.eec0c1b164eb70d0]
+kind = "plain"
+src = "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.eec9d3487f5a449f]
 kind = "plain"
@@ -20233,11 +20601,6 @@ kind = "safety"
 src = "Remove every entry for {name}"
 files = ["apps/desktop/src/keys_view.rs"]
 
-[msg.f0506e1d12205321]
-kind = "safety"
-src = "Set up for {who}. The sign-in card offers “Fill code”; nothing is sent without that press."
-files = ["apps/desktop/src/session_editor/code.rs"]
-
 [msg.f08278ac7719b471]
 kind = "button"
 ctx = "agent card"
@@ -20344,6 +20707,12 @@ src_one = "MULTI-INPUT: typing in this pane stays here · {receiving} of {n} pan
 src_other = "MULTI-INPUT: typing in this pane stays here · {receiving} of {n} panes in the group"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.f168eea3e54bf880]
+kind = "plain"
+src_one = "Delete the commands of {n} tab? A tab that is open writes its own again when it closes."
+src_other = "Delete the commands of {n} tabs? A tab that is open writes its own again when it closes."
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.f18ec7e63bcdfa12]
 kind = "plain"
 src = "Couldn't start ssh: {e}"
@@ -20424,6 +20793,11 @@ files = ["apps/desktop/src/edit_guard.rs"]
 kind = "plain"
 src = "The text is longer than {kb} KB or {n} lines."
 files = ["apps/desktop/src/snippet_sheet.rs"]
+
+[msg.f2abdb814a247bdb]
+kind = "plain"
+src = "Set up for {user}@{host}. The sign-in card offers “Send code”."
+files = ["apps/desktop/src/session_editor/code.rs"]
 
 [msg.f2c10916dd6a527c]
 kind = "plain"
@@ -20950,6 +21324,11 @@ kind = "plain"
 src = "Go to terminal folder (this server doesn't say which folder the terminal is in)"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.f840ad5fdce33023]
+kind = "button"
+src = "Delete saved histories…"
+files = ["apps/desktop/src/tab_history.rs"]
+
 [msg.f8483c263b6e16f3]
 kind = "plain"
 src = "Couldn't reconnect: {e}"
@@ -21079,6 +21458,11 @@ kind = "plain"
 src = "Updates…"
 files = ["apps/desktop/src/palette.rs"]
 
+[msg.f9688ca0c75e8d65]
+kind = "plain"
+src = "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.f975e263aee68671]
 kind = "safety"
 src = "Continue anyway: sign in with the password"
@@ -21139,7 +21523,7 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 ctx = "tab groups"
 src = "Equal sizes"
-files = ["apps/desktop/src/tab_menu.rs"]
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.f9fbafc1e0966a98]
 kind = "plain"
@@ -21170,11 +21554,6 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "safety"
 src = "Check this address before opening it"
 files = ["apps/desktop/src/terminal_view.rs"]
-
-[msg.fa5db76d22f2c222]
-kind = "plain"
-src = "Set up for {user}@{host}. The sign-in card offers “Fill code”."
-files = ["apps/desktop/src/session_editor/code.rs"]
 
 [msg.fa6f52a2e985f65e]
 kind = "button"

@@ -11369,33 +11369,47 @@ impl Workspace {
         self.import_sessions(source, window, cx);
     }
 
-    /// The themes, as rows of `menu`: the same as in Settings, with a check at the chosen one.
-    fn theme_rows<E: ParentElement>(&self, s: usize, mut menu: E, cx: &mut Context<Self>) -> E {
-        let themes = crate::palette::commands().into_iter().filter_map(|c| {
-            let label = c.side.filter(|_| c.section == crate::palette::VIEW)?;
+    /// The commands of menu `name`'s side menu, as rows of `menu`: the themes with a check at the chosen one, the tab
+    /// groups greyed with the reason where they can't act.
+    fn side_rows<E: ParentElement>(
+        &self,
+        s: usize,
+        name: &str,
+        mut menu: E,
+        cx: &mut Context<Self>,
+    ) -> E {
+        let rows = crate::palette::commands().into_iter().filter_map(|c| {
+            let label = c.side.filter(|_| c.section == name)?;
             Some((c.id, label, c.action))
         });
-        for (i, (id, label, action)) in themes.enumerate() {
+        for (i, (id, label, action)) in rows.enumerate() {
             let checked = self.command_checked(s, id, cx);
+            let blocked = self.command_blocked(s, id, cx);
             let mark = if checked { "check" } else { "" };
             menu = menu.child(
                 Self::menu_item(id, mark, label.to_string(), false)
                     .debug_selector(move || id.into())
                     .aria_selected(checked)
                     .when(i == 0, |d| d.track_focus(&self.side_first))
-                    .on_click(cx.listener(move |ws, _, window, cx| {
-                        ws.menu = None;
-                        ws.bar_peek = false;
-                        ws.refocus_active(window, cx);
-                        window.dispatch_action(action(), cx);
-                        cx.notify();
-                    })),
+                    .map(|d| match blocked {
+                        Some(why) => d
+                            .opacity(0.45)
+                            .cursor_default()
+                            .tooltip(crate::files_panel::tip(why, &[])),
+                        None => d.on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.bar_peek = false;
+                            ws.refocus_active(window, cx);
+                            window.dispatch_action(action(), cx);
+                            cx.notify();
+                        })),
+                    }),
             );
         }
         menu
     }
 
-    /// The row of menu `name` that has a side menu ("Import from", "Theme") and, while it is open, that menu beside it.
+    /// The row of menu `name` that has a side menu ("Import from", "Theme", "Tab groups") and, while it is open, that menu beside it.
     fn side_row(
         &self,
         s: usize,
@@ -11403,10 +11417,10 @@ impl Workspace {
         side: Option<&SideMenu>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let themes = name == crate::palette::VIEW;
-        let (id, panel, width) = match themes {
-            true => ("m-theme", "m-theme-side", 200.0),
-            false => ("m-import", "m-import-side", 260.0),
+        let (id, panel, width) = match name {
+            crate::palette::VIEW => ("m-theme", "m-theme-side", 200.0),
+            crate::palette::PANE => ("m-groups", "m-groups-side", 220.0),
+            _ => ("m-import", "m-import-side", 260.0),
         };
         let title = crate::palette::side_title(name).to_string();
         let row = Self::menu_item(id, "", title, false)
@@ -11471,9 +11485,10 @@ impl Workspace {
                 }
                 cx.stop_propagation();
             }));
-        let menu = match themes {
-            true => self.theme_rows(s, menu, cx),
-            false => self.import_rows(menu, cx),
+        let menu = if name == crate::palette::SESSION {
+            self.import_rows(menu, cx)
+        } else {
+            self.side_rows(s, name, menu, cx)
         };
         let menu = gpui::anchored().snap_to_window().child(menu);
         row.bg(c(color::HOVER)).child(
@@ -21375,6 +21390,59 @@ mod ui_scale_ui_tests {
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         assert_eq!(ws.read_with(cx, |ws, _| ws.tabs.len()), tabs);
+    }
+}
+
+#[cfg(test)]
+mod group_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_pane_menu_has_the_tab_groups_beside_one_row() {
+        in_profile("workspace::group_menu_ui_tests::group_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_pane_menu_has_the_tab_groups_beside_one_row"]
+    fn group_menu_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = open(cx, 0);
+        let pane = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::PANE)
+            .expect("menu");
+        // A click on a row of the submenu; the menu is open afterwards only if the row is greyed.
+        let click = |id: &'static str, cx: &mut gpui::VisualTestContext| {
+            ws.update(cx, |ws, cx| {
+                let at = gpui::point(px(10.0), px(40.0));
+                ws.open_menu(MenuTarget::Menu(pane), at, cx)
+            });
+            cx.run_until_parked();
+            let row = cx.debug_bounds("m-groups").expect("Tab groups").center();
+            cx.simulate_mouse_move(row, None, Modifiers::none());
+            cx.run_until_parked();
+            let row = cx.debug_bounds(id).expect(id).center();
+            cx.simulate_mouse_move(row, None, Modifiers::none());
+            cx.simulate_click(row, Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| (ws.groups.ids(), ws.menu.is_some()))
+        };
+        assert_eq!(
+            click("a-group-next", cx),
+            (vec![0], true),
+            "one group: greyed"
+        );
+        assert_eq!(click("a-group-right", cx), (vec![0, 1], false));
+        assert_eq!(ws.read_with(cx, |ws, _| ws.groups.front()), 1);
+        assert_eq!(click("a-group-next", cx), (vec![0, 1], false));
+        assert_eq!(ws.read_with(cx, |ws, _| ws.groups.front()), 0);
+        assert_eq!(
+            click("a-group-close", cx),
+            (vec![0, 1], true),
+            "Hosts stays"
+        );
     }
 }
 

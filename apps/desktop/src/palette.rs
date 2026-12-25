@@ -25,6 +25,7 @@ pub fn side_title(menu: &str) -> &'static str {
     match menu {
         SESSION => tr!(ctx = "menu title", "Import from"),
         VIEW => tr!(ctx = "menu title", "Theme"),
+        PANE => tr!(ctx = "menu title", "Tab groups"),
         _ => "", // l10n: not-ui no other menu has a submenu
     }
 }
@@ -734,8 +735,9 @@ pub fn commands() -> Vec<Cmd> {
             "",
             MoveTabToMainWindow
         ),
-        // TERM-129: palette only (the Pane menu is at its 12-row cap); the menu of a tab and of a tab bar have them.
-        p!(
+        // TERM-129: in a submenu; the menu of a tab and of a tab bar have them, too.
+        i!(
+            tr!(ctx = "tab groups", "New on the right"),
             "a-group-right",
             PANE,
             "chevron-right",
@@ -743,7 +745,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             NewGroupRight
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "New on the left"),
             "a-group-left",
             PANE,
             "chevron-left",
@@ -751,7 +754,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             NewGroupLeft
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "New above"),
             "a-group-above",
             PANE,
             "chevron-up",
@@ -759,7 +763,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             NewGroupAbove
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "New below"),
             "a-group-below",
             PANE,
             "chevron-down",
@@ -767,7 +772,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             NewGroupBelow
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "Next group"),
             "a-group-next",
             PANE,
             "columns",
@@ -775,7 +781,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             NextTabGroup
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "Previous group"),
             "a-group-prev",
             PANE,
             "columns",
@@ -783,7 +790,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             PrevTabGroup
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "Side by side"),
             "a-group-cols",
             PANE,
             "columns",
@@ -791,7 +799,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             GroupsSideBySide
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "One below the other"),
             "a-group-rows",
             PANE,
             "split-down",
@@ -799,7 +808,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             GroupsStacked
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "Equal sizes"),
             "a-group-equal",
             PANE,
             "grid",
@@ -807,7 +817,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             EqualTabGroups
         ),
-        p!(
+        i!(
+            tr!(ctx = "tab groups", "Close this group"),
             "a-group-close",
             PANE,
             "close",
@@ -2374,7 +2385,8 @@ mod tests {
         assert_eq!(side(SESSION), programs);
         let themes = ["System", "Dark", "Graphite", "Light", "High contrast"];
         assert_eq!(side(VIEW), themes);
-        assert_eq!(cmds.iter().filter(|c| c.side.is_some()).count(), 10);
+        assert_eq!(side(PANE).len(), 10);
+        assert_eq!(cmds.iter().filter(|c| c.side.is_some()).count(), 20);
         for c in &cmds {
             assert!(
                 c.label.chars().count() <= 28,
