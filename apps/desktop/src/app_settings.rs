@@ -22,6 +22,7 @@ pub enum ThemeChoice {
     Dark,
     Light,
     HighContrast,
+    Graphite,
 }
 
 /// Which program opens RDP sessions left on "As in Settings".
@@ -188,14 +189,22 @@ pub enum TerminalScheme {
     NightHc,
     Slate,
     Sand,
+    Graphite,
+    GraphiteBlack,
+    /// Not "x-term", what kebab-case makes of it.
+    #[serde(rename = "xterm")]
+    XTerm,
 }
 
 impl TerminalScheme {
-    pub const ALL: [TerminalScheme; 6] = [
+    pub const ALL: [TerminalScheme; 9] = [
         TerminalScheme::Auto,
         TerminalScheme::Night,
         TerminalScheme::Day,
         TerminalScheme::NightHc,
+        TerminalScheme::Graphite,
+        TerminalScheme::GraphiteBlack,
+        TerminalScheme::XTerm,
         TerminalScheme::Slate,
         TerminalScheme::Sand,
     ];
@@ -210,6 +219,9 @@ impl TerminalScheme {
             TerminalScheme::NightHc => Some(S::NightHc),
             TerminalScheme::Slate => Some(S::Slate),
             TerminalScheme::Sand => Some(S::Sand),
+            TerminalScheme::Graphite => Some(S::Graphite),
+            TerminalScheme::GraphiteBlack => Some(S::GraphiteBlack),
+            TerminalScheme::XTerm => Some(S::XTerm),
         }
     }
 }

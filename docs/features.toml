@@ -53,7 +53,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
-notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started. | 2026-12-12 (TERM-126): acceptance 4 in part: Settings > Terminal > Colour scheme is independent of the UI theme (Automatic follows it; MyXterm Night, Day, Night HC and two new original schemes, Slate (dark) and Sand (light), stay whatever the theme). Every scheme passes the crates/highlight contrast guard and the terminal palette tests; identity strip and PROD colours do not change with it. Scheme import (and the fuzzed import) is still to do."
+notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started. | 2026-12-12 (TERM-126): acceptance 4 in part: Settings > Terminal > Colour scheme is independent of the UI theme (Automatic follows it; MyXterm Night, Day, Night HC and two new original schemes, Slate (dark) and Sand (light), stay whatever the theme). Every scheme passes the crates/highlight contrast guard and the terminal palette tests; identity strip and PROD colours do not change with it. Scheme import (and the fuzzed import) is still to do. | 2026-12-23: Graphite, a softer second dark theme (theme.rs, same contrast tests as Dark), with the terminal schemes MyXterm Graphite and MyXterm Graphite Black."
 
 [[feature]]
 id = "APP-003"
@@ -259,6 +259,7 @@ Regression requirements: REG-024, REG-052
 notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-12-04 (feat/scoop-install): a copy installed with Scoop (bucket adramelech/scoop-bucket, manifest myxterm-rc; the executable under <scoop root>\\apps\\<app>\\<version or current>\\) is notify-only: the Updates page shows 'scoop update <app>' and never downloads, stages or swaps, so Scoop's recorded version stays right. Tested: path detection as unit tests on every OS (per-user, global, custom root, current junction, look-alike folders). Not verified: on a real Windows Scoop install (the path GetModuleFileName reports through Scoop's shim and shortcut, the Updates page there)."
 
 # ---------- Terminal ----------
+
 [[feature]]
 id = "TERM-001"
 name = "Local shells via PTY/ConPTY (bash, zsh, fish, sh, PowerShell, cmd, WSL), no orphans"
@@ -623,6 +624,7 @@ Regression requirements: REG-021, REG-042
 wave = 1
 
 # ---------- SSH ----------
+
 [[feature]]
 id = "SSH-001"
 name = "Transport state machine with cancellation, timeouts, keepalive, IPv4/IPv6"
@@ -1011,6 +1013,7 @@ Regression requirements: REG-007, REG-038, REG-048
 notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 # ---------- Files ----------
+
 [[feature]]
 id = "SFTP-001"
 name = "SFTP engine: separate channel, adaptive pipelining, streamed cancellable listings"
@@ -1156,7 +1159,6 @@ acceptance = '''
 '''
 wave = 2
 
-
 [[feature]]
 id = "SFTP-109"
 name = "Settings: Download folder and Ask where to save each download"
@@ -1173,6 +1175,7 @@ acceptance = '''
 3. A Settings folder that is missing stops the download with a message naming it. [all]
 4. Empty: downloads go to the system Downloads folder (~/Загрузки on Russian Linux). [linux]
 '''
+
 [[feature]]
 id = "SFTP-108"
 name = "Files dock: drag files and folders out to Finder / Explorer / the desktop to download them"
@@ -1222,6 +1225,7 @@ Regression requirements: REG-003, REG-016, REG-045
 wave = 1
 
 # ---------- Tunnels, serial ----------
+
 [[feature]]
 id = "TUN-001"
 name = "Tunnel manager: local/remote/dynamic, groups, autostart, loopback default, conflict detection"
@@ -1271,6 +1275,7 @@ Regression requirements: REG-038, REG-047
 wave = 2
 
 # ---------- Sessions & workspaces ----------
+
 [[feature]]
 id = "SESS-001"
 name = "Session store for 10k+ sessions with in-memory fuzzy filter"
@@ -1480,6 +1485,7 @@ acceptance = '''
 wave = 2
 
 # ---------- P1 ----------
+
 [[feature]]
 id = "EDIT-001"
 name = "Built-in remote editor (syntax, encodings, large files, safe save)"
@@ -1717,6 +1723,7 @@ mobaxterm = "both"
 source = "DES-001 R2 §1.1"
 
 # ---------- P2 ----------
+
 [[feature]]
 id = "PROTO-003"
 name = "Embedded RDP sessions"
@@ -2935,6 +2942,7 @@ acceptance = '''
 '''
 
 # Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
+
 [[feature]]
 id = "TERM-120"
 name = "Tile view: show N tabs/sessions as an auto grid in one tab (2 and 4 pane presets, up to 16), entry point for broadcast"
@@ -3080,6 +3088,7 @@ acceptance = '''
 '''
 
 # Added 2026-11-28 from docs/research/ROYAL_TSX_GAP_2026-11-28.md (SESS-115 and AUTO-107 were proposed in GAP_ANALYSIS_2026-11-28.md §5).
+
 [[feature]]
 id = "SESS-115"
 name = "External tools: run a user-defined local program for the selected session with ${host}/${port}/${user}/${session} variables (structured argv, no secret variables)"
@@ -3883,7 +3892,6 @@ acceptance = '''
 3. Cmd+Shift+M / Ctrl+Shift+M opens Commander for the current SSH tab. [all]
 '''
 
-
 [[feature]]
 id = "APP-121"
 name = "Right-click menu in text fields: Cut, Copy, Paste, Select all"
@@ -3899,6 +3907,7 @@ acceptance = '''
 2. Cut and Copy are greyed without a selection; Paste pastes one line; Escape closes and changes nothing. [all]
 3. Shift+F10 or the Menu key opens the menu from the keyboard; arrows, Enter and Escape work in it; a rename field stays open under it. [all]
 '''
+
 [[feature]]
 id = "TERM-140"
 name = "New-output mark on background tabs"

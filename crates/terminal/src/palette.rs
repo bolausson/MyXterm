@@ -160,6 +160,121 @@ impl Palette {
         }
     }
 
+    /// "MyXterm Graphite": the Graphite theme's dark grey. Plain colours recede, bright ones stand out.
+    pub fn graphite() -> Palette {
+        Palette {
+            foreground: 0xDDDFE3,
+            background: 0x2B2D31,
+            cursor: 0xB2C2FF,
+            cursor_text: 0x1B1C1F,
+            selection: 0x44567E,
+            search_match: 0x5A4C28,
+            search_current: 0xE0A84A,
+            search_current_text: 0x1B1C1F,
+            ansi: [
+                0x3A3D43, // black
+                0xDE8078, // red
+                0x86AA72, // green
+                0xBCA05E, // yellow
+                0x7FA1D2, // blue
+                0xB98DC1, // magenta
+                0x6DADB0, // cyan
+                0xBFC3CA, // white
+                0x9197A2, // bright black
+                0xF2A29A, // bright red
+                0xB2E096, // bright green
+                0xEBD28C, // bright yellow
+                0xA8C8F5, // bright blue
+                0xDBB2E3, // bright magenta
+                0x9ADDDF, // bright cyan
+                0xF2F3F5, // bright white
+            ],
+            black_text: 0x3A3D43,
+            link: 0xB2C2FF,
+            mark_error: 0xF2A29A,
+            preedit_bg: 0x404348,
+            scrollbar: 0x8A8F99,
+            scrollbar_active: 0xC5C8CF,
+        }
+    }
+
+    /// "MyXterm Graphite Black": black, deeper plain colours and vivid bright ones, as in classic terminals.
+    pub fn graphite_black() -> Palette {
+        Palette {
+            foreground: 0xD8DADF,
+            background: 0x000000,
+            cursor: 0xA6EE80,
+            cursor_text: 0x101114,
+            selection: 0x2F4370,
+            search_match: 0x4A3D1C,
+            search_current: 0xE0A84A,
+            search_current_text: 0x101114,
+            ansi: [
+                0x24262A, // black
+                0xD4655B, // red
+                0x62994A, // green
+                0xB9983F, // yellow
+                0x6B9AE2, // blue
+                0xB970C8, // magenta
+                0x68BDC2, // cyan
+                0xC6C9CF, // white
+                0x7F848D, // bright black
+                0xFF8D83, // bright red
+                0xA6EE80, // bright green
+                0xFBE58A, // bright yellow
+                0x90C1FF, // bright blue
+                0xE58FF2, // bright magenta
+                0x9FF0F2, // bright cyan
+                0xFFFFFF, // bright white
+            ],
+            black_text: 0x24262A,
+            link: 0x8FA6FF,
+            mark_error: 0xFF8D83,
+            preedit_bg: 0x24262A,
+            scrollbar: 0x70757E,
+            scrollbar_active: 0xC5C8CF,
+        }
+    }
+
+    /// "XTerm": black, with the dark plain and vivid bright colours many know from other terminals. For habit, not for
+    /// contrast: plain red, green and magenta stay under 4.5:1.
+    pub fn xterm() -> Palette {
+        Palette {
+            foreground: 0xE5E5E5,
+            background: 0x000000,
+            cursor: 0x00FF00,
+            cursor_text: 0x000000,
+            selection: 0x2F4370,
+            search_match: 0x4A3D1C,
+            search_current: 0xE0A84A,
+            search_current_text: 0x101114,
+            ansi: [
+                0x000000, // black
+                0xBB0000, // red
+                0x006400, // green
+                0xC8AF00, // yellow
+                0x1E90F5, // blue
+                0xBB00BB, // magenta
+                0x00CDCD, // cyan
+                0xEBEBEB, // white
+                0x555555, // bright black
+                0xFF5555, // bright red
+                0x55FF55, // bright green
+                0xFFF555, // bright yellow
+                0x50BEFF, // bright blue
+                0xFF55FF, // bright magenta
+                0x55FFFF, // bright cyan
+                0xFFFFFF, // bright white
+            ],
+            black_text: 0x000000,
+            link: 0x50BEFF,
+            mark_error: 0xFF5555,
+            preedit_bg: 0x24262A,
+            scrollbar: 0x70757E,
+            scrollbar_active: 0xC5C8CF,
+        }
+    }
+
     /// "MyXterm Slate": a neutral, low-saturation dark scheme for long log reading (TERM-126). Original values: a
     /// blue-grey plane (not black, so the pane edge shows against dark chrome); the six hues sit at OKLCH angles
     /// 27° (red), 150° (green), 80° (yellow), 255° (blue), 325° (magenta) and 205° (cyan) with low chroma, each
@@ -246,7 +361,7 @@ impl Palette {
 }
 
 /// The bundled terminal colour schemes a user can pick in Settings → Terminal (TERM-126). Night, Day and Night HC are
-/// also what "Automatic" uses for the Dark, Light and High contrast themes. Every scheme is an original MyXterm one.
+/// also what "Automatic" uses for the Dark, Light and High contrast themes, Graphite Black for the Graphite theme. Every scheme is an original MyXterm one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Scheme {
     Night,
@@ -254,13 +369,19 @@ pub enum Scheme {
     NightHc,
     Slate,
     Sand,
+    Graphite,
+    GraphiteBlack,
+    XTerm,
 }
 
 impl Scheme {
-    pub const ALL: [Scheme; 5] = [
+    pub const ALL: [Scheme; 8] = [
         Scheme::Night,
         Scheme::Day,
         Scheme::NightHc,
+        Scheme::Graphite,
+        Scheme::GraphiteBlack,
+        Scheme::XTerm,
         Scheme::Slate,
         Scheme::Sand,
     ];
@@ -273,6 +394,9 @@ impl Scheme {
             Scheme::NightHc => "night-hc",
             Scheme::Slate => "slate",
             Scheme::Sand => "sand",
+            Scheme::Graphite => "graphite",
+            Scheme::GraphiteBlack => "graphite-black",
+            Scheme::XTerm => "xterm",
         }
     }
 
@@ -288,6 +412,9 @@ impl Scheme {
             Scheme::NightHc => "MyXterm Night HC",
             Scheme::Slate => "MyXterm Slate",
             Scheme::Sand => "MyXterm Sand",
+            Scheme::Graphite => "MyXterm Graphite",
+            Scheme::GraphiteBlack => "MyXterm Graphite Black",
+            Scheme::XTerm => "XTerm",
         }
     }
 
@@ -298,6 +425,9 @@ impl Scheme {
             Scheme::NightHc => Palette::high_contrast(),
             Scheme::Slate => Palette::slate(),
             Scheme::Sand => Palette::sand(),
+            Scheme::Graphite => Palette::graphite(),
+            Scheme::GraphiteBlack => Palette::graphite_black(),
+            Scheme::XTerm => Palette::xterm(),
         }
     }
 
@@ -797,6 +927,28 @@ mod tests {
         check(&Palette::sand(), "sand", 4.5, 3.0, 3.0);
     }
 
+    /// The Graphite schemes: the same bar, and a bold (bright) colour always stands out from its plain one.
+    #[test]
+    fn graphite_contrast() {
+        for (p, name) in [
+            (Palette::graphite(), "graphite"),
+            (Palette::graphite_black(), "graphite black"),
+        ] {
+            check(&p, name, 4.5, 3.0, 3.0);
+            for i in 1..8 {
+                let (plain, bright) = (
+                    contrast_ratio(p.ansi[i], p.background),
+                    contrast_ratio(p.ansi[i + 8], p.background),
+                );
+                assert!(
+                    bright >= plain * 1.3,
+                    "{name} {}: {plain:.2} -> {bright:.2}",
+                    NAMES[i]
+                );
+            }
+        }
+    }
+
     /// TERM-126 (review M1): what the grid draws besides cell colours is readable on the scheme's own background in
     /// every scheme, so a scheme that differs from the UI theme never shows a theme colour on the wrong plane: links
     /// as text (4.5:1, 7:1 in HC), the failed-prompt mark and the scrollbar as non-text (3:1), composition text on
@@ -832,7 +984,10 @@ mod tests {
         let mut names = Vec::new();
         for s in Scheme::ALL {
             assert_eq!(Scheme::from_id(s.id()), Some(s));
-            assert!(s.name().starts_with("MyXterm "), "an original scheme");
+            assert!(
+                s == Scheme::XTerm || s.name().starts_with("MyXterm "),
+                "an original scheme"
+            );
             names.push(s.name());
         }
         names.sort_unstable();
