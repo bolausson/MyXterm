@@ -62,6 +62,7 @@ mod keys_view;
 mod lang;
 mod line_times;
 mod list_picker;
+mod login_picker;
 mod moba_passwords;
 mod monitor;
 mod multi_input;

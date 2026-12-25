@@ -446,12 +446,13 @@ pub(crate) fn store_place() -> Result<(PathBuf, Box<dyn SecretStore>), String> {
     Ok((dir, myxterm_vault::platform_store()))
 }
 
-/// Ids and labels for pickers (never touches the keychain).
-pub fn labels() -> Vec<(String, String)> {
+/// Ids and labels of the passwords to pick from (never touches the keychain), and of `used`: what the session has now.
+pub fn login_labels(used: &[&str]) -> Vec<(String, String)> {
     open_store()
         .map(|s| {
             s.list()
                 .iter()
+                .filter(|e| e.kind == Kind::Password || used.contains(&e.id.as_str()))
                 .map(|e| (e.id.clone(), e.label.clone()))
                 .collect()
         })

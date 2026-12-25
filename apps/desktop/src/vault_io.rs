@@ -157,24 +157,47 @@ pub(crate) fn forget_details(id: &str) {
 /// Reads the records of `ids` from the OS store into the cache. Blocking: call it inside [`spawn`]. The first
 /// error is returned (with the credential's label); a credential that no longer exists is skipped.
 pub(crate) fn read_details_blocking(ids: &[String]) -> Result<(), String> {
-    let store = crate::credentials_view::open_store()?;
-    let mut first = None;
+    read_each(&crate::credentials_view::open_store()?, ids, false)
+}
+
+/// The same for a list of logins, which works without: a store that refuses (locked, or its question dismissed) isn't
+/// asked again for every other login. One login that can't be read doesn't stop the others.
+pub(crate) fn read_details_until_refused(ids: &[String]) -> Result<(), String> {
+    read_each(&crate::credentials_view::open_store()?, ids, true)
+}
+
+fn read_each<S: myxterm_vault::SecretStore>(
+    store: &myxterm_vault::CredentialStore<S>,
+    ids: &[String],
+    until_refused: bool,
+) -> Result<(), String> {
+    use myxterm_vault::Error;
+    let (mut first, mut refused) = (None, false);
     for id in ids {
         if store.get(id).is_none() {
             continue;
         }
-        match store.details(id) {
-            Ok(c) => remember_details(&c),
-            Err(e) => {
-                let label = store.get(id).map_or(id.as_str(), |r| r.label.as_str());
-                first.get_or_insert_with(|| {
-                    tr!(
-                        "the credential \u{201c}{label}\u{201d} couldn't be read: {e}",
-                        label = label,
-                        e = e
-                    )
-                });
+        let e = match store.details(id) {
+            Ok(c) => {
+                remember_details(&c);
+                refused = false;
+                continue;
             }
+            Err(e) => e,
+        };
+        // A damaged record is a `Backend` error as well: the store itself refuses when the next one fails, too.
+        let again = std::mem::replace(&mut refused, matches!(e, Error::Backend(_))) && refused;
+        let gone = matches!(e, Error::Unavailable(_) | Error::Unsupported);
+        let label = store.get(id).map_or(id.as_str(), |r| r.label.as_str());
+        first.get_or_insert_with(|| {
+            tr!(
+                "the credential \u{201c}{label}\u{201d} couldn't be read: {e}",
+                label = label,
+                e = e
+            )
+        });
+        if until_refused && (again || gone) {
+            break;
         }
     }
     first.map_or(Ok(()), Err)
@@ -210,6 +233,58 @@ mod tests {
     use super::*;
     use std::sync::mpsc;
     use std::time::Instant;
+
+    /// One login without its record doesn't hide the servers of those behind it; a store that refuses is asked twice at
+    /// most, not once per login.
+    #[test]
+    fn one_unreadable_login_doesnt_stop_the_others_but_a_refusing_store_does() {
+        use myxterm_vault::{Credential, CredentialStore, Error, MemoryStore, Secret, SecretStore};
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        #[derive(Clone, Default)]
+        struct Store(Arc<(MemoryStore, AtomicBool, AtomicUsize)>);
+        impl SecretStore for Store {
+            fn get(&self, id: &str) -> myxterm_vault::Result<Option<Secret>> {
+                self.0.2.fetch_add(1, Ordering::SeqCst);
+                if self.0.1.load(Ordering::SeqCst) {
+                    return Err(Error::Backend("locked".into()));
+                }
+                self.0.0.get(id)
+            }
+            fn set(&self, id: &str, secret: &Secret) -> myxterm_vault::Result<()> {
+                self.0.0.set(id, secret)
+            }
+            fn delete(&self, id: &str) -> myxterm_vault::Result<bool> {
+                self.0.0.delete(id)
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("myxterm-read-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let os = Store::default();
+        let mut store = CredentialStore::load(dir.join("credentials.toml"), os.clone()).unwrap();
+        let ids: Vec<String> = (0..6)
+            .map(|i| {
+                let mut c = Credential::new(
+                    &format!("read-{i}"),
+                    myxterm_vault::credentials::Kind::Password,
+                );
+                c.hosts = vec![format!("web{i}")];
+                store.add(c, &Secret::from_slice(b"sample")).unwrap()
+            })
+            .collect();
+        assert!(os.delete(&ids[1]).unwrap(), "stored under its id");
+        ids.iter().for_each(|id| forget_details(id));
+        let said = read_each(&store, &ids, true).unwrap_err();
+        assert!(said.contains("read-1"), "{said}");
+        let known: Vec<bool> = ids.iter().map(|id| is_cached(id)).collect();
+        assert_eq!(known, [true, false, true, true, true, true]);
+        ids.iter().for_each(|id| forget_details(id));
+        os.0.1.store(true, Ordering::SeqCst);
+        os.0.2.store(0, Ordering::SeqCst);
+        assert!(read_each(&store, &ids, true).is_err());
+        assert_eq!(os.0.2.load(Ordering::SeqCst), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// BUG-019: a store call that never answers (a keychain dialog nobody sees) must not hold the caller. `spawn`
     /// returns at once, the waiter reports "late" when its timer fires, and the result still arrives afterwards.
@@ -287,6 +362,7 @@ mod tests {
             ("ssh_tab.rs", include_str!("ssh_tab.rs")),
             ("run_on.rs", include_str!("run_on.rs")),
             ("session_editor.rs", include_str!("session_editor.rs")),
+            ("login_picker.rs", include_str!("login_picker.rs")),
         ] {
             let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(code);
             for t in touching {
@@ -300,7 +376,9 @@ mod tests {
                     let ok = body.contains("vault_io::spawn(")
                         || body.contains("self.store_job(")
                         || body.contains("self.run_password_job(")
-                        || body.starts_with("fn remember(");
+                        || body.starts_with("fn remember(")
+                        // Its one caller is `allow_blocking`, which the editor runs with `run_password_job`.
+                        || (name == "login_picker.rs" && body.starts_with("fn allow<"));
                     let line = code[..at].matches('\n').count() + 1;
                     assert!(
                         ok,

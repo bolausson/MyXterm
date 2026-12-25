@@ -248,12 +248,10 @@ enum Group {
     Become,
     KeepAlive,
     Sharp,
-    SignIn,
     Env,
     Pages,
     Presets,
     ProxyMode,
-    ProxyCred,
     TermType,
     LogMode,
     LogExists,
@@ -279,12 +277,10 @@ impl Group {
             Group::FilesAuto => "g-files-auto",
             Group::KeepAlive => "g-keep-alive",
             Group::Sharp => "g-sharp",
-            Group::SignIn => "g-sign-in",
             Group::Env => "g-env",
             Group::Pages => "g-pages",
             Group::Presets => "g-presets",
             Group::ProxyMode => "g-proxy-mode",
-            Group::ProxyCred => "g-proxy-cred",
             Group::TermType => "g-term",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
@@ -351,6 +347,12 @@ impl Check {
 enum Button {
     Close,
     PortsRefresh,
+    /// "Sign in with": opens the list of saved logins.
+    SignIn,
+    /// The chosen login isn't for this server: allow it.
+    AllowHost,
+    /// The proxy's password: the same list.
+    ProxyCred,
     PwChange,
     PwForget,
     PwSave,
@@ -418,6 +420,8 @@ struct Shape {
     via_search: bool,
     /// No saved login, and the session can sign in with one: the password field shows.
     password: bool,
+    /// The chosen login is for other servers: "Allow it for …" shows.
+    allow_host: bool,
     /// The chosen credential is in the index: Change / Forget password show.
     pw_listed: bool,
     /// The Change password fields are open.
@@ -459,6 +463,19 @@ pub(crate) const AGENT_NOTES_MAX: usize = 500;
 /// Issue #292: the remote commands "Become root" sets.
 const BECOME_SU: &str = "su -";
 const BECOME_SUDO: &str = "sudo -i";
+/// PROD: the question on the "Allow it" button stands at least this long before a click answers it.
+const ARM_READ: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// The login of a row of the list; `None` for its first one.
+fn login_id(row: &str) -> Option<String> {
+    (row != crate::login_picker::NONE).then(|| row.to_string())
+}
+
+/// The first choice of the proxy's password.
+fn no_proxy_password() -> &'static str {
+    tr!("No password")
+}
+
 fn become_note() -> &'static str {
     tr!(
         "Runs instead of the login shell, so leaving root ends the session. su asks for the root password, sudo for yours, in the tab: type it there. MyXterm doesn't store or send that password. Works with both SSH engines."
@@ -528,7 +545,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         }
     }
     if matches!(s.kind, Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Serial) {
-        o.push(G::SignIn.into());
+        o.push(B::SignIn.into());
         if s.password {
             o.push(F::Password.into());
         }
@@ -538,6 +555,9 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         }
         if s.kind == Kind::Rdp {
             o.push(C::Blank.into());
+        }
+        if s.allow_host {
+            o.push(B::AllowHost.into());
         }
         if s.pw_listed {
             if !s.pw_fields {
@@ -627,7 +647,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                         F::ProxyUser.into(),
                     ]);
                     if s.builtin {
-                        o.push(G::ProxyCred.into());
+                        o.push(B::ProxyCred.into());
                     }
                 }
             }
@@ -955,6 +975,19 @@ pub struct SessionEditor {
     folder_list: Option<(Entity<crate::list_picker::ListPicker>, Subscription)>,
     /// When a press outside closed it: the same press on its button doesn't open it again.
     folder_closed: Option<std::time::Instant>,
+    /// The open list of saved logins, and the button it belongs to ("Sign in with" or the proxy's password).
+    login_list: Option<(Button, Entity<crate::list_picker::ListPicker>, Subscription)>,
+    /// The list closed by a press outside it, and when: the press on its own button then doesn't reopen it.
+    login_closed: Option<(Button, std::time::Instant)>,
+    /// The press on the list's own button that closes it: its click doesn't open it again.
+    login_pressed: bool,
+    /// PROD: "Allow it" was pressed once, for this login and server.
+    allow_armed: Option<(String, String, std::time::Instant)>,
+    /// Reads which servers the logins are for.
+    _logins_task: Option<Task<()>>,
+    read_details: fn(Vec<String>) -> futures::channel::oneshot::Receiver<Result<(), String>>,
+    /// Adds a server to a login, on the vault thread.
+    allow_login: fn(&str, &str, bool) -> Result<(), String>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     vnc_port: Entity<TextInput>,
@@ -1734,6 +1767,15 @@ impl SessionEditor {
             icon_picker: None,
             folder_list: None,
             folder_closed: None,
+            login_list: None,
+            login_closed: None,
+            login_pressed: false,
+            allow_armed: None,
+            _logins_task: None,
+            allow_login: crate::login_picker::allow_blocking,
+            read_details: |ids| {
+                crate::vault_io::spawn(move || crate::vault_io::read_details_until_refused(&ids))
+            },
             telnet_port,
             rdp_port,
             vnc_port,
@@ -2727,7 +2769,20 @@ impl SessionEditor {
             return cx.stop_propagation();
         }
         let k = &ev.keystroke;
+        let own_enter = [Button::SignIn, Button::AllowHost, Button::ProxyCred];
         match k.key.as_str() {
+            // Escape closes an open list first, wherever the keyboard is.
+            "escape" if self.login_list.is_some() => self.close_logins(window, cx),
+            // These buttons' own Enter: it never saves a half typed password.
+            "enter"
+                if !k.modifiers.secondary(cx)
+                    && own_enter.into_iter().any(|b| {
+                        let h = self.stop_handle(b.into(), cx);
+                        h.is_some_and(|h| h.is_focused(window))
+                    }) =>
+            {
+                return;
+            }
             // The Change password fields take Enter and Escape while they are open.
             "escape" if self.code.setup.is_some() => self.close_code_setup(window, cx),
             "enter" if self.code.setup.is_some() && !k.modifiers.secondary(cx) => {
@@ -2738,7 +2793,10 @@ impl SessionEditor {
                 self.save_password(window, cx)
             }
             "escape" => cx.emit(EditorEvent::Cancel),
-            "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
+            "enter" if k.modifiers.secondary(cx) => {
+                self.take_highlighted(window, cx);
+                self.save(k.modifiers.shift, cx)
+            }
             "tab" => self.move_focus(!k.modifiers.shift, window, cx),
             _ => return,
         }
@@ -2766,6 +2824,7 @@ impl SessionEditor {
                 .as_deref()
                 .is_some_and(|id| self.tunnel_hosts.iter().any(|h| h.id == *id)),
             password: self.takes_password(cx),
+            allow_host: self.other_server(cx).is_some(),
             pw_listed,
             pw_fields: pw_shown && self.pw_change.is_some(),
             engine_hint: cfg!(windows)
@@ -4249,8 +4308,10 @@ impl SessionEditor {
 
     /// Closes the icon picker; the keyboard goes back to its button.
     fn close_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.icon_picker.take().is_some() {
-            if let Some(h) = self.stop_handle(Button::Icon.into(), cx) {
+        if let Some((list, _)) = self.icon_picker.take() {
+            if list.read(cx).has_focus(window, cx)
+                && let Some(h) = self.stop_handle(Button::Icon.into(), cx)
+            {
                 window.focus(&h, cx);
             }
             cx.notify();
@@ -4432,7 +4493,7 @@ impl SessionEditor {
             let back: Stop = if self.shape(cx).pw_listed {
                 Button::PwChange.into()
             } else {
-                Group::SignIn.into()
+                Button::SignIn.into()
             };
             if let Some(h) = self.stop_handle(back, cx) {
                 window.focus(&h, cx);
@@ -4727,65 +4788,437 @@ impl SessionEditor {
         Some(col.into_any_element())
     }
 
+    /// The first choice of "Sign in with": no saved login.
+    fn no_login(&self) -> &'static str {
+        match self.kind {
+            Kind::Ssh => tr!("SSH keys / agent"),
+            Kind::Rdp => tr!("Type the password"),
+            Kind::Telnet | Kind::Serial | Kind::Local | Kind::Vnc | Kind::Mosh | Kind::Web => {
+                tr!("None (type it)")
+            }
+        }
+    }
+
+    /// The rows of the list `which` opens, for the server typed so far.
+    fn login_rows(&self, which: Button, cx: &App) -> Vec<crate::list_picker::PickItem> {
+        let (none, user) = match which {
+            Button::ProxyCred => (no_proxy_password(), &self.proxy_user),
+            _ => (self.no_login(), &self.user),
+        };
+        let (target, user) = (self.login_target(which, cx), self.text(user, cx));
+        let known = crate::vault_io::cached;
+        crate::login_picker::items(none, &self.credentials, target.as_ref(), &user, known)
+    }
+
+    /// Where a login chosen with `which` would be sent.
+    fn login_target(&self, which: Button, cx: &App) -> Option<crate::login_picker::Target> {
+        let proxy = which == Button::ProxyCred;
+        let kind = self.kind;
+        if !proxy && !matches!(kind, Kind::Ssh | Kind::Rdp | Kind::Telnet) {
+            return None;
+        }
+        // Through an SSH tunnel RDP opens in the system's client, which asks for the password itself.
+        if !proxy && kind == Kind::Rdp && self.tunnel_via.is_some() {
+            return None;
+        }
+        let encrypted = !proxy && matches!(kind, Kind::Ssh | Kind::Rdp);
+        let host = if proxy { &self.proxy_host } else { &self.host };
+        Some(crate::login_picker::Target {
+            host: self.text(host, cx),
+            encrypted,
+            prod: self.editor_prod(),
+        })
+    }
+
+    /// Opens the list of saved logins under its button, or closes it. `typed`: what was typed on the button.
+    fn toggle_logins(
+        &mut self,
+        which: Button,
+        typed: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.login_list.is_some() {
+            return self.close_logins(window, cx);
+        }
+        let items = self.login_rows(which, cx);
+        let chosen = match which {
+            Button::ProxyCred => &self.proxy_credential,
+            _ => &self.credential,
+        };
+        let chosen = chosen.clone().unwrap_or_default();
+        let list = cx.new(|cx| {
+            let name = tr!(ctx = "list name", "Login");
+            let mut p = crate::list_picker::ListPicker::new(name, items, chosen.into(), true, cx);
+            if !typed.is_empty() {
+                p.search_for(typed, cx);
+            }
+            p
+        });
+        let sub = cx.subscribe_in(
+            &list,
+            window,
+            move |this, _, ev: &crate::list_picker::PickerEvent, window, cx| {
+                this.close_logins(window, cx);
+                if let crate::list_picker::PickerEvent::Picked(id) = ev {
+                    this.pick_login(which, login_id(id), window, cx);
+                }
+            },
+        );
+        window.focus(&list.read(cx).focus_handle(cx), cx);
+        self.login_list = Some((which, list, sub));
+        let all = self.credentials.iter().map(|(id, _)| id.clone()).collect();
+        self.read_logins(all, cx);
+        cx.notify();
+    }
+
+    /// Closes the list. The keyboard goes back to its button, unless a click has put it somewhere else by now.
+    fn close_logins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((which, list, _)) = self.login_list.take() {
+            if list.read(cx).has_focus(window, cx)
+                && let Some(h) = self.stop_handle(which.into(), cx)
+            {
+                window.focus(&h, cx);
+            }
+            self.login_closed = Some((which, std::time::Instant::now()));
+            cx.notify();
+        }
+    }
+
+    /// Ctrl+Enter in the open list: takes the highlighted login, then saves.
+    fn take_highlighted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((which, list, _)) = &self.login_list else {
+            return;
+        };
+        let (which, id) = (*which, list.read(cx).highlighted().map(|i| i.id.clone()));
+        self.close_logins(window, cx);
+        if let Some(id) = id {
+            self.pick_login(which, login_id(&id), window, cx);
+        }
+    }
+
+    fn pick_login(
+        &mut self,
+        which: Button,
+        id: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if which == Button::ProxyCred {
+            self.proxy_credential = id;
+            self.error = None;
+        } else {
+            if self.credential != id {
+                self.close_password_change(window, cx);
+                self.pw_forget_armed = false;
+                self.pw_notice = None;
+                if id.is_some() {
+                    // The picked one signs in, not the typed one.
+                    self.password.update(cx, |t, cx| t.clear(cx));
+                }
+            }
+            // A saved password and "no password" exclude each other.
+            self.blank_password &= id.is_none();
+            self.credential = id;
+            self.allow_armed = None;
+            self.read_login(cx);
+        }
+        // Only a press outside the list closes it with the same press that lands on the button.
+        self.login_closed = None;
+        self.confirm = None;
+        cx.notify();
+    }
+
+    /// Reads which servers the chosen logins are for, so the form can say when the host doesn't fit.
+    pub fn read_chosen_logins(&mut self, cx: &mut Context<Self>) {
+        let chosen = [&self.credential, &self.proxy_credential];
+        let ids = chosen.into_iter().flatten().cloned().collect();
+        self.read_logins(ids, cx);
+    }
+
+    /// Reads which servers the logins are for, on the vault thread, once per run: the list then finds them by server
+    /// and shows those for this one first.
+    fn read_logins(&mut self, mut unread: Vec<String>, cx: &mut Context<Self>) {
+        unread.retain(|id| !crate::vault_io::is_cached(id));
+        if unread.is_empty() {
+            return;
+        }
+        if let Some((_, list, _)) = &self.login_list {
+            let note = tr!("Reading which servers they are for\u{2026}");
+            list.update(cx, |l, cx| l.set_status(Some(note.into()), cx));
+        }
+        let rx = (self.read_details)(unread);
+        self._logins_task = Some(cx.spawn(async move |this, cx| {
+            let failed = match rx.await {
+                Ok(r) => r.err(),
+                Err(_) => Some(crate::vault_io::lost().to_string()),
+            };
+            let _ = this.update(cx, |this, cx| {
+                if let Some((which, list, _)) = &this.login_list {
+                    let items = this.login_rows(*which, cx);
+                    // A login that can't be read is still listed, by its name.
+                    let status = failed.map(|why| {
+                        tr!(
+                            "Not every login can be found by its server: {why}",
+                            why = why
+                        )
+                        .into()
+                    });
+                    list.clone().update(cx, |l, cx| {
+                        l.set_items(items, cx);
+                        l.set_status(status, cx);
+                    });
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// The chosen login and this server, if the login isn't sent here only because it was saved for others.
+    fn other_server(&self, cx: &App) -> Option<(String, String)> {
+        // On Windows the system's ssh asks in the terminal and never gets a saved password.
+        if cfg!(windows) && self.system_ssh() {
+            return None;
+        }
+        // Asked for each time: no saved one is sent.
+        if self.kind == Kind::Ssh && self.ask_sign_in {
+            return None;
+        }
+        let target = self.login_target(Button::SignIn, cx)?;
+        let id = self.credential.clone()?;
+        let login = crate::vault_io::cached(&id);
+        let host = crate::login_picker::not_for(login.as_ref(), &target)?;
+        Some((id, host))
+    }
+
+    fn system_ssh(&self) -> bool {
+        self.kind == Kind::Ssh && self.engine == Engine::System
+    }
+
+    /// The next press on "Allow it" allows it: it was pressed before for the same login and server, or no PROD is
+    /// involved, neither in the form nor in the session as saved.
+    fn allow_confirmed(&self, login: &str, host: &str) -> bool {
+        let armed = self.allow_armed.as_ref();
+        !(self.editor_prod() || self.saved_prod)
+            || armed.is_some_and(|(l, h, _)| l == login && h == host)
+    }
+
+    /// "Allow it for …": the login may be sent to this server, too. A PROD session asks twice.
+    fn allow_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pw_busy.is_some() {
+            return;
+        }
+        let Some((id, host)) = self.other_server(cx) else {
+            return;
+        };
+        if !self.allow_confirmed(&id, &host) {
+            self.allow_armed = Some((id, host, std::time::Instant::now()));
+            return cx.notify();
+        }
+        // The second click of a double click: nobody has read the question yet.
+        if self
+            .allow_armed
+            .as_ref()
+            .is_some_and(|a| a.2.elapsed() < ARM_READ)
+        {
+            return;
+        }
+        self.allow_armed = None;
+        let store = crate::credentials_view::store_name();
+        let (login, server) = (id.clone(), host.clone());
+        let allow = self.allow_login;
+        let open = crate::vault_io::cached(&id).is_some_and(|c| c.allow_unencrypted);
+        self.run_password_job(
+            tr!("Saving in the {store}\u{2026}", store = store),
+            move || allow(&id, &host, open),
+            move |this, r, window, cx| {
+                let done = r.is_ok();
+                // Its button is gone then: the keyboard goes on from the login, if it was still there.
+                let there = this.stop_handle(Button::AllowHost.into(), cx);
+                if done
+                    && there.is_some_and(|h| h.is_focused(window))
+                    && let Some(h) = this.stop_handle(Button::SignIn.into(), cx)
+                {
+                    window.focus(&h, cx);
+                }
+                // Another login was chosen meanwhile: nothing is said about that one.
+                if this.credential.as_ref() != Some(&login) {
+                    return;
+                }
+                this.pw_notice = Some(match r {
+                    Ok(()) if this.system_ssh() => (
+                        tr!(
+                            "This login may be used for {host} now. If ~/.ssh/config turns that name into another address, that address must be allowed as well.",
+                            host = server
+                        ),
+                        false,
+                    ),
+                    Ok(()) => (
+                        tr!("This login may be used for {host} now.", host = server),
+                        false,
+                    ),
+                    Err(e) => (
+                        tr!("Not allowed for {host}: {e}", host = server, e = e),
+                        true,
+                    ),
+                });
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// The note for a login saved for other servers, and the label of its button.
+    fn other_server_text(&self, host: &str) -> (String, &'static str) {
+        let login = self.credential.as_deref().and_then(crate::vault_io::cached);
+        let note = if login
+            .as_ref()
+            .is_some_and(crate::login_picker::for_any_server)
+        {
+            tr!(
+                "This login isn't tied to a server. Its password is sent to {host} only when the login names that server.",
+                host = host
+            )
+        } else if self.system_ssh() {
+            tr!(
+                "This login was saved for other servers. Its password is sent to {host} only if ~/.ssh/config says that this is another name for one of them.",
+                host = host
+            )
+        } else {
+            tr!(
+                "This login was saved for other servers, so its password isn't sent to {host}.",
+                host = host
+            )
+        };
+        let open = login.is_some_and(|c| c.allow_unencrypted);
+        let note = if open {
+            tr!(
+                "{note} It may be sent unencrypted: allowing it includes that.",
+                note = note
+            )
+        } else {
+            note
+        };
+        let id = self.credential.as_deref().unwrap_or_default();
+        let prod = self.editor_prod() || self.saved_prod;
+        let button = if prod && self.allow_confirmed(id, host) {
+            tr!("Allow it for this PROD server? Click again")
+        } else {
+            tr!("Allow it for this server, too")
+        };
+        (note, button)
+    }
+
+    /// A field-like button that opens the list of saved logins: the chosen one and a chevron. Typing on it opens the
+    /// list with that search.
+    fn login_button(&self, which: Button, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let (id, chosen, none) = match which {
+            Button::ProxyCred => (
+                "se-proxy-login",
+                &self.proxy_credential,
+                no_proxy_password(),
+            ),
+            _ => ("se-login", &self.credential, self.no_login()),
+        };
+        let label = match chosen {
+            None => none.to_string(),
+            Some(id) => {
+                let known = self.credentials.iter().find(|(i, _)| i == id);
+                known.map_or_else(|| tr!("(deleted login)").to_string(), |(_, l)| l.clone())
+            }
+        };
+        let open = self.login_list.as_ref().filter(|(w, ..)| *w == which);
+        let open = open.map(|(_, l, _)| l.clone());
+        let button = self
+            .stop(
+                which.into(),
+                div()
+                    .id(id)
+                    .debug_selector(move || id.into())
+                    .h(px(30.0))
+                    .w(px(crate::list_picker::WIDTH))
+                    .max_w_full()
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(size::R_MD))
+                    .bg(c(color::RAISED))
+                    .border_1()
+                    .border_color(c(color::CONTROL_BORDER))
+                    .text_color(c(color::TEXT))
+                    .cursor_pointer(),
+                cx,
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(move |this, _, _, _| {
+                    // The list closes on this same press: before or after this runs. However long the button is held,
+                    // letting go doesn't open it again.
+                    let closed = this.login_closed.take().is_some_and(|(w, at)| {
+                        w == which && at.elapsed() < std::time::Duration::from_millis(300)
+                    });
+                    this.login_pressed =
+                        closed || this.login_list.as_ref().is_some_and(|l| l.0 == which);
+                }),
+            )
+            .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, window, cx| {
+                let closing = std::mem::take(&mut this.login_pressed);
+                if !closing || matches!(ev, gpui::ClickEvent::Keyboard(_)) {
+                    this.toggle_logins(which, "", window, cx)
+                }
+            }))
+            .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
+                let k = &ev.keystroke;
+                let m = &k.modifiers;
+                let typed = k.key_char.as_deref().filter(|t| {
+                    !(m.control || m.alt || m.platform)
+                        && !t.trim().is_empty()
+                        && !t.chars().any(char::is_control)
+                });
+                if this.login_list.is_none() && (k.key == "down" || typed.is_some()) {
+                    let typed = typed.filter(|_| k.key != "down").unwrap_or_default();
+                    this.toggle_logins(which, typed, window, cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .child(icon("key", 14.0, color::TEXT_SECONDARY))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child(label),
+            )
+            .child(icon("chevron-down", 14.0, color::TEXT_SECONDARY));
+        div()
+            .relative()
+            .child(button)
+            .when_some(open, |d, list| {
+                d.child(
+                    div().absolute().top_full().left_0().child(
+                        gpui::deferred(
+                            gpui::anchored()
+                                .snap_to_window_with_margin(px(8.0))
+                                .child(div().pt(px(4.0)).child(list)),
+                        )
+                        .with_priority(2),
+                    ),
+                )
+            })
+            .into_any_element()
+    }
+
     /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
     fn credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let chip = |id: Option<String>, label: String, on: bool| {
-            let key = gpui::SharedString::from(format!("cred-{}", id.as_deref().unwrap_or("-")));
-            let chip = div()
-                .id(key)
-                .h(px(26.0))
-                .px_2()
-                .flex()
-                .items_center()
-                .gap_1()
-                .rounded(px(size::R_MD))
-                .cursor_pointer()
-                .bg(c(if on { color::SELECTED } else { color::HOVER }))
-                .hover(|s| s.bg(c(color::HOVER)))
-                .text_size(px(size::UI_SECONDARY))
-                .text_color(c(color::TEXT))
-                .child(icon(
-                    if on { "check" } else { "key" },
-                    12.0,
-                    color::TEXT_SECONDARY,
-                ))
-                .child(label);
-            let pick = pick(move |this, window, cx| {
-                if this.credential != id {
-                    this.close_password_change(window, cx);
-                    this.pw_forget_armed = false;
-                    this.pw_notice = None;
-                    if id.is_some() {
-                        // The picked one signs in, not the typed one.
-                        this.password.update(cx, |t, cx| t.clear(cx));
-                    }
-                }
-                this.credential = id.clone();
-                // A saved password and "no password" exclude each other.
-                this.blank_password &= id.is_none();
-                this.read_login(cx);
-                this.confirm = None;
-            });
-            (chip, on, pick)
-        };
         let ssh = self.kind == Kind::Ssh;
         let rdp = self.kind == Kind::Rdp;
-        let mut items = vec![chip(
-            None,
-            if ssh {
-                tr!("SSH keys / agent").into()
-            } else if rdp {
-                tr!("Type the password").into()
-            } else {
-                tr!("None (type it)").into()
-            },
-            self.credential.is_none(),
-        )];
-        for (id, label) in self.credentials.iter().take(12) {
-            let on = self.credential.as_deref() == Some(id.as_str());
-            items.push(chip(Some(id.clone()), label.clone(), on));
-        }
-        let row = self.choices(Group::SignIn, div().flex().flex_wrap().gap_2(), items, cx);
+        let row = self.login_button(Button::SignIn, cx);
+        let other = self
+            .other_server(cx)
+            .map(|(_, h)| self.other_server_text(&h));
         let missing = self
             .credential
             .as_ref()
@@ -4795,7 +5228,11 @@ impl SessionEditor {
             .flex_col()
             .gap(px(4.0))
             .child(Self::label(tr!("Sign in with")))
-            .child(row.when(ssh && self.ask_sign_in, |d| d.opacity(0.5)))
+            .child(
+                div()
+                    .when(ssh && self.ask_sign_in, |d| d.opacity(0.5))
+                    .child(row),
+            )
             .when(self.takes_password(cx), |d| d.child(self.password_field(cx)))
             .when(ssh, |d| {
                 d.child(self.key_row(cx)).child(self.checkbox(
@@ -4850,6 +5287,31 @@ impl SessionEditor {
                         tr!("System OpenSSH on Windows: the credential's login name is used when Username is empty; ssh asks for the password in the terminal, and stored or remembered passwords aren't used. The built-in SSH engine (Advanced) uses them.")
                     }),
             )
+            .when_some(other, |d, (note, button)| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(div().max_w_full().child(note))
+                        .child(
+                            self.stop(
+                                Button::AllowHost.into(),
+                                Workspace::button(
+                                    "se-allow-host",
+                                    "check",
+                                    button,
+                                    false,
+                                ),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| this.allow_host(window, cx))),
+                        ),
+                )
+            })
             .children(self.password_actions(cx))
             .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
@@ -4994,31 +5456,7 @@ impl SessionEditor {
 
     /// The proxy password: none, or a named credential (its secret is read only while connecting).
     fn proxy_credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let choices = std::iter::once((None, tr!("No password").to_string())).chain(
-            self.credentials
-                .iter()
-                .take(12)
-                .map(|(id, label)| (Some(id.clone()), label.clone())),
-        );
-        let mut items = Vec::new();
-        for (i, (id, label)) in choices.enumerate() {
-            let on = self.proxy_credential == id;
-            items.push((
-                Self::chip(SharedString::from(format!("proxy-cred-{i}")), label, on, cx),
-                on,
-                pick(move |this, _, _| {
-                    this.proxy_credential = id.clone();
-                    this.error = None;
-                    this.confirm = None;
-                }),
-            ));
-        }
-        let row = self.choices(
-            Group::ProxyCred,
-            div().flex().flex_wrap().gap_2(),
-            items,
-            cx,
-        );
+        let row = self.login_button(Button::ProxyCred, cx);
         let missing = self
             .proxy_credential
             .as_ref()
@@ -7099,6 +7537,7 @@ mod tests {
             ports_listed: false,
             via_search: true,
             password: matches!(kind, Kind::Ssh | Kind::Rdp),
+            allow_host: false,
             pw_listed: false,
             pw_fields: false,
             engine_hint: false,
@@ -7152,7 +7591,7 @@ mod tests {
                     f(F::Host),
                     f(F::User),
                     f(F::Port),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Password),
                     f(F::Key),
                     b(B::PickKey),
@@ -7198,7 +7637,7 @@ mod tests {
                 stops(&[
                     f(F::Host),
                     f(F::TelnetPort),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -7219,7 +7658,7 @@ mod tests {
                     g(G::Parity),
                     g(G::StopBits),
                     g(G::Flow),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -7243,7 +7682,7 @@ mod tests {
                     c(C::LegacyGraphics),
                     g(G::Sharp),
                     g(G::KeepAlive),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Password),
                     c(C::Blank),
                     f(F::Name),
@@ -7401,11 +7840,11 @@ mod tests {
                 Stop::Field(F::ProxyHost),
                 Stop::Field(F::ProxyPort),
                 Stop::Field(F::ProxyUser),
-                Stop::Group(G::ProxyCred),
+                Stop::Button(B::ProxyCred),
             ]
         );
         s.builtin = false;
-        assert!(!tab_order(&s).contains(&Stop::Group(G::ProxyCred)));
+        assert!(!tab_order(&s).contains(&Stop::Button(B::ProxyCred)));
         s.proxy = ProxyMode::Command;
         assert_eq!(
             after(&s, Stop::Group(G::ProxyMode)),
@@ -7503,6 +7942,7 @@ mod tests {
                             via_search: bit(1),
                             // With a saved login it shows only for another user.
                             password: !bit(2),
+                            allow_host: bit(0),
                             pw_listed: bit(2),
                             pw_fields: bit(3),
                             engine_hint: bit(4),
@@ -7605,12 +8045,10 @@ mod tests {
                 G::Become,
                 G::KeepAlive,
                 G::Sharp,
-                G::SignIn,
                 G::Env,
                 G::Pages,
                 G::Presets,
                 G::ProxyMode,
-                G::ProxyCred,
                 G::TermType,
                 G::LogMode,
                 G::LogExists,
@@ -7650,6 +8088,9 @@ mod tests {
             [
                 B::Close,
                 B::PortsRefresh,
+                B::SignIn,
+                B::AllowHost,
+                B::ProxyCred,
                 B::PwChange,
                 B::PwForget,
                 B::PwSave,
@@ -7698,7 +8139,7 @@ mod tests {
                 Stop::Field(Field::Folder),
             ]
         );
-        assert!(!o.contains(&Stop::Group(Group::SignIn)));
+        assert!(!o.contains(&Stop::Button(Button::SignIn)));
         assert!(!o.contains(&Stop::Field(Field::Host)));
         assert!(!has_terminal_page(Kind::Web) && !logs(Kind::Web));
     }
@@ -8520,6 +8961,155 @@ mod env_custom_ui_tests {
         assert!(saved(&ed, cx).is_empty(), "all cleared");
     }
 
+    /// "Sign in with" lists every saved login: typing on it opens the list and filters at once, also by the servers a
+    /// login is for. One for other servers is used here only after a click that says so.
+    #[gpui::test]
+    fn a_saved_login_is_found_by_typing_and_allowed_for_a_new_server(cx: &mut TestAppContext) {
+        use myxterm_vault::credentials::{Credential, Kind as Secret};
+        let (ed, cx) = open(cx, None);
+        ed.update_in(cx, |e, _, cx| {
+            // The OS store is never asked here: what it knows is put in the cache.
+            e.read_details = |ids| {
+                for id in &ids {
+                    let n = id.trim_start_matches("pick-");
+                    let mut c = Credential::new(&format!("ops@web{n}"), Secret::Password);
+                    c.id = id.clone();
+                    c.username = Some("ops".into());
+                    c.hosts = vec![format!("web{n}"), format!("db{n}.example")];
+                    crate::vault_io::remember_details(&c);
+                }
+                crate::vault_io::spawn(|| Ok(()))
+            };
+            e.credentials = (0..48)
+                .map(|i| (format!("pick-{i}"), format!("ops@web{i}")))
+                .collect();
+            e.host.update(cx, |h, cx| h.set_text("db47.example", cx));
+        });
+        cx.executor().allow_parking();
+        let list = |cx: &mut VisualTestContext| {
+            ed.read_with(cx, |e, _| e.login_list.as_ref().map(|(_, l, _)| l.clone()))
+        };
+        let highlighted = |cx: &mut VisualTestContext| {
+            let l = list(cx).expect("open");
+            l.read_with(cx, |l, _| l.highlighted().map(|i| i.id.to_string()))
+        };
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("d");
+        cx.run_until_parked();
+        assert!(list(cx).is_some(), "typing opens it");
+        cx.simulate_input("b47");
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if highlighted(cx).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(
+            highlighted(cx).as_deref(),
+            Some("pick-47"),
+            "the last of 48"
+        );
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let state = |cx: &mut VisualTestContext| {
+            ed.read_with(cx, |e, cx| {
+                let other = e.other_server(cx).map(|(_, h)| h);
+                (e.credential.clone(), other, e.shape(cx).allow_host)
+            })
+        };
+        assert_eq!(state(cx), (Some("pick-47".into()), None, false));
+        let button = ed.read_with(cx, |e, cx| e.stop_handle(Button::SignIn.into(), cx));
+        assert!(cx.update(|window, _| button.expect("handle").is_focused(window)));
+        // Another server: said, and offered; the login itself doesn't change.
+        ed.update(cx, |e, cx| {
+            e.host.update(cx, |h, cx| h.set_text("new.example", cx))
+        });
+        cx.run_until_parked();
+        let want = (Some("pick-47".into()), Some("new.example".into()), true);
+        assert_eq!(state(cx), want);
+        // Allowed with a click; a PROD session asks once more. Nothing else gets the login's name.
+        ed.update_in(cx, |e, window, cx| {
+            e.allow_login = |id, host, _| {
+                let mut c = crate::vault_io::cached(id).expect("known");
+                c.hosts.push(host.into());
+                crate::vault_io::remember_details(&c);
+                Ok(())
+            };
+            e.env = Some("PROD".into());
+            let plain = e.other_server_text("new.example").1;
+            e.allow_host(window, cx);
+            assert!(
+                e.allow_armed.is_some() && e.pw_busy.is_none(),
+                "PROD: not on the first click"
+            );
+            assert_ne!(e.other_server_text("new.example").1, plain, "it asks");
+            // Another server in between: it asks again.
+            e.host.update(cx, |h, cx| h.set_text("second.example", cx));
+            assert_eq!(e.other_server_text("second.example").1, plain);
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_none(), "asked for the other one, not for this");
+            e.host.update(cx, |h, cx| h.set_text("new.example", cx));
+            e.allow_host(window, cx);
+            // The session as saved is PROD: switching the chip to None doesn't save the question.
+            (e.env, e.saved_prod) = (None, true);
+            assert!(e.pw_busy.is_none() && !e.allow_confirmed("pick-47", "second.example"));
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_none(), "a double click is one click");
+            let armed = e.allow_armed.as_mut().expect("armed");
+            armed.2 -= ARM_READ;
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_some());
+        });
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if ed.read_with(cx, |e, _| e.pw_busy.is_none()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(state(cx), (Some("pick-47".into()), None, false));
+        let said = ed.read_with(cx, |e, _| e.pw_notice.clone().expect("said"));
+        assert!(said.0.contains("new.example") && !said.1, "{said:?}");
+        // A click into another field while the list is open: the typing goes there.
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert!(list(cx).is_some());
+        let field = ed.read_with(cx, |e, cx| e.user.read(cx).focus_handle(cx));
+        ed.update_in(cx, |e, window, cx| {
+            window.focus(&field, cx);
+            e.close_logins(window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input("web3");
+        assert!(list(cx).is_none(), "it stays closed");
+        let user = ed.read_with(cx, |e, cx| e.text(&e.user, cx));
+        assert!(user.ends_with("web3"), "{user}");
+        assert_eq!(state(cx).0.as_deref(), Some("pick-47"));
+        // Escape changes nothing and leaves the editor open; the first row means no login.
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down escape");
+        cx.run_until_parked();
+        assert!(list(cx).is_none());
+        assert_eq!(state(cx).0.as_deref(), Some("pick-47"));
+        cx.simulate_keystrokes("down pageup pageup pageup pageup pageup pageup pageup enter");
+        cx.run_until_parked();
+        assert_eq!(state(cx), (None, None, false));
+        // RDP through a tunnel: the system's client asks for the password, so there is nothing to allow.
+        ed.update(cx, |e, cx| {
+            (e.kind, e.credential) = (Kind::Rdp, Some("pick-46".into()));
+            assert!(e.login_target(Button::SignIn, cx).is_some());
+            e.tunnel_via = Some("lab-jump".into());
+            assert!(e.login_target(Button::SignIn, cx).is_none() && e.other_server(cx).is_none());
+            // SSH that asks each time sends no saved password, so there is nothing to allow either.
+            (e.kind, e.engine, e.tunnel_via) = (Kind::Ssh, Engine::Builtin, None);
+            assert!(e.other_server(cx).is_some());
+            e.ask_sign_in = true;
+            assert!(e.other_server(cx).is_none());
+        });
+    }
+
     /// Issue #343: Edit session > Bookmark > Icon opens a searchable list from the keyboard; the pick is saved in the
     /// session's look, the keyboard goes back to the button, and "Connection type (default)" clears it again.
     #[gpui::test]
@@ -8774,8 +9364,9 @@ mod env_custom_ui_tests {
         focus(&ed, Stop::Check(Check::Blank), cx);
         space(cx);
         assert_eq!(saved(cx), (true, None));
-        focus(&ed, Stop::Group(Group::SignIn), cx);
-        cx.simulate_keystrokes("right");
+        ed.update_in(cx, |e, window, cx| {
+            e.pick_login(Button::SignIn, Some("c1".into()), window, cx)
+        });
         assert_eq!(saved(cx), (false, Some("c1".into())));
         ed.update(cx, |e, _| e.pw_forget_armed = true);
         focus(&ed, Stop::Check(Check::Blank), cx);

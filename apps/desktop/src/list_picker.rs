@@ -63,6 +63,8 @@ pub struct ListPicker {
     shown: Vec<usize>,
     /// Position in `shown`.
     highlight: Option<usize>,
+    /// The user moved the highlight since the last search: new rows leave it where it is.
+    moved: bool,
     selected: SharedString,
     /// Above the list while something is still loading ("Looking for fixed-width fonts…").
     status: Option<SharedString>,
@@ -161,6 +163,7 @@ impl ListPicker {
             items,
             shown: Vec::new(),
             highlight: None,
+            moved: false,
             selected,
             status: None,
             only_note: None,
@@ -188,8 +191,10 @@ impl ListPicker {
 
     /// Replaces the rows (a scan finished), keeping the search and, when it is still listed, the highlighted row.
     pub fn set_items(&mut self, items: Vec<PickItem>, cx: &mut Context<Self>) {
+        let moved = self.moved;
         let keep = self
             .highlight
+            .filter(|_| moved)
             .and_then(|h| self.shown.get(h))
             .and_then(|&i| self.items.get(i))
             .map(|it| it.id.clone());
@@ -199,6 +204,7 @@ impl ListPicker {
             && let Some(pos) = self.shown.iter().position(|&i| self.items[i].id == id)
         {
             self.highlight = Some(pos);
+            self.moved = true;
         }
         cx.notify();
     }
@@ -212,6 +218,14 @@ impl ListPicker {
     /// Whether the keyboard is in the list (a click elsewhere has taken it by the time the list closes).
     pub fn has_focus(&self, window: &Window, cx: &App) -> bool {
         self.focus.contains_focused(window, cx)
+    }
+
+    /// Starts the search with what was typed on the control the list opens from.
+    pub fn search_for(&mut self, text: &str, cx: &mut Context<Self>) {
+        if let Some(s) = self.search.clone() {
+            s.update(cx, |s, cx| s.set_text(text, cx));
+            self.refilter(cx);
+        }
     }
 
     pub fn set_status(&mut self, status: Option<SharedString>, cx: &mut Context<Self>) {
@@ -293,6 +307,7 @@ impl ListPicker {
         self.removing = None;
         let q = self.query(cx);
         self.shown = filter(&self.items, &q);
+        self.moved = false;
         // The chosen row while nothing is typed; the first match while searching.
         self.highlight = if q.trim().is_empty() {
             self.shown
@@ -346,6 +361,7 @@ impl ListPicker {
                     Some(h) => {
                         self.removing = None;
                         self.highlight = Some(h);
+                        self.moved = true;
                         self.scroll.scroll_to_item(h, ScrollStrategy::Nearest);
                     }
                     None => return,

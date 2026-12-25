@@ -933,8 +933,6 @@ pub struct RdpView {
     /// "Update the saved password": shown instead of Remember while the saved credential is marked refused (the
     /// password was changed on the server). Ticked by default, except on PROD.
     update_saved: bool,
-    /// Saved sessions that use the session's credential (said on the card when more than one).
-    credential_users: usize,
     pending_remember: Option<PendingRemember>,
     /// When this connection's password may be read (see [`PasswordGate`]).
     gate: PasswordGate,
@@ -1247,7 +1245,6 @@ impl RdpView {
             saved,
             remember: false,
             update_saved: refused && update_starts_ticked(prod, credential_users),
-            credential_users,
             pending_remember: None,
             gate: PasswordGate::new(Source::Typed),
             connect_user: String::new(),
@@ -3939,7 +3936,7 @@ impl RdpView {
                     |this, _| this.update_saved = !this.update_saved,
                     cx,
                 ));
-                if let Some(n) = myxterm_vault::remember::shared_text(self.credential_users) {
+                if let Some(n) = myxterm_vault::remember::shared_text(self.sessions_using_it()) {
                     body = body.child(Self::note(
                         tr!(
                             "It is {n}: all of them sign in with the new password.",

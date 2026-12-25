@@ -2404,7 +2404,7 @@ acceptance = '''
 Regression requirements: REG-050
 '''
 wave = 2
-notes = "MobaXterm 26.1 green dots + jump-to-tab. | v0.2: green dot for open sessions; opening an open session focuses its tab (Shift opens another) | 2026-12-13 (issue #259): middle-click on a sidebar row, Hosts card or Hosts list row opens the session in a new tab even when it is open (like Shift+double-click), new tab in front; test workspace::middle_click_ui_tests (real workspace, throw-away profile). Not checked by hand."
+notes = "MobaXterm 26.1 green dots + jump-to-tab. | v0.2: green dot for open sessions; opening an open session focuses its tab (Shift opens another) | 2026-12-13 (issue #259): middle-click on a sidebar row, Hosts card or Hosts list row opens the session in a new tab even when it is open (like Shift+double-click), new tab in front; test workspace::middle_click_ui_tests (real workspace, throw-away profile). Not checked by hand. | 2026-12-23: Settings > Workspaces > \"Open sessions in a new tab\" (open_in_new_tab, off by default): a connected session opens in another tab, an ended one goes on in its own; serial, VNC and web sessions are never open twice at the same time."
 
 [[feature]]
 id = "SESS-105"

@@ -9856,7 +9856,13 @@ impl Workspace {
         let consent = self.forward_consent.clone();
         let agents_on = self.agents_enabled;
         let editor = cx.new(|cx| {
-            let creds = crate::credentials_view::labels();
+            let proxy = |e: &Entry| e.ssh.proxy.as_ref()?.credential.clone();
+            let used = [
+                entry.as_ref().and_then(|e| e.credential.clone()),
+                entry.as_ref().and_then(proxy),
+            ];
+            let used: Vec<&str> = used.iter().flatten().map(String::as_str).collect();
+            let creds = crate::credentials_view::login_labels(&used);
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
             ed.set_tunnel_hosts(ssh_hosts, cx);
             ed.set_app_log(log_settings);
@@ -9864,6 +9870,7 @@ impl Workspace {
             ed.set_rdp_tab(rdp_tab);
             ed.set_agent_notes_allowed(cfg!(feature = "agents") && agents_on);
             ed.set_forward_consent(&consent);
+            ed.read_chosen_logins(cx);
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }

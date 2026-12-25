@@ -86,6 +86,11 @@ impl Credential {
         scope_allows(&self.hosts, host)
     }
 
+    /// Why the vault would not release it for `to` ([`CredentialStore::release_to`] uses the same rules).
+    pub fn refusal(&self, to: &Destination<'_>) -> Option<Refusal> {
+        refusal(&self.hosts, self.allow_unencrypted, to)
+    }
+
     /// Whether the store would take this credential (its id is still to be given).
     pub fn storable(&self) -> bool {
         let mut c = self.clone();
@@ -218,6 +223,35 @@ pub struct Destination<'a> {
     /// credential, or the "Send saved password" command. Without it an imported password that no server has accepted
     /// stays here (VAULT-103).
     pub confirmed: bool,
+}
+
+/// Which rule keeps a credential from a [`Destination`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refusal {
+    /// Its scope doesn't name the host.
+    Host,
+    /// Any host is not enough for a PROD session.
+    AnyHostToProd,
+    /// It may not be sent unencrypted, or not there.
+    Unencrypted,
+    /// The host must be listed exactly.
+    NotExact,
+}
+
+fn refusal(hosts: &[String], allow_unencrypted: bool, to: &Destination<'_>) -> Option<Refusal> {
+    let host = to.host;
+    if !scope_allows(hosts, host) {
+        return Some(Refusal::Host);
+    }
+    let named = |p: &String| !wildcard_only(p) && host_matches(p, host);
+    if to.prod && !hosts.iter().any(named) {
+        return Some(Refusal::AnyHostToProd);
+    }
+    let exact = hosts.iter().any(|p| exact_pattern(p, host));
+    if !to.encrypted && (to.prod || !allow_unencrypted || !exact) {
+        return Some(Refusal::Unencrypted);
+    }
+    (to.exact_scope && !exact).then_some(Refusal::NotExact)
 }
 
 impl<'a> Destination<'a> {
@@ -372,6 +406,11 @@ fn valid_pattern(p: &str) -> bool {
             b.is_ascii_alphanumeric()
                 || matches!(b, b'.' | b'-' | b'_' | b':' | b'[' | b']' | b'%' | b'*')
         })
+}
+
+/// Whether `host` names one host and can be the scope of a credential.
+pub fn is_exact_host(host: &str) -> bool {
+    !host.contains('*') && valid_pattern(host)
 }
 
 fn scope_allows(hosts: &[String], host: &str) -> bool {
@@ -1014,32 +1053,27 @@ impl<S: SecretStore> CredentialStore<S> {
         if entry.imported.is_some() && !to.confirmed {
             return Err(Error::NotAccepted(id.to_string()));
         }
-        if !scope_allows(&rec.hosts, host) {
-            return Err(Error::HostNotAllowed {
-                id: id.to_string(),
-                host: host.to_string(),
-            });
-        }
-        let exact = rec.hosts.iter().any(|p| exact_pattern(p, host));
-        if to.prod
-            && !rec
-                .hosts
-                .iter()
-                .any(|p| !wildcard_only(p) && host_matches(p, host))
-        {
-            return Err(Error::AnyHostToProd(id.to_string()));
-        }
-        if !to.encrypted && (to.prod || !rec.allow_unencrypted || !exact) {
-            return Err(Error::Unencrypted {
-                id: id.to_string(),
-                prod: to.prod,
-            });
-        }
-        if to.exact_scope && !exact {
-            return Err(Error::ScopeNotExact {
-                id: id.to_string(),
-                host: host.to_string(),
-            });
+        match refusal(&rec.hosts, rec.allow_unencrypted, to) {
+            None => {}
+            Some(Refusal::Host) => {
+                return Err(Error::HostNotAllowed {
+                    id: id.to_string(),
+                    host: host.to_string(),
+                });
+            }
+            Some(Refusal::AnyHostToProd) => return Err(Error::AnyHostToProd(id.to_string())),
+            Some(Refusal::Unencrypted) => {
+                return Err(Error::Unencrypted {
+                    id: id.to_string(),
+                    prod: to.prod,
+                });
+            }
+            Some(Refusal::NotExact) => {
+                return Err(Error::ScopeNotExact {
+                    id: id.to_string(),
+                    host: host.to_string(),
+                });
+            }
         }
         let executable = match &rec.source {
             Some(src) => {
