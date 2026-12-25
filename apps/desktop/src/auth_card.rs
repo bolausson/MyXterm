@@ -290,8 +290,8 @@ impl RememberChoices {
             .unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)
     }
 
-    /// How an "Update the saved password" card for `hop` starts: as the user left it, else `ticked` (the broker's
-    /// default: ticked, except on PROD).
+    /// How an "Update the saved password" card for `hop` starts: as the user left it, else `ticked` (the default:
+    /// ticked, except on PROD and for a credential other sessions use, too).
     fn start_update(&self, hop: Option<&HopLabel>, ticked: bool) -> bool {
         self.recorded(hop).unwrap_or(ticked)
     }
@@ -550,10 +550,11 @@ impl AuthPane {
         let (remember, shared) = match &card.remember {
             RememberOffer::Update {
                 credential, ticked, ..
-            } => (
-                self.choices.start_update(card_hop(&card), *ticked),
-                crate::vault_io::sessions_using(credential),
-            ),
+            } => {
+                let shared = crate::vault_io::sessions_using(credential);
+                let ticked = myxterm_vault::remember::update_ticked_shared(*ticked, shared);
+                (self.choices.start_update(card_hop(&card), ticked), shared)
+            }
             _ => (remember, 0),
         };
         self.last_activity = std::time::Instant::now();
@@ -2186,8 +2187,10 @@ mod tests {
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
         assert!(code.contains(".unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)"));
         assert!(code.contains("let remember = self.choices.start(card_hop(&card));"));
-        // "Update the saved password" starts as the broker says (ticked except on PROD), or as the user left it.
-        assert!(code.contains("self.choices.start_update(card_hop(&card), *ticked)"));
+        // "Update the saved password" starts as the broker says (ticked except on PROD), but unticked for a credential
+        // other sessions use, too; or as the user left it.
+        assert!(code.contains("remember::update_ticked_shared(*ticked, shared)"));
+        assert!(code.contains("self.choices.start_update(card_hop(&card), ticked)"));
         assert_eq!(
             code.matches("answer(Answer::").count(),
             3,

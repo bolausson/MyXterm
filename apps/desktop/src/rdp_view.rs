@@ -1128,7 +1128,19 @@ pub fn tab_title<'a>(
     }
 }
 
+/// How the "Update the saved password" box starts after the server refused it.
+fn update_starts_ticked(prod: bool, sessions: usize) -> bool {
+    use myxterm_vault::remember::{update_ticked, update_ticked_shared};
+    update_ticked_shared(update_ticked(prod), sessions)
+}
+
 impl RdpView {
+    /// Saved sessions that use this one's credential now.
+    fn sessions_using_it(&self) -> usize {
+        let id = self.credential.as_ref().map(|c| c.0.as_str());
+        id.map_or(0, crate::vault_io::sessions_using)
+    }
+
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
@@ -1234,7 +1246,7 @@ impl RdpView {
             blank: saved && entry.has_no_password(),
             saved,
             remember: false,
-            update_saved: refused && myxterm_vault::remember::update_ticked(prod),
+            update_saved: refused && update_starts_ticked(prod, credential_users),
             credential_users,
             pending_remember: None,
             gate: PasswordGate::new(Source::Typed),
@@ -2378,7 +2390,7 @@ impl RdpView {
         // A credential refused by a server in this run (maybe in another tab) is never released: type the new one.
         if self.use_credential && self.refused_credential().is_some() {
             self.use_credential = false;
-            self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+            self.update_saved = update_starts_ticked(self.prod, self.sessions_using_it());
             // The card now says it was refused and shows the password field.
             self.focus_field = true;
             cx.notify();
@@ -2855,7 +2867,7 @@ impl RdpView {
         {
             crate::ssh_tab::mark_rejected(id);
             self.use_credential = false;
-            self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+            self.update_saved = update_starts_ticked(self.prod, self.sessions_using_it());
             let note = tr!(
                 "The server rejected the saved credential “{label}”: it won't be used again until it is updated. Reconnect and type the new password: the card offers to update the saved one.",
                 label = label
