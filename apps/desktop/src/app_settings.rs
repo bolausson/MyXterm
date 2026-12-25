@@ -311,6 +311,16 @@ pub struct Settings {
     /// The Sessions sidebar is on the right of the window (issue #448).
     #[serde(default)]
     pub sidebar_right: bool,
+    /// AUTO-001: View > Quick commands, and the set whose buttons are shown.
+    #[serde(default)]
+    pub quick_commands: bool,
+    #[serde(default)]
+    pub quick_set: String,
+    /// AUTO-102: View > Send text, and where the line goes.
+    #[serde(default)]
+    pub send_text: bool,
+    #[serde(default)]
+    pub send_to: myxterm_sessions::quick::To,
     /// Keyword highlighting of terminal output (TERM-015): errors, warnings, state changes, quiet timestamps.
     #[serde(default = "yes")]
     pub highlight_output: bool,
@@ -734,6 +744,10 @@ impl Default for Settings {
             monitor_hosts: Vec::new(),
             monitor_prod: true,
             sidebar_right: false,
+            quick_commands: false,
+            quick_set: String::new(),
+            send_text: false,
+            send_to: Default::default(),
             highlight_output: true,
             highlight_rich: false,
             recent: Vec::new(),

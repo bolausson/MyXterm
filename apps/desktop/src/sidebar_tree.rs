@@ -105,6 +105,10 @@ pub(super) enum ConfirmAction {
     PickImport(ImportSource, Option<std::path::PathBuf>),
     /// After an import: copy by selecting, paste with a right click, as that program does.
     MouseHabits,
+    /// Send a text to sessions, PROD ones among them; the second choice leaves those out (`quick_bar`).
+    SendText(Box<quick_bar::Waiting>),
+    /// Delete a set of quick commands, or one command of it.
+    DeleteQuick(String, Option<Box<myxterm_sessions::quick::Command>>),
 }
 
 /// A tree confirmation (R1 §1.5 / F7): default focus on Cancel; Enter on Cancel never acts.
@@ -161,6 +165,8 @@ pub(super) struct TreeState {
     pub cursor: Option<Key>,
     pub imported_gen: u64,
     pub confirm: Option<Confirm>,
+    /// What had the main window's keyboard before the question.
+    pub confirm_ret: Option<FocusHandle>,
     /// The English title and lines of `confirm` when its words include a translation no native reader reviewed yet
     /// (review M7); the sheet shows them under the draft. `None` in English and for a reviewed translation.
     pub confirm_original: Option<(String, Vec<String>)>,
@@ -225,6 +231,7 @@ impl TreeState {
             cursor: None,
             imported_gen: 0,
             confirm: None,
+            confirm_ret: None,
             confirm_original: None,
             confirm_focus: cx.focus_handle(),
             edit: None,
@@ -978,12 +985,17 @@ impl Workspace {
     pub(super) fn ask(&mut self, confirm: Confirm, window: &mut Window, cx: &mut Context<Self>) {
         // Issue #342 (Fable R-1): only the main window draws the sheet.
         if self.asked_elsewhere(window) {
-            self.in_main(cx, move |ws, window, cx| ws.ask(confirm, window, cx));
+            self.in_main(cx, move |ws, window, cx| {
+                // Also when a box is open there already (`raise_main_for_sheet` sees no change then).
+                window.activate_window();
+                ws.ask(confirm, window, cx)
+            });
             return;
         }
         self.menu = None;
         self.tree.confirm = Some(confirm);
         self.tree.confirm_original = None;
+        self.tree.confirm_ret = window.focused(cx);
         window.focus(&self.tree.confirm_focus, cx);
         cx.notify();
     }
@@ -1022,6 +1034,9 @@ impl Workspace {
             return;
         };
         window.focus(&self.tree.focus, cx);
+        if let ConfirmAction::SendText(w) = c.action {
+            return self.send_answered(*w, answer, window, cx);
+        }
         if answer == Stop::Alt {
             match c.action {
                 ConfirmAction::OpenSplit {
@@ -1032,7 +1047,9 @@ impl Workspace {
                 } => self.open_split_now(&terminals, &desktops, shared, false, window, cx),
                 ConfirmAction::Import(p) => self.import_next_encoding(*p, window, cx),
                 ConfirmAction::PickImport(source, _) => self.pick_import(source, cx),
-                ConfirmAction::OpenAll(_)
+                ConfirmAction::SendText(_)
+                | ConfirmAction::DeleteQuick(..)
+                | ConfirmAction::OpenAll(_)
                 | ConfirmAction::DeleteWorkspace(_)
                 | ConfirmAction::MouseHabits
                 | ConfirmAction::Delete { .. } => {}
@@ -1052,6 +1069,11 @@ impl Workspace {
                 ConfirmAction::PickImport(source, None) => self.pick_import(source, cx),
                 ConfirmAction::PickImport(source, Some(path)) => self.read_import(source, path, cx),
                 ConfirmAction::MouseHabits => self.use_mouse_habits(cx),
+                ConfirmAction::DeleteQuick(set, command) => {
+                    self.delete_quick(&set, command.as_deref(), cx)
+                }
+                // Answered above.
+                ConfirmAction::SendText(_) => {}
             }
         }
         cx.notify();
@@ -1201,8 +1223,11 @@ impl Workspace {
                                         .debug_selector(|| "tree-confirm-alt".into())
                                         .when(at == Stop::Alt, |d| d.shadow(theme::focus_ring()))
                                         .on_click(
-                                            cx.listener(|ws, _, window, cx| {
-                                                ws.close_confirm(Stop::Alt, window, cx)
+                                            cx.listener(|ws, ev: &gpui::ClickEvent, window, cx| {
+                                                // The second half of a double click that opened the question.
+                                                if ev.click_count() < 2 {
+                                                    ws.close_confirm(Stop::Alt, window, cx)
+                                                }
                                             }),
                                         ),
                                     )
@@ -1221,8 +1246,10 @@ impl Workspace {
                                     .debug_selector(|| "tree-confirm-ok".into())
                                     .when(at == Stop::Confirm, |d| d.shadow(theme::focus_ring()))
                                     .on_click(cx.listener(
-                                        |ws, _, window, cx| {
-                                            ws.close_confirm(Stop::Confirm, window, cx)
+                                        |ws, ev: &gpui::ClickEvent, window, cx| {
+                                            if ev.click_count() < 2 {
+                                                ws.close_confirm(Stop::Confirm, window, cx)
+                                            }
                                         },
                                     )),
                                 ),

@@ -208,6 +208,8 @@ pub struct TextInput {
     mono: bool,
     max_len: usize,
     first_line_paste: bool,
+    /// A paste is written with escapes (`\n`), as a quick command has it.
+    escaped_paste: bool,
     /// No box of its own: the caller draws the field (search fields with an icon and a clear button).
     bare: bool,
     /// Text size in px (13 everywhere except the palette's 15 px input row, R3 P2).
@@ -351,6 +353,8 @@ impl TextInput {
             let text = if self.first_line_paste {
                 // A paste can never smuggle a second line (UI_SPEC §15 paste-to-connect).
                 text.lines().next().unwrap_or("").trim().to_string()
+            } else if self.escaped_paste {
+                myxterm_sessions::quick::escaped(&text)
             } else {
                 text.replace('\n', " ")
             };
@@ -1113,6 +1117,7 @@ impl TextInput {
             mono: false,
             max_len: 1024,
             first_line_paste: false,
+            escaped_paste: false,
             bare: false,
             text_px: size::UI_TEXT,
             ring: false,
@@ -1182,6 +1187,11 @@ impl TextInput {
     pub fn first_line_paste(mut self) -> Self {
         self.first_line_paste = true;
         self
+    }
+
+    /// Pasted lines stay lines, written with escapes.
+    pub fn set_escaped_paste(&mut self) {
+        self.escaped_paste = true;
     }
 
     pub fn max_len(mut self, n: usize) -> Self {

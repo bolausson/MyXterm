@@ -15,6 +15,7 @@ pub mod look;
 pub mod moba_saved;
 pub mod mobaxterm;
 pub mod putty;
+pub mod quick;
 pub mod securecrt;
 pub mod ssh_config;
 pub mod web;

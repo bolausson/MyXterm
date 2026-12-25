@@ -45,6 +45,8 @@ pub(crate) struct Toast {
     pub lasting: bool,
     /// Its time is over, but nobody was at the window: it starts again when the window is used.
     pub unseen: bool,
+    /// Something was not done: it looks like that, and stays longer.
+    pub warn: bool,
 }
 
 /// An action a toast can offer.
@@ -159,6 +161,25 @@ impl Workspace {
         self.push_toast_with(text, None, cx);
     }
 
+    /// A notification that something was not done, in every window.
+    pub(crate) fn push_warning(&mut self, text: String, cx: &mut Context<Self>) {
+        self.toast_seq += 1;
+        let id = self.toast_seq;
+        self.toasts.push(Toast {
+            id,
+            text,
+            actions: Vec::new(),
+            update: None,
+            disclosure: false,
+            lasting: false,
+            unseen: false,
+            warn: true,
+        });
+        self.trim_toasts();
+        Self::expire_toast(id, ACTION_TTL, cx);
+        cx.notify();
+    }
+
     pub(crate) fn push_toast_with(
         &mut self,
         text: String,
@@ -175,6 +196,7 @@ impl Workspace {
             disclosure: false,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         let ttl = if action.is_some() {
@@ -207,6 +229,7 @@ impl Workspace {
             disclosure: false,
             lasting: true,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         cx.notify();
@@ -235,6 +258,7 @@ impl Workspace {
             disclosure: false,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         self.update_toast_clock(cx);
@@ -257,6 +281,7 @@ impl Workspace {
             disclosure: true,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         cx.notify();
@@ -453,7 +478,9 @@ impl Workspace {
             .debug_selector(|| "toasts".into())
             .right(px(16.0 + room))
             .when_some(top, |d, t| d.top(t))
-            .when(top.is_none(), |d| d.bottom(px(size::STATUS_BAR + 12.0)))
+            .when(top.is_none(), |d| {
+                d.bottom(px(size::STATUS_BAR + self.quick.height() + 12.0))
+            })
             .flex()
             .flex_col()
             .gap_2()
@@ -501,6 +528,7 @@ impl Workspace {
                 Some(u) if u.sticky => icon("lock", 14.0, color::WARN),
                 Some(_) => icon("arrow-down", 14.0, color::ACCENT),
                 None if t.disclosure => icon("info", 14.0, color::ACCENT),
+                None if t.warn => icon("warning", 14.0, color::WARN),
                 None => icon("status-ok", 14.0, color::OK),
             };
             let text = crate::select_text::select_text(toast_region(id), 0, t.text.clone());

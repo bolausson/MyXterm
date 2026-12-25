@@ -580,7 +580,8 @@ impl Workspace {
             || self.tree.confirm.is_some()
             || self.tree.picker.is_some()
             || self.tree.icon_pick.is_some()
-            || self.tree.edit.is_some();
+            || self.tree.edit.is_some()
+            || self.quick.sheet_open();
         if open && !self.main_sheet_open && self.strips.len() > self.main_strips().end {
             let main = self.main;
             if cx.active_window().is_some_and(|w| w != main) {
@@ -639,6 +640,7 @@ impl Workspace {
             .capture_key_up(|_, _, cx| crate::select_text::key_up(cx))
             .key_context(self.key_context(s));
         let edges = self.csd_resize_edges(window);
+        let bottom = self.quick_rows(s, window, cx);
         Self::bind_actions(root, cx)
             .child(self.tab_bar(s, window, cx))
             .child(
@@ -659,8 +661,10 @@ impl Workspace {
                         )
                     }),
             )
+            .children(bottom)
             .child(self.status_bar(window, cx))
             .children(edges)
+            .children(self.bar_menu_box(win, window, cx))
             .when_some(self.history_sheet_in(win), |d, h| d.child(h))
             .when_some(self.snippet_sheet_in(win), |d, h| d.child(h))
             .when(self.sheet_win == win, |d| d.children(self.close_box(cx)))

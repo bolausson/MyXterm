@@ -1521,7 +1521,7 @@ acceptance = '''
 3. Text that looks like a password is not saved without a warning.
 4. A snippets file that is damaged or from a newer version is never written over.
 '''
-notes = "2026-12-25: crates/snippets (snippets.toml, variables) and the Snippets side of the panel under the session tree, its two sheets and the rows in the command box (apps/desktop/src/sidebar_snippets.rs, snippet_sheet.rs). Not done: macros (recorded keys), prompt detection, folders, snippets per session, several lines for Run on hosts. Not tried by hand; Windows and Linux builds are not verified."
+notes = "2026-12-25: crates/snippets (snippets.toml, variables) and the Snippets side of the panel under the session tree, its two sheets and the rows in the command box (apps/desktop/src/sidebar_snippets.rs, snippet_sheet.rs). Not done: macros (recorded keys), prompt detection, folders, snippets per session, several lines for Run on hosts. Not tried by hand; Windows and Linux builds are not verified. | 2026-12-25: quick commands. View > Quick commands shows a row of buttons above the status bar, in sets (quick_commands.toml): a text with Enter where it is written, a text file, one of the app's commands or a program; PROD and administrator sessions get a text only after a question."
 
 [[feature]]
 id = "AUTO-002"
@@ -2745,9 +2745,14 @@ id = "AUTO-102"
 name = "Compose box: explicitly opened tool for drafting multi-line input, sent via paste guard or Run-on-N; never in the keystroke path"
 area = "automation"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. View > Send text shows or hides a line above the status bar; off at first, remembered. Enter sends the line and Enter to the chosen destination and keeps the keyboard; Up and Down bring back earlier lines, Escape goes back to the terminal. [all]
+2. The destination says where the text goes and to how many sessions; PROD among them is marked. The question and exceptions of AUTO-001 apply. [all]
+'''
+notes = "2026-12-24, first part: View > Send text shows a line above the status bar (off at first). Enter sends it, with Enter, to the chosen destination: the current session, all in this window, all windows, the visible ones, the connected ones. The same question and exceptions as for quick commands. Up and Down bring back earlier lines (kept while MyXterm runs). Missing: several lines."
 
 [[feature]]
 id = "API-102"

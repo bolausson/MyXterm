@@ -78,6 +78,7 @@ mod password_change;
 mod paste_guard;
 mod platform;
 mod preview_view;
+mod quick_editor;
 mod rdp_files;
 mod rdp_view;
 mod reconnect;
@@ -152,6 +153,8 @@ actions!(
         NarrowSidebar,
         SortTopLevel,
         ToggleSessionDetails,
+        ToggleQuickCommands,
+        ToggleSendText,
         ToggleFiles,
         ToggleFilesAuto,
         ToggleHistoryPanel,

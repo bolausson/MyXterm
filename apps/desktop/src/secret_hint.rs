@@ -2,7 +2,7 @@
 //! lines; a missed secret stays in memory only. Pure functions: no I/O, no allocation beyond lowercasing.
 
 /// Words that make the text before the typed part a secret prompt (`Password:`, `Token: `, `Enter PIN`).
-const PROMPT_WORDS: [&str; 9] = [
+const PROMPT_WORDS: [&str; 17] = [
     "password",
     "passwd",
     "passphrase",
@@ -12,6 +12,15 @@ const PROMPT_WORDS: [&str; 9] = [
     "pin",
     "otp",
     "code",
+    // As servers ask in the languages MyXterm has, and in some more.
+    "passwort",
+    "kennwort",
+    "passe",
+    "contrase\u{f1}a",
+    "senha",
+    "l\u{f6}senord",
+    "\u{43f}\u{430}\u{440}\u{43e}\u{43b}\u{44c}",
+    "\u{5bc6}\u{7801}",
 ];
 
 /// True when `prompt` (the text on the row before what the user typed) asks for something secret. Only the last 80

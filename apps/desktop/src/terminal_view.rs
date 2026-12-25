@@ -2683,6 +2683,53 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// Whether text from the rows at the bottom may go in: the pane takes input, no paste waits for its answer, and
+    /// it isn't at a password prompt (a command typed there is lost, or ends up in a log as a wrong password).
+    pub(crate) fn takes_sent_text(&self, cx: &App) -> bool {
+        let at_secret = || {
+            let line = self
+                .session
+                .line_before_cursor(crate::cmd_history::MAX_LINE);
+            // A question ends in a colon; a shell prompt with "code" or "keys" in its folder doesn't.
+            line.is_some_and(|l| {
+                l.text.trim_end().ends_with([':', '\u{ff1a}'])
+                    && crate::secret_hint::prompt_is_secret(&l.text)
+            })
+        };
+        self.can_take_input(cx) && self.pending_paste.is_none() && !at_secret()
+    }
+
+    /// Types `text` as the keyboard would: a carriage return is Enter. `false`: nothing was sent.
+    pub(crate) fn type_text(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        if !self.takes_sent_text(cx) {
+            return false;
+        }
+        self.settle_type_ahead(cx);
+        self.session.scroll_to_bottom();
+        self.line_buf.poison();
+        self.session.write(text.as_bytes().to_vec());
+        if text.ends_with('\r') {
+            // The line is over: the next one is the user's own again.
+            let _ = self.line_buf.feed(b"\r", || None);
+            cx.emit(TerminalEvent::Submitted);
+        }
+        cx.notify();
+        true
+    }
+
+    /// Pastes the text of a file. Whoever sends it has asked about PROD already (`Workspace::send_to`).
+    pub(crate) fn put_text(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        if !self.takes_sent_text(cx) {
+            return false;
+        }
+        self.settle_type_ahead(cx);
+        self.session.scroll_to_bottom();
+        self.line_buf.poison();
+        self.session.paste(text);
+        cx.notify();
+        true
+    }
+
     /// A paste mirrored from another pane (multi-input), confirmed there by that pane's rules. A PROD or ADMIN pane
     /// asks again for anything its own guard would ask for (BUG-021, issue #360): a plain source never asks for one
     /// line ending in Enter.

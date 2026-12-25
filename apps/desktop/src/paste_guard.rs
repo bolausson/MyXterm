@@ -493,8 +493,8 @@ mod tests {
         );
         assert_eq!(
             code.matches("session.paste(").count(),
-            3,
-            "send_paste, pasted, mirrored Enter"
+            4,
+            "send_paste, pasted, mirrored Enter, and a quick command's file (asked about in `send_to`)"
         );
         assert_eq!(
             code.matches("self.pasted(").count(),

@@ -373,7 +373,11 @@ impl Workspace {
     fn updates_restart_request(&mut self, cx: &mut Context<Self>) {
         let live: usize = (0..self.tabs.len()).map(|i| self.live_panes(i, cx).0).sum();
         let work = self.quit_work(cx);
-        if !crate::updates::restart_asks(live, self.editor.is_some(), &work) {
+        if !crate::updates::restart_asks(
+            live,
+            self.editor.is_some() || self.quick.sheet_open(),
+            &work,
+        ) {
             self.upd.restart_after = true;
             quit_app(cx);
             return;
@@ -1375,7 +1379,7 @@ impl Workspace {
         let text = crate::close_sheet::sheet(&crate::close_sheet::Scope::Quit, &live);
         // BUG-064: tunnels, transfers and file operations stop too; the sheet says so.
         let work = self.quit_work(cx).phrase();
-        let unsaved = self.editor.is_some();
+        let unsaved = self.editor.is_some() || self.quick.sheet_open();
         let revert = sheet.mode == SheetMode::Revert;
         let quit_label = if revert {
             tr!(button, "Revert when I quit")

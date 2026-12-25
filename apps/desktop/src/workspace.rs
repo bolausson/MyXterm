@@ -61,6 +61,8 @@ mod import_view;
 mod pane_move;
 #[path = "pane_split.rs"]
 mod pane_split;
+#[path = "quick_bar.rs"]
+pub(crate) mod quick_bar;
 #[path = "session_details.rs"]
 mod session_details;
 #[path = "settings_page.rs"]
@@ -969,6 +971,8 @@ pub struct Workspace {
     sidebar_drag: bool,
     /// The open session window came from there: closed, the keyboard goes back to the list.
     editor_from_details: bool,
+    /// Quick commands and the line that sends text (AUTO-001, AUTO-102).
+    quick: quick_bar::QuickBars,
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
@@ -1435,6 +1439,7 @@ impl Workspace {
             ),
             sidebar_drag: false,
             editor_from_details: false,
+            quick: quick_bar::QuickBars::new(&settings),
             files_open: false,
             files_auto: settings.files_auto_open,
             forward_owner: Default::default(),
@@ -4775,6 +4780,7 @@ impl Workspace {
         if self.menu.as_ref().is_some_and(|m| m.win == here) {
             self.menu = None;
         }
+        self.quick.drop_menu(here);
         // The Add grant sheet belongs to the AI agents page: leaving the page closes it, so nothing typed can reach a
         // tab behind its scrim (step-3d-2 review S5). The page lives in the main window only (issue #342): a tab
         // switch in a detached window leaves it as it is.
@@ -7708,6 +7714,12 @@ impl Workspace {
             .on_action(
                 cx.listener(|ws, _: &ToggleSessionDetails, _, cx| ws.toggle_session_details(cx)),
             )
+            .on_action(
+                cx.listener(|ws, _: &ToggleQuickCommands, _, cx| ws.toggle_quick_commands(cx)),
+            )
+            .on_action(
+                cx.listener(|ws, _: &ToggleSendText, window, cx| ws.toggle_send_text(window, cx)),
+            )
             .on_action(cx.listener(|ws, _: &ToggleFiles, window, cx| {
                 let s = ws.strip_in(window);
                 let open = !ws.dock_visible(s, cx);
@@ -7890,6 +7902,7 @@ impl Render for Workspace {
         let peek = (!self.bar_pinned && self.bar_peek)
             .then(|| self.command_bar(true, window, cx).into_any_element());
         let edges = self.csd_resize_edges(window);
+        let bottom = self.quick_rows(strip, window, cx);
         // Every overlay drawn above the tab content this frame, in drawing order: one list is both what is drawn and
         // what an agent card counts as covering it (MCP-001 3c recheck, review S3), so a new sheet can't be drawn
         // without being counted. The peeking command bar is an overlay too. Issue #342: only this (the main)
@@ -7923,8 +7936,11 @@ impl Render for Workspace {
                 .map(IntoElement::into_any_element),
         );
         overlays.extend(self.updates_sheet(cx).map(IntoElement::into_any_element));
-        overlays.extend(self.tree_confirm_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.name_sheet_box(cx).map(IntoElement::into_any_element));
+        overlays.extend(self.quick_sheet(cx));
+        // Above them: a question can come from another window while one of them is open.
+        overlays.extend(self.tree_confirm_box(cx).map(IntoElement::into_any_element));
+        overlays.extend(self.bar_menu_box(strips::WinId::MAIN, window, cx));
         overlays.extend(self.move_picker_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.icon_picker_box().map(IntoElement::into_any_element));
         overlays.extend(crate::select_text::menu_box(Some(&self.focus), window, cx));
@@ -7992,6 +8008,7 @@ impl Render for Workspace {
                             .children(self.restore_bar(cx))
                             .children(single)
                             .children(groups)
+                            .children(bottom)
                             .child(self.status_bar(window, cx)),
                     )
                     // Last, so its zone is above the tree and the terminal.
@@ -9902,6 +9919,7 @@ impl Workspace {
         // Banners are warnings only; confirmations are toasts (typed at the call site, DES-007 R2).
         let warn = true;
         div()
+            .debug_selector(move || if data { "data-bar" } else { "banner-bar" }.into())
             // The data notice wraps (it names a file to look at); other banners are one line.
             .map(|d| {
                 if data {
@@ -10238,6 +10256,10 @@ impl Workspace {
             side_panel: self.history.side.setting().to_owned(),
             monitor_hosts: self.monitor_hosts.clone(),
             monitor_prod: self.monitor_prod,
+            quick_commands: self.quick.commands_open,
+            quick_set: self.quick.set.clone(),
+            send_text: self.quick.send_open,
+            send_to: self.quick.to,
             home_list: self.home_list,
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
@@ -10381,6 +10403,8 @@ impl Workspace {
         match id {
             "a-sidebar" => self.sidebar_open,
             "a-details" => self.side_shown(sidebar_history::Side::Details),
+            "a-quick" => self.quick.commands_open,
+            "a-send-text" => self.quick.send_open,
             "a-files" => self.dock_visible(s, cx),
             "a-files-auto" => self.files_auto,
             "a-history-panel" => self.history.on && self.sidebar_open,
