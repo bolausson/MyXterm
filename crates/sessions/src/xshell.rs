@@ -41,11 +41,13 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The keys kept from a session file, as `section/key` in lower case. Forward rules are matched by [`wanted`].
-const WANTED: [&str; 15] = [
+const WANTED: [&str; 17] = [
     "connection/protocol",
     "connection/host",
     "connection/port",
     "connection/description",
+    "connection/usecustomicon",
+    "connection/customicon",
     "connection:authentication/username",
     "connection:authentication/userkey",
     "connection:authentication/authmethodlist",
@@ -103,7 +105,28 @@ pub fn parse_dir(dir: &Path) -> Result<Import, ImportError> {
             "no .xsh files in {place}; choose Xshell's Sessions folder"
         )));
     }
+    let icons = icons_beside(&root);
+    b.find_icons(|file| find_icon(file, icons.as_deref()));
     Ok(b.finish())
+}
+
+/// Xshell's folder for pictures, of the data folder that `session` is in.
+fn icons_beside(session: &Path) -> Option<PathBuf> {
+    Some(enclosing_sessions(session)?.parent()?.join("Icons"))
+}
+
+/// The picture of an own icon: Xshell notes its full path. Only a path on a drive is followed, never one to another
+/// computer; else (sessions copied from there) a file of that name in Xshell's `Icons` folder counts.
+fn find_icon(noted: &Path, icons: Option<&Path>) -> Option<PathBuf> {
+    let text = noted.to_str()?;
+    let on_drive =
+        matches!(text.as_bytes(), [d, b':', b'\\' | b'/', ..] if d.is_ascii_alphabetic());
+    if cfg!(windows) && on_drive && noted.is_file() {
+        return Some(noted.to_path_buf());
+    }
+    let name = text.rsplit(['\\', '/', ':']).next().unwrap_or_default();
+    let beside = icons?.join(name);
+    (!matches!(name, "" | "." | "..") && beside.is_file()).then_some(beside)
 }
 
 /// Reads one `.xsh` file. It gets the place and the id that an import of the whole folder gives it. Blocking.
@@ -124,7 +147,12 @@ pub fn parse_file(file: &Path) -> Result<Import, ImportError> {
     }
     let name = file.file_stem().unwrap_or_default().to_string_lossy();
     let folder = file.parent().map(place_in_tree).unwrap_or_default();
-    Ok(parse_session(&folder, &name, &text))
+    let mut b = Builder::default();
+    if b.admit() {
+        session(&mut b, &folder, &name, &text);
+    }
+    b.find_icons(|icon| find_icon(icon, icons_beside(file).as_deref()));
+    Ok(b.finish())
 }
 
 fn is_export(file: &Path) -> bool {
@@ -409,6 +437,9 @@ fn session(b: &mut Builder, folder: &[String], name: &str, text: &str) {
         return;
     };
 
+    if on("connection/usecustomicon") && !get("connection/customicon").is_empty() {
+        b.icon(&id, get("connection/customicon"));
+    }
     if kind == Kind::Telnet {
         // MyXterm's Telnet sends no password by itself.
         if secret {
@@ -954,6 +985,54 @@ mod tests {
             assert_eq!(imp.entries[0].ssh.keepalive_secs, None, "{n}");
             assert!(imp.unsupported_fields[0].starts_with("keepalive"), "{n}");
         }
+    }
+
+    #[test]
+    fn an_own_icon_comes_along_if_its_picture_is_here() {
+        let d = tmpdir("icons");
+        let root = d.join("Xshell/Sessions");
+        std::fs::create_dir_all(root.join("Lab")).unwrap();
+        std::fs::create_dir_all(d.join("Xshell/Icons")).unwrap();
+        std::fs::write(d.join("Xshell/Icons/box.png"), "x").unwrap();
+        let elsewhere = d.join("other.ico");
+        std::fs::write(&elsewhere, "x").unwrap();
+        let put = |name: &str, on: u8, icon: &str| {
+            let lines = format!("[CONNECTION]\r\nUseCustomIcon={on}\r\nCustomIcon={icon}\r\n");
+            std::fs::write(root.join(name), utf16(&xsh(&lines))).unwrap();
+        };
+        put("off.xsh", 0, r"C:\Icons\box.png");
+        put("Lab/box.xsh", 1, r"C:\Users\ops\Icons\box.png");
+        put("gone.xsh", 1, r"C:\Icons\gone.png");
+        put("odd.xsh", 1, r"C:\Icons\..");
+        put("share.xsh", 1, r"\\192.0.2.1\icons\gone.png");
+        put("full.xsh", 1, elsewhere.to_str().unwrap());
+        for start in [&d, &root.join("Lab")] {
+            let imp = parse_dir(start).unwrap();
+            let name = |id: &String| {
+                imp.entries
+                    .iter()
+                    .find(|e| e.id == *id)
+                    .unwrap()
+                    .name
+                    .clone()
+            };
+            let got: Vec<(String, &Path)> =
+                imp.icons.iter().map(|(id, f)| (name(id), &**f)).collect();
+            let beside = d.join("Xshell/Icons/box.png");
+            assert!(got.contains(&("box".into(), &*beside)), "{got:?}");
+            // A full path is one of Windows'.
+            let there = got.contains(&("full".into(), &*elsewhere));
+            assert_eq!(there, cfg!(windows) && start == &d);
+            let lost = imp.unsupported_fields.iter().any(|l| l.contains("icon"));
+            assert_eq!(lost, start == &d, "{:?}", imp.unsupported_fields);
+        }
+        // One session alone finds its picture, too.
+        let one = parse_file(&root.join("Lab/box.xsh")).unwrap();
+        assert_eq!(
+            one.icons,
+            [(one.entries[0].id.clone(), d.join("Xshell/Icons/box.png"))]
+        );
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

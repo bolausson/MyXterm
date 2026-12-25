@@ -64,6 +64,9 @@ pub struct Import {
     /// (entry id, saved password, still encrypted) of those that can be opened with Xshell's master password, should the
     /// user want that. Filled by the Xshell importer.
     pub sealed: Vec<(String, crate::xshell_passwords::Sealed)>,
+    /// (entry id, picture file) of sessions with an icon of the user's own. Filled by the Xshell importer, only with
+    /// files that are on this computer.
+    pub icons: Vec<(String, PathBuf)>,
 }
 
 #[derive(Debug)]
@@ -785,6 +788,20 @@ impl Builder {
 
     pub(crate) fn saved_password(&mut self) {
         self.out.saved_passwords += 1;
+    }
+
+    pub(crate) fn icon(&mut self, id: &str, file: &str) {
+        self.out.icons.push((id.to_string(), file.into()));
+    }
+
+    /// `find` says where an icon's file is on this computer; those that are nowhere are reported.
+    pub(crate) fn find_icons(&mut self, find: impl Fn(&Path) -> Option<PathBuf>) {
+        for (id, file) in std::mem::take(&mut self.out.icons) {
+            match find(&file) {
+                Some(file) => self.out.icons.push((id, file)),
+                None => self.unsupported("own icon: its picture file isn't on this computer"),
+            }
+        }
     }
 
     pub(crate) fn sealed(&mut self, id: &str, password: crate::xshell_passwords::Sealed) {

@@ -10,13 +10,14 @@ use crate::import_keys::KeysEvent;
 use crate::import_passwords::{Login, PasswordSheet, PasswordsEvent, Stored, takes_password};
 use crate::moba_passwords::Offer;
 use myxterm_l10n::{tr, trn};
+use myxterm_sessions::Op;
 use myxterm_sessions::code_page::{self, CodePage};
 use myxterm_sessions::moba_saved;
 use myxterm_sessions::mobaxterm::{self, Skipped};
 use myxterm_sessions::xshell::Beside;
 use myxterm_sessions::xshell_passwords::Sealed;
 use myxterm_ssh::keys::display_safe;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 /// A parsed import waiting for Import / Cancel. Nothing of it is saved until then.
@@ -40,6 +41,10 @@ pub(super) struct PendingImport {
     /// (entry id, password): what the source saved, still encrypted, for sessions that will have no credential
     /// (Xshell).
     pub sealed: Vec<(String, Sealed)>,
+    /// (entry id, picture file): sessions that had an icon of the user's own (Xshell).
+    pub icons: Vec<(String, std::path::PathBuf)>,
+    /// Those of them that are saved already, without an icon.
+    pub late_icons: HashSet<String>,
     /// New sessions with the folder and name of a saved one, but another server (Xshell).
     pub beside: Vec<Beside>,
     /// Sessions that are saved with another user name than in the import (Xshell).
@@ -259,6 +264,19 @@ fn late_keys_line(p: &PendingImport) -> String {
     )
 }
 
+/// Saved sessions that get their icon in this import.
+fn late_icons_line(p: &PendingImport) -> Option<String> {
+    let n = p.late_icons.len();
+    (n > 0).then(|| {
+        trn!(
+            n = n,
+            one = "{n} saved session gets its icon from {source}.",
+            other = "{n} saved sessions get their icons from {source}.",
+            source = p.source.name()
+        )
+    })
+}
+
 impl PendingImport {
     /// Nothing yet, from this file or folder.
     fn empty(source: ImportSource, chosen: &std::path::Path) -> PendingImport {
@@ -274,6 +292,8 @@ impl PendingImport {
             stored_keys: Vec::new(),
             late_keys: 0,
             sealed: Vec::new(),
+            icons: Vec::new(),
+            late_icons: HashSet::new(),
             beside: Vec::new(),
             other_user: 0,
             read_from: None,
@@ -324,6 +344,7 @@ impl PendingImport {
             passwords: p.saved_passwords.saturating_sub(p.sealed.len()),
             stored_keys: p.stored_keys,
             sealed: p.sealed,
+            icons: p.icons,
             read_from: (folder && chosen != path).then(|| chosen.clone()),
             ..Self::empty(source, &chosen)
         })
@@ -424,6 +445,7 @@ pub(super) fn summary_lines(
     // Only keys to add: what the sessions bring along, lose or skip was said when they were imported.
     if n == 0 && p.late_keys > 0 {
         let mut lines = vec![late_keys_line(p)];
+        lines.extend(late_icons_line(p));
         lines.extend(read_from_line(p));
         if p.other_user > 0 {
             lines.push(other_user_line(p));
@@ -503,8 +525,14 @@ pub(super) fn summary_lines(
     if p.other_user > 0 {
         lines.push(other_user_line(p));
     }
-    // Those that can get a key have a line of their own.
-    let dup = preview.counts.duplicates.saturating_sub(p.late_keys);
+    // Those that can get a key or an icon have a line of their own.
+    lines.extend(late_icons_line(p));
+    let has_key = |id: &&String| p.stored_keys.iter().any(|(k, _)| k == *id);
+    let icons_only = p.late_icons.iter().filter(|id| !has_key(id)).count();
+    let dup = preview
+        .counts
+        .duplicates
+        .saturating_sub(p.late_keys + icons_only);
     if dup > 0 {
         lines.push(trn!(
             n = dup,
@@ -700,7 +728,8 @@ impl Workspace {
                 p.stored_keys
                     .iter_mut()
                     .map(|(id, _)| id)
-                    .chain(p.sealed.iter_mut().map(|(id, _)| id)),
+                    .chain(p.sealed.iter_mut().map(|(id, _)| id))
+                    .chain(p.icons.iter_mut().map(|(id, _)| id)),
             );
         }
         let preview = store.import_preview(&p.entries);
@@ -755,6 +784,16 @@ impl Workspace {
         };
         let is_saved = |(id, _): &&(String, String)| saved.contains_key(id.as_str());
         p.late_keys = p.stored_keys.iter().filter(is_saved).count();
+        // An icon that was chosen here is never replaced.
+        p.icons.retain(|(id, _)| {
+            let old = saved.get(id.as_str());
+            old.is_none_or(|e| e.look.icon.is_none())
+        });
+        let icons = p.icons.iter().map(|(id, _)| id);
+        p.late_icons = icons
+            .filter(|id| saved.contains_key(id.as_str()))
+            .cloned()
+            .collect();
         // A store that can't be written would leave them in the keychain for nothing.
         if n == 0 && p.late_keys == 0 && !p.sealed.is_empty() && self.can_save() {
             // Only passwords to add: their step says so itself, and what else there is to say.
@@ -763,10 +802,12 @@ impl Workspace {
                 notes.push(other_user_line(&p));
             }
             notes.extend(unusable_line(&p.skipped));
+            self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
             let logins = logins(&p);
             return self.ask_passwords(logins, notes, true, window, cx);
         }
         if n == 0 && p.late_keys == 0 {
+            self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
             let m = tr!(
                 "{source} import: nothing new to save ({dup} already saved, {skipped} skipped).",
                 source = p.source.name(),
@@ -963,6 +1004,7 @@ impl Workspace {
             stored_keys,
             passwords,
             offer,
+            icons,
             ..
         } = p;
         // Saved sessions without a key get theirs too; new ones have it in their entry.
@@ -1049,6 +1091,7 @@ impl Workspace {
                     counts = counts,
                     tail = tail
                 );
+                self.add_icons(source, icons, cx);
                 if !logins.is_empty() {
                     self.ask_passwords(logins, Vec::new(), focused, window, cx);
                 } else if !asked && focused {
@@ -1102,6 +1145,75 @@ impl Workspace {
             cx.notify();
         });
         true
+    }
+
+    /// The icons of the user's own, for sessions that are saved by now and have none: also for those of an earlier
+    /// import. One change that can be undone; a session's icon is never replaced.
+    fn add_icons(
+        &mut self,
+        source: ImportSource,
+        icons: Vec<(String, std::path::PathBuf)>,
+        cx: &mut Context<Self>,
+    ) {
+        let without = |ws: &Self, id: &str| {
+            let e = ws.store.as_ref().and_then(|s| s.get(id));
+            e.is_some_and(|e| e.look.icon.is_none())
+        };
+        let mut files: BTreeMap<std::path::PathBuf, Vec<String>> = BTreeMap::new();
+        for (id, file) in icons {
+            if without(self, &id) {
+                files.entry(file).or_default().push(id);
+            }
+        }
+        if files.is_empty() || !self.can_save() {
+            return;
+        }
+        let svg = cx.svg_renderer();
+        let work = cx.background_spawn(async move {
+            let add = |(file, ids): (std::path::PathBuf, Vec<String>)| {
+                (crate::own_icons::add_file(&file, &svg), ids)
+            };
+            files.into_iter().map(add).collect::<Vec<_>>()
+        });
+        cx.spawn(async move |ws, cx| {
+            let added = work.await;
+            let _ = ws.update(cx, |ws, cx| {
+                let (mut ops, mut n) = (Vec::new(), 0);
+                for (icon, mut ids) in added {
+                    match icon {
+                        Ok(icon) => {
+                            ids.retain(|id| without(ws, id));
+                            n += ids.len();
+                            ops.push(Op::SetIcon {
+                                ids,
+                                icon: Some(icon.id()),
+                            });
+                        }
+                        // What the import had to say stays on screen, too.
+                        Err(why) => {
+                            ws.banner = Some(match ws.banner.take() {
+                                Some(said) => format!("{said} {why}"),
+                                None => why,
+                            });
+                        }
+                    }
+                }
+                if n > 0 {
+                    let done = trn!(
+                        n = n,
+                        one = "{n} session has its icon from {source} now",
+                        other = "{n} sessions have their icons from {source} now",
+                        source = source.name()
+                    );
+                    // The tree's lock is against dragging, renaming and deleting; an import goes on, as for keys.
+                    let locked = std::mem::replace(&mut ws.tree.locked, false);
+                    ws.tree_apply_or_say(Op::Batch(ops), done, cx);
+                    ws.tree.locked = locked;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Those of `logins` whose session is saved as the import has it, and has no credential.
@@ -1714,6 +1826,103 @@ mod tests {
     }
 
     type Ws<'a> = &'a Entity<Workspace>;
+
+    #[test]
+    fn own_icons_come_along_and_never_replace_one() {
+        in_profile("workspace::import_view::tests::own_icons_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by own_icons_come_along_and_never_replace_one"]
+    fn own_icons_child(cx: &mut TestAppContext) {
+        use crate::own_icons::tests::file;
+        let (ws, cx) = open(cx, 1);
+        let red = file("red.png", 40, 40, [200, 30, 40, 255]);
+        let import = |hosts: &[&str], icons: &[&str]| {
+            let mut p = pending(hosts);
+            p.stored_keys.clear();
+            p.icons = icons
+                .iter()
+                .map(|h| (format!("xshell:{h}"), red.clone()))
+                .collect();
+            p
+        };
+        let icons = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                let entries = ws.saved_entries().iter();
+                let ours = entries.filter(|e| e.id.starts_with("xshell:"));
+                let mut v: Vec<(String, Option<String>)> = ours
+                    .map(|e| (e.name.clone(), e.look.icon.clone()))
+                    .collect();
+                v.sort();
+                v
+            })
+        };
+        // Cancel saves nothing, no copy of the picture either.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(import(&["a", "b"], &["a"]), window, cx);
+            ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(icons(cx), []);
+        assert_eq!(crate::own_icons::with_own(Vec::new()).len(), 1);
+        // Import: the new session has its icon.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(import(&["a", "b"], &["a"]), window, cx);
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx);
+        });
+        cx.run_until_parked();
+        let [(_, Some(own)), (_, None)] = &icons(cx)[..] else {
+            panic!("{:?}", icons(cx))
+        };
+        // The same folder again, with one more icon: a saved session without one gets it, the other keeps the one it
+        // has by now.
+        let a = "xshell:a".to_string();
+        ws.update_in(cx, |ws, window, cx| {
+            let op = Op::SetIcon {
+                ids: vec![a.clone()],
+                icon: Some("router".into()),
+            };
+            ws.tree_apply_or_say(op, "changed".into(), cx);
+            ws.ask_import(import(&["a", "b"], &["a", "b"]), window, cx);
+        });
+        cx.run_until_parked();
+        let want = [
+            ("a".into(), Some("router".into())),
+            ("b".into(), Some(own.clone())),
+        ];
+        assert_eq!(icons(cx), want);
+        // The question says which saved sessions change: not "left as they are" for one that gets its icon.
+        let lines = |new: &[&str], icons: &[&str], cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.ask_import(import(new, icons), window, cx);
+                let lines = ws.tree.confirm.as_ref().expect("asks").lines.join("\n");
+                ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
+                lines
+            })
+        };
+        ws.update(cx, |ws, cx| {
+            let op = Op::SetIcon {
+                ids: vec!["xshell:b".into()],
+                icon: None,
+            };
+            ws.tree_apply_or_say(op, "none".into(), cx);
+        });
+        let said = lines(&["a", "b", "c"], &["a", "b", "c"], cx);
+        assert!(said.contains("1 saved session gets its icon"), "{said}");
+        assert!(said.contains("1 already saved: left as it is."), "{said}");
+        // A locked tree is about moving and renaming: the import isn't refused half way.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.tree.locked = true;
+            ws.ask_import(import(&["b"], &["b"]), window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(icons(cx)[1], ("b".into(), Some(own.clone())));
+        ws.update(cx, |ws, _| assert!(std::mem::take(&mut ws.tree.locked)));
+        // Undo takes the icon back, not the session.
+        ws.update(cx, |ws, cx| ws.tree_undo(None, cx));
+        assert_eq!(icons(cx)[1], ("b".into(), None));
+    }
 
     /// The question for `hosts`, answered with Import: the key step is open afterwards.
     fn to_key_step(ws: Ws, hosts: &[&str], cx: &mut VisualTestContext) {

@@ -9337,6 +9337,12 @@ ctx = "files menu"
 src = "Rename…"
 files = ["apps/desktop/src/files_menu.rs"]
 
+[msg.70cb2b2a56ba22d7]
+kind = "plain"
+src_one = "{n} session has its icon from {source} now"
+src_other = "{n} sessions have their icons from {source} now"
+files = ["apps/desktop/src/import_view.rs"]
+
 [msg.70d648e2aa4fe177]
 kind = "plain"
 src = "Contains a question mark, so MobaXterm may have lost a letter: {names}"
@@ -19977,6 +19983,12 @@ files = ["apps/desktop/src/import_view.rs"]
 kind = "plain"
 src = "Saving “{label}”…"
 files = ["apps/desktop/src/credentials_view.rs"]
+
+[msg.ece26cedae3b9d4c]
+kind = "plain"
+src_one = "{n} saved session gets its icon from {source}."
+src_other = "{n} saved sessions get their icons from {source}."
+files = ["apps/desktop/src/import_view.rs"]
 
 [msg.ecfc8f6558189c2a]
 kind = "plain"
