@@ -3689,6 +3689,11 @@ ctx = "text encoding"
 src = "Traditional Chinese"
 files = ["apps/desktop/src/import_view.rs"]
 
+[msg.2a3d3f8221b097ce]
+kind = "plain"
+src = "Hosts from ~/.ssh/config"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.2a457f833daa4eb0]
 kind = "plain"
 src = "MAC address"
@@ -4255,6 +4260,11 @@ kind = "plain"
 src = "Still open: its files were being copied or edited"
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.312db1ed58693c7c]
+kind = "plain"
+src = "The setup key of the one-time code isn't saved yet. Press “Save setup key” first, or Cancel beside it."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.313f27c3cb3e0994]
 kind = "plain"
 src = "Couldn't save the template: {e}"
@@ -4523,7 +4533,7 @@ files = ["apps/desktop/src/command_bar.rs"]
 [msg.34c19b4255b3a58b]
 kind = "safety"
 src = "Also for PROD sessions: {n}"
-files = ["apps/desktop/src/moba_passwords.rs"]
+files = ["apps/desktop/src/import_passwords.rs", "apps/desktop/src/moba_passwords.rs"]
 
 [msg.34c287c6889ca826]
 kind = "safety"
@@ -7732,6 +7742,11 @@ src_one = "Deletes the {n} copy with your changes; this can't be undone"
 src_other = "Deletes the {n} copies with your changes; this can't be undone"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.5a32f0d2f5a0bb1e]
+kind = "plain"
+src = "Fold or unfold Local"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.5a4da00f4b9808e8]
 kind = "button"
 ctx = "reconnect bar"
@@ -8075,6 +8090,11 @@ files = ["apps/desktop/src/rdp_files.rs"]
 kind = "safety"
 src = "Press again: {discard}"
 files = ["apps/desktop/src/edit_guard.rs"]
+
+[msg.5f7ccbf1d988c69b]
+kind = "plain"
+src = "Fold or unfold ~/.ssh/config"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.5f7dbbf07fb92939]
 kind = "safety"
@@ -12600,6 +12620,11 @@ kind = "plain"
 src = "Opens in vncviewer (TigerVNC) or Remmina if installed, unless “Open in” or Settings > VNC client says the MyXterm tab. The viewer asks for the password."
 files = ["apps/desktop/src/session_editor.rs"]
 
+[msg.956880f36e6aeb16]
+kind = "plain"
+src = "These are all PROD sessions: tick the box to import their passwords, or skip them."
+files = ["apps/desktop/src/import_passwords.rs"]
+
 [msg.958357a1f26a223e]
 kind = "plain"
 src = "Multi-input · {receiving}"
@@ -14310,6 +14335,11 @@ ctx = "file dialog"
 src = "Use this image"
 files = ["apps/desktop/src/term_settings.rs"]
 
+[msg.a8bc56e6dbdd7ae4]
+kind = "plain"
+src = "Fold or unfold Favorites"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.a8d3b20e80ef67d5]
 kind = "plain"
 ctx = "this machine"
@@ -14933,7 +14963,7 @@ files = ["apps/desktop/src/credentials_view.rs"]
 [msg.b0bea51b3e6e4064]
 kind = "plain"
 src = "It is {n}: all of them sign in with the new password."
-files = ["apps/desktop/src/rdp_view.rs"]
+files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/session_editor.rs"]
 
 [msg.b0dda1624d497c36]
 kind = "plain"
@@ -15584,6 +15614,12 @@ kind = "safety"
 src = "{full} holds more than {max} items; delete it from the terminal instead."
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.b883382c2794d71f]
+kind = "plain"
+src_one = "{n} saved password isn't imported, because its session has no user name: {list}."
+src_other = "{n} saved passwords aren't imported, because their sessions have no user name: {list}."
+files = ["apps/desktop/src/import_view.rs"]
+
 [msg.b89d8e193a413f10]
 kind = "plain"
 src = "Not opened: {names} (the address isn't valid; edit the session)."
@@ -15636,6 +15672,12 @@ files = ["apps/desktop/src/quick_editor.rs"]
 kind = "plain"
 src = "As in Settings"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.b915b1ae27b28b0b]
+kind = "plain"
+src_one = "{n} of them is a PROD session: {list}."
+src_other = "{n} of them are PROD sessions: {list}."
+files = ["apps/desktop/src/import_view.rs"]
 
 [msg.b91b5ee1e9f4d90a]
 kind = "plain"
@@ -15720,7 +15762,7 @@ files = ["apps/desktop/src/files_panel.rs"]
 [msg.ba51e0e203749e40]
 kind = "plain"
 src = "the session no longer exists"
-files = ["apps/desktop/src/rdp_view.rs"]
+files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/workspace.rs"]
 
 [msg.ba6600587e5a223b]
 kind = "plain"

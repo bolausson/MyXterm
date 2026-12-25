@@ -174,10 +174,10 @@ impl Workspace {
         t.ask.quick = quick;
         // Cold tabs live in the main window (issue #342). Asked for in a detached one, that window gives the keyboard
         // up at once: what is typed on must not reach the shell shown there.
-        if self.strip_in(window) != MAIN_STRIP {
+        if self.is_detached(self.strip_in(window)) {
             window.blur(cx);
         }
-        let i = self.push_tab(MAIN_STRIP, Tab::Cold(t));
+        let i = self.push_tab(self.strip_for_cold(&t), Tab::Cold(t));
         self.activate(i, window, cx);
         self.connect_cold(i, Why::Asked, window, cx);
         self.tabs_changed(cx);

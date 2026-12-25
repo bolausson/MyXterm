@@ -486,6 +486,8 @@ pub struct TerminalView {
     ended_at: Option<std::time::Instant>,
     /// The first letters typed since then: `exit` closes the pane as it closed the shell.
     typed_after_end: String,
+    /// When the last of them was typed ([`TYPES_ON`]).
+    typed_after_end_at: Option<std::time::Instant>,
     /// Enter came too early for that word: another Enter counts for it, a letter begins a new one.
     word_ended: bool,
     /// The note on the strip says why the pane is still there ([`Self::stays_open`]).
@@ -1140,6 +1142,9 @@ struct LinkCard {
 /// An ended pane shows what the server said last for this long before a key closes or reconnects it: the key may have been
 /// meant for the program that has just gone.
 const ENDED_READ: std::time::Duration = std::time::Duration::from_millis(700);
+/// After a longer pause in an ended pane, what was typed there before is no part of a line any more: an Enter then is
+/// meant for the bar.
+const TYPES_ON: std::time::Duration = std::time::Duration::from_secs(3);
 /// A session that ends this soon after something was typed in it was ended by the user.
 const ENDED_BY_USER: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -1267,6 +1272,7 @@ impl TerminalView {
             typed_openly: false,
             ended_at: None,
             typed_after_end: String::new(),
+            typed_after_end_at: None,
             word_ended: false,
             stays: false,
             palette: crate::theme::terminal_palette(),
@@ -3270,6 +3276,11 @@ impl TerminalView {
     fn typed_exit(&mut self, key: &str) -> bool {
         /// Enough for such a word and its status.
         const LONG: usize = 16;
+        let now = std::time::Instant::now();
+        let last = self.typed_after_end_at.replace(now);
+        if last.is_some_and(|at| now - at > TYPES_ON) {
+            self.typed_after_end.clear();
+        }
         if key == "enter" {
             let left = crate::cmd_history::leaves(&self.typed_after_end);
             self.word_ended = left && self.has_just_ended();
@@ -3364,6 +3375,13 @@ impl TerminalView {
     #[cfg(test)]
     pub(crate) fn ended_before_for_test(&mut self) {
         self.ended_at = self.ended_at.map(|at| at - ENDED_READ);
+        self.bar_guard.age_for_test();
+    }
+
+    /// Tests: a long pause since the last key.
+    #[cfg(test)]
+    pub(crate) fn paused_for_test(&mut self) {
+        self.typed_after_end_at = self.typed_after_end_at.map(|at| at - TYPES_ON);
         self.bar_guard.age_for_test();
     }
 

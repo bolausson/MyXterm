@@ -3776,6 +3776,11 @@ src = "Traditional Chinese"
 tgt = "Китайская традиционная"
 draft = "machine"
 
+[msg.2a3d3f8221b097ce]
+src = "Hosts from ~/.ssh/config"
+tgt = "Хосты из ~/.ssh/config"
+draft = "machine"
+
 [msg.2a457f833daa4eb0]
 src = "MAC address"
 tgt = "MAC-адрес"
@@ -4354,6 +4359,11 @@ draft = "machine"
 [msg.30f1d35ba7c6bd1e]
 src = "Still open: its files were being copied or edited"
 tgt = "Ещё открыта: её файлы копировались или редактировались"
+draft = "machine"
+
+[msg.312db1ed58693c7c]
+src = "The setup key of the one-time code isn't saved yet. Press “Save setup key” first, or Cancel beside it."
+tgt = "Ключ настройки одноразового кода ещё не сохранён. Сначала нажмите «Сохранить ключ настройки» или «Отмена» рядом."
 draft = "machine"
 
 [msg.313f27c3cb3e0994]
@@ -7898,6 +7908,11 @@ tgt_few = "Удаляет {n} копии с вашими изменениями;
 tgt_many = "Удаляет {n} копий с вашими изменениями; это нельзя отменить"
 draft = "machine"
 
+[msg.5a32f0d2f5a0bb1e]
+src = "Fold or unfold Local"
+tgt = "Свернуть или развернуть «Локально»"
+draft = "machine"
+
 [msg.5a4da00f4b9808e8]
 ctx = "reconnect bar"
 src = "Reconnect"
@@ -8243,6 +8258,11 @@ draft = "machine"
 [msg.5f7188e2b865423e]
 src = "Press again: {discard}"
 tgt = "Нажмите ещё раз: {discard}"
+draft = "machine"
+
+[msg.5f7ccbf1d988c69b]
+src = "Fold or unfold ~/.ssh/config"
+tgt = "Свернуть или развернуть ~/.ssh/config"
 draft = "machine"
 
 [msg.5f7dbbf07fb92939]
@@ -12867,6 +12887,11 @@ src = "Opens in vncviewer (TigerVNC) or Remmina if installed, unless “Open in�
 tgt = "Открывается в vncviewer (TigerVNC) или Remmina, если установлены, пока «Открыть в» или «Настройки» > «Клиент VNC» не указывают вкладку MyXterm. Клиент запросит пароль."
 draft = "machine"
 
+[msg.956880f36e6aeb16]
+src = "These are all PROD sessions: tick the box to import their passwords, or skip them."
+tgt = "Это всё сессии PROD: установите флажок, чтобы импортировать их пароли, или пропустите их."
+draft = "machine"
+
 [msg.958357a1f26a223e]
 src = "Multi-input · {receiving}"
 tgt = "Групповой ввод · {receiving}"
@@ -14621,6 +14646,11 @@ src = "Use this image"
 tgt = "Выбрать это изображение"
 draft = "machine"
 
+[msg.a8bc56e6dbdd7ae4]
+src = "Fold or unfold Favorites"
+tgt = "Свернуть или развернуть «Избранное»"
+draft = "machine"
+
 [msg.a8d3b20e80ef67d5]
 ctx = "this machine"
 src = "this computer"
@@ -15925,6 +15955,14 @@ src = "{full} holds more than {max} items; delete it from the terminal instead."
 tgt = "В {full} больше {max} элементов; удалите её из терминала."
 draft = "machine"
 
+[msg.b883382c2794d71f]
+src_one = "{n} saved password isn't imported, because its session has no user name: {list}."
+src_other = "{n} saved passwords aren't imported, because their sessions have no user name: {list}."
+tgt_one = "{n} сохранённый пароль не импортируется, потому что у его сессии нет имени пользователя: {list}."
+tgt_few = "{n} сохранённых пароля не импортируются, потому что у их сессий нет имени пользователя: {list}."
+tgt_many = "{n} сохранённых паролей не импортируются, потому что у их сессий нет имени пользователя: {list}."
+draft = "machine"
+
 [msg.b89d8e193a413f10]
 src = "Not opened: {names} (the address isn't valid; edit the session)."
 tgt = "Не открыты: {names} (адрес недопустим; измените сессию)."
@@ -15976,6 +16014,14 @@ draft = "machine"
 [msg.b8fc73e8e7201d81]
 src = "As in Settings"
 tgt = "Как в настройках"
+draft = "machine"
+
+[msg.b915b1ae27b28b0b]
+src_one = "{n} of them is a PROD session: {list}."
+src_other = "{n} of them are PROD sessions: {list}."
+tgt_one = "Из них {n} сессия PROD: {list}."
+tgt_few = "Из них {n} сессии PROD: {list}."
+tgt_many = "Из них {n} сессий PROD: {list}."
 draft = "machine"
 
 [msg.b91b5ee1e9f4d90a]

@@ -3914,7 +3914,9 @@ impl Workspace {
                 };
                 self.insert_pane(ti, at, pane, Some(layout), cx);
                 self.tabs_changed(cx);
+                let held = window.focused(cx);
                 window.focus(&focus, cx);
+                self.box_keeps_keyboard(held, window, cx);
                 self.question_keeps_keyboard(window, cx);
                 cx.notify();
             }
@@ -3933,7 +3935,9 @@ impl Workspace {
             let n = t.panes.len() as isize;
             t.focused = ((t.focused as isize + delta).rem_euclid(n)) as usize;
             let focus = t.pane().view.focus_handle(cx);
+            let held = window.focused(cx);
             window.focus(&focus, cx);
+            self.box_keeps_keyboard(held, window, cx);
             self.question_keeps_keyboard(window, cx);
             self.settle_dock(s, cx);
             cx.notify();
@@ -4803,6 +4807,7 @@ impl Workspace {
     }
 
     fn refocus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let held = window.focused(cx);
         match self.tabs.get(self.active_in(window)) {
             Some(Tab::Terminal(t)) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Some(Tab::Home) => window.focus(&self.home_focus, cx),
@@ -4822,7 +4827,57 @@ impl Workspace {
             Some(Tab::Workspaces) => window.focus(&self.wsp.page_focus, cx),
             _ => window.focus(&self.root_focus(window), cx),
         }
+        self.box_keeps_keyboard(held, window, cx);
         self.question_keeps_keyboard(window, cx);
+    }
+
+    /// The box that is open over window `win`: the one drawn last.
+    fn open_box(&self, win: strips::WinId, cx: &App) -> Option<FocusHandle> {
+        let main = |h: Option<FocusHandle>| h.filter(|_| win == strips::WinId::MAIN);
+        let asks = self.tree.confirm.is_some();
+        [
+            main(asks.then(|| self.tree.confirm_focus.clone())),
+            main(self.quick.sheet_focus(cx)),
+            main(self.wsp.sheet.as_ref().map(|s| s.keyboard(cx))),
+            self.snippet_sheet_in(win).map(|s| s.focus_handle(cx)),
+            self.history_sheet_in(win).map(|s| s.focus_handle(cx)),
+            main(self.keys_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(
+                self.passwords_sheet
+                    .as_ref()
+                    .filter(|s| !s.read(cx).hidden())
+                    .map(|s| s.focus_handle(cx)),
+            ),
+            main(self.moba_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(self.pw_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(self.editor.as_ref().map(|s| s.focus_handle(cx))),
+        ]
+        .into_iter()
+        .flatten()
+        .next()
+    }
+
+    /// A tab came to the front behind an open box: the box keeps the keyboard, in the field where it was (`held`). What
+    /// is typed on must not reach the session behind it.
+    fn box_keeps_keyboard(
+        &self,
+        held: Option<FocusHandle>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let win = self.strips[self.strip_in(window)].win;
+        if let Some(open) = self.open_box(win, cx) {
+            let held = held.filter(|h| open.contains(h, window));
+            window.focus(&held.unwrap_or(open), cx);
+        }
+    }
+
+    /// A box closed: the keyboard goes back to what had it, or to the tab in front if another one came there meanwhile.
+    fn focus_back(&mut self, to: Option<FocusHandle>, window: &mut Window, cx: &mut Context<Self>) {
+        match to.filter(|h| h.is_rendered(window)) {
+            Some(h) => window.focus(&h, cx),
+            None => self.refocus_active(window, cx),
+        }
     }
 
     /// Where `window`'s keyboard rests when no tab content has it: the main window's root, or a detached window's.
@@ -4862,6 +4917,7 @@ impl Workspace {
             });
             return;
         }
+        let held = window.focused(cx);
         // Switching tabs dismisses floating UI: otherwise the palette could stay on screen with keyboard focus
         // already on the new tab, so Esc no longer reached it (found in the phase A pass). Only this window's: a
         // palette or menu open in another window keeps that window's keyboard (issue #342, Fable M-2).
@@ -4948,6 +5004,7 @@ impl Workspace {
         if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
             self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
         }
+        self.box_keeps_keyboard(held, window, cx);
         self.question_keeps_keyboard(window, cx);
         self.tabs_changed(cx);
         cx.notify();
@@ -7806,6 +7863,16 @@ impl Workspace {
                 ws.save_settings();
                 cx.notify();
             }))
+            .on_action(cx.listener(|ws, _: &ToggleSshConfigHosts, _, cx| ws.toggle_ssh_config(cx)))
+            .on_action(cx.listener(|ws, _: &FoldLocal, _, cx| {
+                ws.fold_group(crate::session_tree::Group::Local, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &FoldFavorites, _, cx| {
+                ws.fold_group(crate::session_tree::Group::Favorites, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &FoldSshConfig, _, cx| {
+                ws.fold_group(crate::session_tree::Group::SshConfig, cx)
+            }))
             .on_action(cx.listener(|ws, _: &WidenSidebar, window, cx| {
                 ws.step_sidebar(sidebar_size::STEP, window, cx)
             }))
@@ -9904,6 +9971,20 @@ impl Workspace {
             });
             return;
         }
+        // A question about the open form is answered first.
+        if self.editor.is_some() && self.tree.confirm.is_some() {
+            return;
+        }
+        // What was typed in the open form is not thrown away for another one: it gets the keyboard.
+        if let Some(ed) = self.editor.clone().filter(|ed| ed.read(cx).touched(cx)) {
+            self.menu = None;
+            window.activate_window();
+            let at = ed.focus_handle(cx);
+            if !at.contains_focused(window, cx) {
+                window.focus(&at, cx);
+            }
+            return cx.notify();
+        }
         // An open field is saved first: the window shows, and would write back, what is saved.
         self.commit_edit(true, window, cx);
         self.editor_from_details = false;
@@ -9977,6 +10058,7 @@ impl Workspace {
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
+            ed.mark_opened(cx);
             ed
         });
         let sub = self.hub_subscribe(
@@ -9986,10 +10068,29 @@ impl Workspace {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
                 EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
-                    let entry = (**entry).clone();
+                    let mut entry = (**entry).clone();
+                    // It can have got one since the form was opened, from an import or a store that took its time.
+                    let mut left = None;
+                    if ed.read(cx).login_untouched(&entry)
+                        && let Some(now) = ws.store.as_ref().and_then(|s| s.get(&entry.id))
+                        && now.credential != entry.credential
+                    {
+                        match ed.read(cx).same_sign_in(&entry) {
+                            true => entry.credential = now.credential.clone(),
+                            // It is for the user and server that the session had until now.
+                            false => left = now.credential.clone(),
+                        }
+                    }
                     match ed.read(cx).other_users_login(cx) {
                         Some(login) => ws.ask_same_password(entry, *connect, login, window, cx),
                         None => ws.save_edited(entry, *connect, None, window, cx),
+                    }
+                    let label = left.and_then(|id| crate::password_change::stored_password(&id));
+                    if let Some(label) = label.filter(|_| ws.editor.is_none()) {
+                        ws.banner = Some(tr!(
+                            "The password was saved as \u{201c}{label}\u{201d}, but the session was changed meanwhile and doesn't use it.",
+                            label = label
+                        ));
                     }
                 }
             },
@@ -10012,9 +10113,14 @@ impl Workspace {
             return;
         };
         let result = if entry.id.is_empty() {
-            store.add(entry.clone())
+            store.add(entry.clone()).map_err(|e| e.to_string())
         } else {
-            store.update(entry.clone()).map(|_| entry.id.clone())
+            match store.update(entry.clone()) {
+                Ok(true) => Ok(entry.id.clone()),
+                // Deleted meanwhile: the form stays, with all that was typed.
+                Ok(false) => Err(tr!("the session no longer exists").to_string()),
+                Err(e) => Err(e.to_string()),
+            }
         };
         match result {
             Ok(id) => {
@@ -10606,6 +10712,7 @@ impl Workspace {
             home_recent: self.home_recent,
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
+            folded_groups: self.tree.folded.clone(),
             lock_arrangement: self.tree.locked,
             show_ssh_config: self.tree.show_ssh_config,
             rdp_client: self.rdp_client,
@@ -10678,6 +10785,7 @@ impl Workspace {
                     Some(tr!("Needs a terminal tab"))
                 }
             }
+            "a-ssh-config" => settings_page::Policy::current().lock_of("show_ssh_config"),
             "a-connect-cold" if self.cold_summary(cx).eligible.is_empty() => {
                 Some(tr!("No tab waiting to connect can connect in bulk"))
             }
@@ -10731,6 +10839,7 @@ impl Workspace {
         use crate::app_settings::ThemeChoice as T;
         match id {
             "a-sidebar" => self.sidebar_open,
+            "a-ssh-config" => self.tree.show_ssh_config,
             "a-details" => self.side_shown(sidebar_history::Side::Details),
             "a-quick" => self.quick.commands_open,
             "a-send-text" => self.quick.send_open,
@@ -11093,10 +11202,7 @@ impl Workspace {
                     ws.credentials_changed(cx);
                 }
                 if let Some((_, ret)) = ws.pw_sheet.take() {
-                    match ret {
-                        Some(f) => window.focus(&f, cx),
-                        None => ws.refocus_active(window, cx),
-                    }
+                    ws.focus_back(ret, window, cx);
                 }
                 cx.notify();
             },
@@ -11170,10 +11276,7 @@ impl Workspace {
                     ws.info = Some(n.clone());
                 }
                 if let Some((_, ret)) = ws.history_sheet.take() {
-                    match ret {
-                        Some(f) => window.focus(&f, cx),
-                        None => ws.refocus_active(window, cx),
-                    }
+                    ws.focus_back(ret, window, cx);
                 }
                 cx.notify();
             },
@@ -14895,6 +14998,8 @@ mod password_field_ui_tests {
         cx: &mut VisualTestContext,
     ) -> Entity<SessionEditor> {
         ws.update_in(cx, |ws, window, cx| {
+            // The one before is cancelled: one that something was typed in stays open otherwise.
+            ws.close_editor(window, cx);
             ws.open_editor(id.map(str::to_string), Vec::new(), window, cx)
         });
         cx.run_until_parked();
@@ -15486,7 +15591,7 @@ mod password_field_ui_tests {
         alone("changed_password");
     }
 
-    /// REG-243: "Change password..." is filled in and Save pressed, not "Save new password". The new password was lost
+    /// "Change password..." is filled in and Save pressed, not "Save new password". The new password was lost
     /// without a word. It is stored after the session, and never sent before: the session can go to another server now.
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by save_takes_a_changed_password_along"]
@@ -15551,6 +15656,655 @@ mod password_field_ui_tests {
     }
 }
 
+/// What becomes of saved logins and typed passwords when a session is saved, in the real window.
+#[cfg(test)]
+mod saved_login_ui_tests {
+    use super::hosts_ui_tests::{in_profile_with, read_question};
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use myxterm_vault::{Credential, Secret};
+
+    fn alone(name: &str) {
+        let name = format!("workspace::saved_login_ui_tests::{name}");
+        in_profile_with(&name, &[("MYXTERM_DEMO", "1")]);
+    }
+
+    fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still waiting");
+    }
+
+    fn start(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+        assert!(
+            std::env::var_os("MYXTERM_DEMO").is_some(),
+            "never the real store"
+        );
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        cx.run_until_parked();
+        ws.update(cx, |ws, _| ws.banner = None);
+        (ws, cx)
+    }
+
+    fn editor(
+        ws: &Entity<Workspace>,
+        id: &str,
+        cx: &mut VisualTestContext,
+    ) -> Entity<SessionEditor> {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_editor(window, cx);
+            ws.open_editor(Some(id.to_string()), Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| ws.editor.clone())
+            .expect("the editor")
+    }
+
+    fn add(ws: &Entity<Workspace>, e: Entry, cx: &mut VisualTestContext) -> String {
+        ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        })
+    }
+
+    fn ssh(name: &str, host: &str, user: &str, login: Option<&str>) -> Entry {
+        Entry {
+            name: name.into(),
+            host: host.into(),
+            port: Some(1),
+            user: Some(user.into()),
+            kind: Kind::Ssh,
+            credential: login.map(str::to_string),
+            ..Entry::default()
+        }
+    }
+
+    fn password(login: &str, host: &str) -> String {
+        let store = crate::credentials_view::open_store().expect("store");
+        let to = myxterm_vault::Destination {
+            host,
+            encrypted: true,
+            prod: false,
+            exact_scope: false,
+            confirmed: true,
+        };
+        let secret = store.release_to(login, &to).expect("released").secret;
+        String::from_utf8(secret.expose().to_vec()).expect("text")
+    }
+
+    #[test]
+    fn the_same_password_for_another_user_of_an_imported_login() {
+        alone("same_of_imported");
+    }
+
+    /// As the MobaXterm import leaves it: one login for two servers, not confirmed by a server yet. The user name of one
+    /// session is changed, and Save asks "Use the same password for root?". The answer "Keep the same password" has to
+    /// work.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn same_of_imported(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("switches", myxterm_vault::Kind::Password);
+        c.username = Some("admin".into());
+        c.hosts = vec!["127.0.0.1".into(), "127.0.0.2".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let list = [(c, Secret::from_slice(b"pw-moba"))];
+        let (ids, failed) = store.add_import("moba-1-00000001", &list).expect("import");
+        assert!(failed.is_none());
+        let login = ids[0].clone();
+        let one = add(&ws, ssh("sw1", "127.0.0.1", "admin", Some(&login)), cx);
+        add(&ws, ssh("sw2", "127.0.0.2", "admin", Some(&login)), cx);
+        let ed = editor(&ws, &one, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "it asks"
+        );
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx)
+        });
+        let its = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&one).cloned().expect("saved"))
+        };
+        until(cx, |cx| {
+            its(cx).credential.as_ref() != Some(&login)
+                || ws.read_with(cx, |ws, _| ws.banner.is_some())
+        });
+        let banner = ws.read_with(cx, |ws, _| ws.banner.clone());
+        let e = its(cx);
+        assert_eq!(banner, None, "{:?} still has {:?}", e.user, e.credential);
+        let new = e.credential.expect("a login");
+        assert_eq!(password(&new, "127.0.0.1"), "pw-moba");
+        // No server has accepted it for root either, and what is said names it.
+        let store = crate::credentials_view::open_store().expect("store");
+        let row = store.get(&new).expect("listed");
+        assert!(row.asks_first() && store.get(&login).expect("listed").asks_first());
+        assert_eq!(row.label, "root@127.0.0.1:1");
+        let said = ws.read_with(cx, |ws, _| ws.toasts.last().map(|t| t.text.clone()));
+        let said = said.expect("said");
+        assert!(said.contains(&row.label) && !said.contains(&new), "{said}");
+    }
+
+    #[test]
+    fn a_form_opened_while_the_store_works_keeps_the_new_login() {
+        alone("stale_form");
+    }
+
+    /// A password was typed and saved; the keyring takes its time (it has to be unlocked). The form is opened once more,
+    /// then the store is done and the session gets its login. Save in that form must not take the login away unsaid. (The
+    /// same with the last step of the Xshell import, which can be hidden while it stores the passwords.) "No login" that
+    /// is chosen by hand still takes it away.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn stale_form(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-typed", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let ed = editor(&ws, &id, cx);
+        drop(locked);
+        let its = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned());
+            e.expect("saved").credential
+        };
+        until(cx, |cx| its(cx).is_some());
+        ws.update(cx, |ws, _| ws.banner = None);
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let (open, said) = ws.read_with(cx, |ws, _| (ws.editor.is_some(), ws.banner.is_some()));
+        assert!(
+            its(cx).is_some() || open || said,
+            "the session lost the login it just got, and nothing is said"
+        );
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.no_login_for_test(window, cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(its(cx), None);
+    }
+
+    #[test]
+    fn a_session_deleted_meanwhile_takes_nothing_typed_along() {
+        alone("deleted_meanwhile");
+    }
+
+    /// Another MyXterm deletes the session while its form is open. The first Save says so; the second one must not close
+    /// the form as if all was saved: the changes and the typed password would be gone without a word.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_meanwhile(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.password_for_new_session("pw-typed", cx));
+        let path = ws.read_with(cx, |ws, _| ws.store.as_ref().unwrap().path().to_path_buf());
+        let mut other = Store::load(path).expect("the other MyXterm");
+        assert!(other.remove(&id).expect("deleted there"));
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.9", "ops", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let said = ws.update(cx, |ws, _| ws.banner.take());
+        assert!(
+            said.is_some_and(|s| s.contains("Couldn't save")),
+            "the first one says it"
+        );
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_some()));
+        // The user presses Save once more.
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let (open, banner) = ws.read_with(cx, |ws, _| (ws.editor.is_some(), ws.banner.clone()));
+        assert!(open, "what was typed is still there");
+        let banner = banner.expect("said");
+        assert!(banner.contains("no longer exists"), "{banner}");
+        assert!(ed.update(cx, |ed, cx| ed.take_typed(cx)).is_some());
+    }
+
+    #[test]
+    fn a_login_of_several_sessions_is_not_changed_unsaid() {
+        alone("shared_change");
+    }
+
+    /// As the Xshell import leaves it: one login for the same user and password on two servers. The password was changed on
+    /// one of them, and is changed in that session's form. That it goes to the other server, too, has to be said before.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn shared_change(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@127.0.0.1 +1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into(), "127.0.0.2".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-old")).expect("added");
+        let one = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        add(&ws, ssh("two", "127.0.0.2", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &one, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("pw-shared").is_some(), "said before Save");
+        assert_eq!(password(&login, "127.0.0.2"), "pw-old");
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        // One that only this session uses: there is nothing to say.
+        let mut c = Credential::new("ops@127.0.0.3", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.3".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let own = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+        let three = add(&ws, ssh("three", "127.0.0.3", "ops", Some(&own)), cx);
+        let ed = editor(&ws, &three, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("pw-shared").is_none());
+    }
+
+    #[test]
+    fn an_impatient_second_press_does_not_answer_the_question() {
+        alone("second_press");
+    }
+
+    /// Ctrl+Enter is pressed twice, because the first one seemed to do nothing. The second one must not answer "Use the
+    /// same password for root?", which nobody has read. (The other sheets here wait 0.7 s for that.)
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn second_press(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "it asks"
+        );
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "answered: root gets the password of ops"
+        );
+        // Once it can have been read, Enter answers.
+        read_question(cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
+    }
+
+    #[test]
+    fn a_session_whose_login_was_deleted_has_the_password_field() {
+        alone("deleted_login");
+    }
+
+    /// The login was deleted (Forget password in another session that shared it, or Credentials). The form says
+    /// "(deleted login)": this is when a password has to be typed, and there is no field for it.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(
+            &ws,
+            ssh("one", "127.0.0.1", "ops", Some("c-0123456789abcdef")),
+            cx,
+        );
+        let ed = editor(&ws, &id, cx);
+        cx.run_until_parked();
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+    }
+
+    #[test]
+    fn new_session_does_not_throw_an_open_form_away() {
+        alone("form_replaced");
+    }
+
+    /// Ctrl+Shift+N in the open form (also from another window): one that something was typed in stays, with the keyboard.
+    /// An untouched one is replaced.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn form_replaced(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let new = crate::platform::key("cmd-n", "ctrl-shift-n");
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.simulate_keystrokes(new);
+        crate::held_keys::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let now = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert!(now != ed && !cx.update(|_, cx| now.read(cx).touched(cx)));
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.password_for_new_session("pw-typed", cx);
+            ed.focus_user(window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(new);
+        crate::held_keys::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let same = ws.read_with(cx, |ws, _| ws.editor.as_ref() == Some(&ed));
+        assert!(same, "another form is open, what was typed is gone");
+        let at = ed.read_with(cx, |ed, cx| ed.focus_handle(cx));
+        assert!(cx.update(|window, cx| at.contains_focused(window, cx)));
+        // One letter in a text field counts, too.
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.simulate_input("x");
+        assert!(cx.update(|_, cx| ed.read(cx).touched(cx)));
+    }
+
+    #[test]
+    fn an_impatient_second_press_does_not_confirm_a_prod_change() {
+        alone("second_press_prod");
+    }
+
+    /// A double Ctrl+Enter in the form of a PROD session: the first one only says "Removes the PROD mark ... press
+    /// Confirm save". The second one, a moment later, was not pressed for that.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn second_press_prod(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut e = ssh("db", "127.0.0.1", "ops", None);
+        e.environment = Some("PROD".into());
+        let id = add(&ws, e, cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.9", "ops", cx));
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.run_until_parked();
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        for _ in 0..2 {
+            cx.simulate_keystrokes(save);
+            HeldKeys::hands_off(cx);
+            cx.run_until_parked();
+        }
+        let host = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).map(|e| e.host.clone()));
+        assert_eq!(
+            host.as_deref(),
+            Some("127.0.0.1"),
+            "saved, and nobody read it"
+        );
+        // Once it can have been read, it counts.
+        read_question(cx);
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let host = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).map(|e| e.host.clone()));
+        assert_eq!(host.as_deref(), Some("127.0.0.9"));
+    }
+
+    #[test]
+    fn a_new_login_is_not_given_to_another_user_unsaid() {
+        alone("stale_form_of_another");
+    }
+
+    /// As `stale_form`, but the user name was changed in the open form. The login that arrives meanwhile is for the former
+    /// user: the session doesn't get it for the new one, and that is said.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn stale_form_of_another(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-ops", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        drop(locked);
+        let its = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().expect("saved"))
+        };
+        until(cx, |cx| its(cx).credential.is_some());
+        let ops = its(cx).credential;
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let e = its(cx);
+        assert_eq!((e.user.as_deref(), e.credential), (Some("root"), None));
+        let said = ws.read_with(cx, |ws, _| ws.banner.clone()).expect("said");
+        assert!(said.contains("ops@127.0.0.1:1"), "{said}");
+        // It is still listed: somebody can have chosen it by hand.
+        assert_eq!(password(&ops.expect("a login"), "127.0.0.1"), "pw-ops");
+    }
+
+    #[test]
+    fn a_question_over_the_form_keeps_the_keyboard() {
+        alone("question_over_form");
+    }
+
+    /// "Use the same password for root?" is open over the form. New session (from another window, say) changes
+    /// nothing: Escape is still for the question, and the form with all that was typed stays.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn question_over_form(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let state = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| (ws.tree.confirm.is_some(), ws.editor.is_some()))
+        };
+        assert_eq!(state(cx), (true, true), "it asks");
+        cx.simulate_keystrokes(crate::platform::key("cmd-n", "ctrl-shift-n"));
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert_eq!(
+            state(cx),
+            (false, true),
+            "(the question, the form): Escape answers the question"
+        );
+    }
+
+    #[test]
+    fn a_held_enter_does_not_answer_the_question_later() {
+        alone("held_enter");
+    }
+
+    /// Ctrl+Enter opens the question and is held on: its repeats don't answer, also not after 0.7 s. Nor does a press that
+    /// is marked as a repeat.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn held_enter(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        let asks = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, _| ws.tree.confirm.is_some());
+        assert!(asks(cx));
+        for _ in 0..10 {
+            read_question(cx);
+            // X11: not marked as a repeat.
+            cx.simulate_keystrokes(save);
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            assert!(asks(cx), "a repeat answered");
+        }
+        HeldKeys::hands_off(cx);
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("enter").expect("key"),
+            is_held: true,
+            prefer_character_input: false,
+        });
+        assert!(asks(cx), "a marked repeat answered");
+    }
+
+    #[test]
+    fn a_password_typed_for_a_deleted_login_is_stored() {
+        alone("deleted_login_typed");
+    }
+
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login_typed(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let gone = "c-0123456789abcdef";
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(gone)), cx);
+        let its = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned());
+            e.expect("saved").credential
+        };
+        // Saved without a change, it is what it was.
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert_eq!(its(cx).as_deref(), Some(gone));
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-new", cx);
+            ed.press_save_for_test(cx)
+        });
+        until(cx, |cx| its(cx).as_deref() != Some(gone));
+        assert_eq!(password(&its(cx).expect("a login"), "127.0.0.1"), "pw-new");
+    }
+
+    #[test]
+    fn an_untouched_form_of_any_type_is_replaced() {
+        alone("untouched_forms");
+    }
+
+    /// A form that was only looked at doesn't count as changed, whatever it reads in the background.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn untouched_forms(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@192.0.2.1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["192.0.2.9".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+        for kind in [
+            Kind::Ssh,
+            Kind::Mosh,
+            Kind::Telnet,
+            Kind::Serial,
+            Kind::Local,
+            Kind::Rdp,
+            Kind::Vnc,
+            Kind::Web,
+        ] {
+            let mut e = Entry {
+                name: format!("{kind:?}"),
+                kind,
+                ..Entry::default()
+            };
+            match kind {
+                Kind::Serial => e.serial.port = "/dev/ttyUSB0".into(),
+                Kind::Local => {}
+                Kind::Web => e.web.url = "https://192.0.2.1/".into(),
+                Kind::Ssh | Kind::Mosh | Kind::Telnet | Kind::Rdp | Kind::Vnc => {
+                    e.host = "192.0.2.1".into()
+                }
+            }
+            if let Kind::Ssh | Kind::Rdp | Kind::Telnet = kind {
+                e.user = Some("ops".into());
+                e.credential = Some(login.clone());
+            }
+            let id = add(&ws, e, cx);
+            let ed = editor(&ws, &id, cx);
+            for _ in 0..20 {
+                cx.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            cx.simulate_keystrokes("tab tab tab");
+            cx.run_until_parked();
+            assert!(!cx.update(|_, cx| ed.read(cx).touched(cx)), "{kind:?}");
+        }
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_editor(window, cx);
+            ws.open_editor(None, Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert!(!cx.update(|_, cx| ed.read(cx).touched(cx)), "a new one");
+    }
+}
+
 /// The Hosts page as a user sees it: the real workspace in GPUI's test window, with saved sessions in a throw-away
 /// profile (HOME and the config folders of the test process point at a temporary directory; nextest runs each test
 /// in its own process).
@@ -15611,6 +16365,12 @@ pub(crate) mod hosts_ui_tests {
             "{name} ({:?}):\n{text}",
             out.status
         );
+    }
+
+    /// The question on screen has been there long enough for a key to answer it.
+    pub(crate) fn read_question(cx: &VisualTestContext) {
+        cx.executor()
+            .advance_clock(crate::import_passwords::UNREAD * 2);
     }
 
     pub(super) fn profile(sessions: usize) {
@@ -18261,7 +19021,8 @@ mod shift_arrow_ui_tests {
         cx.run_until_parked();
         assert_eq!(press("shift-right", cx), 0, "a text field");
         // Nor in a field that does nothing with these keys: a password field, the search in a terminal.
-        for name in ["TextInput", "SecureInput", "FindBar"] {
+        // And the session list moves long names with them.
+        for name in ["TextInput", "SecureInput", "FindBar", "SessionTree"] {
             let keys = crate::key_bindings();
             let mut map = gpui::Keymap::default();
             map.add_bindings(keys);
@@ -20748,6 +21509,7 @@ mod open_split_ui_tests {
 
         // Enter on the default answers Move them here (Fable MTH M2: the sheet's buttons, not a direct call). Session
         // 4 must connect, so the tab waits for its Connect.
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
@@ -20901,6 +21663,7 @@ mod open_split_ui_tests {
         assert_eq!(at, Stop::Cancel, "with PROD the choice is deliberate");
         let tabs_now = ws.read_with(cx, |ws, _| ws.tabs.len());
         crate::held_keys::HeldKeys::hands_off(cx);
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert_eq!(
@@ -20913,6 +21676,7 @@ mod open_split_ui_tests {
             ws.request_open_split(vec![id(2), id(3)], false, window, cx)
         });
         cx.run_until_parked();
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("tab enter");
         cx.run_until_parked();
         let opened = ws.read_with(cx, |ws, _| ws.tabs.len());

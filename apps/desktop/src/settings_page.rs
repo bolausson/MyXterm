@@ -1437,9 +1437,11 @@ impl Workspace {
             None => self.push_tab(MAIN_STRIP, Tab::Settings),
         };
         self.activate(i, window, cx);
+        let held = window.focused(cx);
         if let Some(s) = &self.settings_search {
             window.focus(&s.focus_handle(cx), cx);
         }
+        self.box_keeps_keyboard(held, window, cx);
         self.question_keeps_keyboard(window, cx);
     }
 
@@ -2503,11 +2505,7 @@ impl Workspace {
                     self.tree.show_ssh_config,
                     locked.is_none(),
                     cx,
-                    |ws, _, cx| {
-                        ws.tree.show_ssh_config = !ws.tree.show_ssh_config;
-                        ws.save_settings();
-                        cx.notify();
-                    },
+                    |ws, _, cx| ws.toggle_ssh_config(cx),
                 )
                 .into_any_element(),
             "sidebar_right" => self

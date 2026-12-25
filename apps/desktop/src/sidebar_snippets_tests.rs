@@ -258,3 +258,72 @@ fn secret_child(cx: &mut TestAppContext) {
     assert!(sheet_open(cx), "what was typed is still there");
     assert_eq!(std::fs::read_to_string(&path).expect("read"), "version = 9");
 }
+
+/// A box is open over a terminal, and another tab comes to the front (Ctrl+Tab): the box keeps the keyboard, in the
+/// field where it was. What is typed on (a password, maybe) must not reach the session behind it.
+#[test]
+fn an_open_box_keeps_the_keyboard_when_tabs_are_switched() {
+    in_profile(&format!("{CHILD}boxes_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by an_open_box_keeps_the_keyboard_when_tabs_are_switched"]
+fn boxes_child(cx: &mut TestAppContext) {
+    cx.update(crate::bindings);
+    let (ws, cx) = start(cx);
+    let (a, b) = (terminal(&ws, cx), terminal(&ws, cx));
+    for what in ["session", "snippet", "history", "passwords", "question"] {
+        ws.update_in(cx, |ws, window, cx| match what {
+            "session" => ws.open_editor(None, Vec::new(), window, cx),
+            "snippet" => ws.edit_snippet(None, "", window, cx),
+            "history" => ws.open_history(window, cx),
+            // The step for Xshell's master password.
+            "passwords" => ws.ask_passwords(Vec::new(), Vec::new(), true, window, cx),
+            _ => {
+                let confirm = sidebar_tree::Confirm {
+                    title: "Open 2 sessions?".into(),
+                    lines: Vec::new(),
+                    prod: 0,
+                    button: "Open".into(),
+                    alt: None,
+                    action: sidebar_tree::ConfirmAction::OpenAll(Vec::new()),
+                    at: sidebar_tree::Stop::Cancel,
+                };
+                ws.ask(confirm, window, cx)
+            }
+        });
+        cx.run_until_parked();
+        let had = cx.update(|window, cx| window.focused(cx));
+        keys("ctrl-shift-tab", cx);
+        let has = cx.update(|window, cx| window.focused(cx));
+        assert_eq!(had, has, "{what}: the keyboard stays where it was");
+        keys("x y", cx);
+        let got = (written(&a, cx), written(&b, cx));
+        assert_eq!(got, (String::new(), String::new()), "{what}");
+        // The tab that had the keyboard is behind another one now: the one in front gets it.
+        if what == "snippet" {
+            // Its text isn't lost at the first one.
+            keys("escape", cx);
+            crate::held_keys::HeldKeys::hands_off(cx);
+        }
+        keys("escape", cx);
+        if what == "passwords" {
+            // "Copy and paste as in Xshell?" follows, and has the keyboard.
+            crate::held_keys::HeldKeys::hands_off(cx);
+            keys("escape", cx);
+            assert!(ws.read_with(cx, |ws, _| ws.passwords_sheet.is_none()));
+        }
+        ws.update_in(cx, |ws, window, cx| {
+            let Tab::Terminal(t) = &ws.tabs[ws.active_in(window)] else {
+                panic!("a terminal is in front");
+            };
+            // A question gives it to the session list.
+            if !["question", "passwords"].contains(&what) {
+                let front = t.pane().view.focus_handle(cx);
+                assert!(front.is_focused(window), "{what}: closed");
+            }
+            ws.activate(ws.tabs.len() - 1, window, cx);
+        });
+        cx.run_until_parked();
+    }
+}

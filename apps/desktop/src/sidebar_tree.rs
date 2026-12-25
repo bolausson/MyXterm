@@ -171,6 +171,8 @@ pub(super) struct TreeState {
     pub cursor: Option<Key>,
     pub imported_gen: u64,
     pub confirm: Option<Confirm>,
+    /// When it came on screen.
+    pub confirm_since: Option<std::time::Instant>,
     /// What had the main window's keyboard before the question.
     pub confirm_ret: Option<FocusHandle>,
     /// The English title and lines of `confirm` when its words include a translation no native reader reviewed yet
@@ -213,6 +215,8 @@ pub(super) struct TreeState {
     pub locked: bool,
     /// The `~/.ssh/config` group is in the tree (Settings → Hosts, issue #342).
     pub show_ssh_config: bool,
+    /// Groups of which only the header shows ([`Group::fold_id`]).
+    pub folded: Vec<String>,
 }
 
 impl TreeState {
@@ -239,6 +243,7 @@ impl TreeState {
             cursor: None,
             imported_gen: 0,
             confirm: None,
+            confirm_since: None,
             confirm_ret: None,
             confirm_original: None,
             confirm_focus: cx.focus_handle(),
@@ -260,6 +265,7 @@ impl TreeState {
             icon_pick: None,
             locked: settings.lock_arrangement,
             show_ssh_config: settings.show_ssh_config,
+            folded: settings.folded_groups.clone(),
         }
     }
 
@@ -354,6 +360,7 @@ impl Workspace {
                     new_folder_in: rows_key.4.as_deref(),
                     heading_of: rows_key.6.as_deref(),
                     ssh_config: self.tree.show_ssh_config,
+                    folded: &self.tree.folded,
                 },
             );
             self.tree.rows_of = Some(rows_key);
@@ -524,6 +531,25 @@ impl Workspace {
         self.tree.collapsed_gen += 1;
         self.tree.collapsed_saved = true;
         self.save_settings();
+    }
+
+    /// Folds the rows of group `g` away, or shows them again (a click on its header).
+    pub(super) fn fold_group(&mut self, g: Group, cx: &mut Context<Self>) {
+        let Some(id) = g.fold_id() else { return };
+        match self.tree.folded.iter().position(|f| f == id) {
+            Some(i) => drop(self.tree.folded.remove(i)),
+            None => self.tree.folded.push(id.to_string()),
+        }
+        self.tree.collapsed_gen += 1;
+        self.save_settings();
+        cx.notify();
+    }
+
+    /// Settings > Hosts > "Show hosts from ~/.ssh/config", and View > "Hosts from ~/.ssh/config".
+    pub(super) fn toggle_ssh_config(&mut self, cx: &mut Context<Self>) {
+        self.tree.show_ssh_config = !self.tree.show_ssh_config;
+        self.save_settings();
+        cx.notify();
     }
 
     fn toggle_folder(&mut self, path: &[String], subtree: bool, cx: &mut Context<Self>) {
@@ -1024,6 +1050,7 @@ impl Workspace {
         self.tree.confirm = Some(confirm);
         self.tree.confirm_original = None;
         self.tree.confirm_ret = window.focused(cx);
+        self.tree.confirm_since = Some(cx.background_executor().now());
         let top = gpui::Point::default();
         self.tree.confirm_scroll.handle.set_offset(top);
         window.focus(&self.tree.confirm_focus, cx);
@@ -1121,6 +1148,34 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The question is on screen for a moment only: an Enter now was meant for what was there before. "Another encoding"
+    /// saves nothing and brings the same question again, so its next press counts at once.
+    fn question_unread(&self, answer: Stop, cx: &gpui::App) -> bool {
+        let import = |c: &Confirm| matches!(c.action, ConfirmAction::Import(_));
+        if answer == Stop::Alt && self.tree.confirm.as_ref().is_some_and(import) {
+            return false;
+        }
+        let now = cx.background_executor().now();
+        (self.tree.confirm_since)
+            .is_some_and(|t| now.duration_since(t) < crate::import_passwords::UNREAD)
+    }
+
+    /// A button of the question was pressed, with the mouse or a key.
+    fn press_confirm(
+        &mut self,
+        answer: Stop,
+        ev: &gpui::ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let by_key = matches!(ev, gpui::ClickEvent::Keyboard(_));
+        // The second half of a double click that opened the question doesn't answer it either.
+        let double = answer != Stop::Cancel && ev.click_count() > 1;
+        if !(double || by_key && self.question_unread(answer, cx)) {
+            self.close_confirm(answer, window, cx)
+        }
+    }
+
     /// Moves the keyboard to the next (`back`: previous) button of the open question.
     fn step_confirm(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
         // A click that ended elsewhere can leave the focus on a button: one place shows where Enter goes.
@@ -1143,7 +1198,9 @@ impl Workspace {
         let alt = conf.alt.clone();
         // Nothing is lost by this one: not in the colour of Delete.
         let kind = match conf.action {
-            ConfirmAction::SamePassword { .. } => ButtonKind::Primary,
+            ConfirmAction::SamePassword { .. } | ConfirmAction::PickImport(..) => {
+                ButtonKind::Primary
+            }
             _ => ButtonKind::Danger,
         };
         // Many lines scroll: the buttons stay in the window.
@@ -1199,7 +1256,9 @@ impl Workspace {
                                 "enter" | "space" => {
                                     let at =
                                         ws.tree.confirm.as_ref().map_or(Stop::Cancel, |c| c.at);
-                                    ws.close_confirm(at, window, cx);
+                                    if !ws.question_unread(at, cx) {
+                                        ws.close_confirm(at, window, cx);
+                                    }
                                 }
                                 _ => {
                                     let view = cx.entity_id();
@@ -1279,8 +1338,8 @@ impl Workspace {
                                     )
                                     .when(at == Stop::Cancel, |d| d.shadow(theme::focus_ring()))
                                     .on_click(cx.listener(
-                                        |ws, _, window, cx| {
-                                            ws.close_confirm(Stop::Cancel, window, cx)
+                                        |ws, ev, window, cx| {
+                                            ws.press_confirm(Stop::Cancel, ev, window, cx)
                                         },
                                     )),
                                 )
@@ -1299,11 +1358,8 @@ impl Workspace {
                                         .debug_selector(|| "tree-confirm-alt".into())
                                         .when(at == Stop::Alt, |d| d.shadow(theme::focus_ring()))
                                         .on_click(
-                                            cx.listener(|ws, ev: &gpui::ClickEvent, window, cx| {
-                                                // The second half of a double click that opened the question.
-                                                if ev.click_count() < 2 {
-                                                    ws.close_confirm(Stop::Alt, window, cx)
-                                                }
+                                            cx.listener(|ws, ev, window, cx| {
+                                                ws.press_confirm(Stop::Alt, ev, window, cx)
                                             }),
                                         ),
                                     )
@@ -1318,13 +1374,9 @@ impl Workspace {
                                         .when(at == Stop::Confirm, |d| {
                                             d.shadow(theme::focus_ring())
                                         })
-                                        .on_click(cx.listener(
-                                            |ws, ev: &gpui::ClickEvent, window, cx| {
-                                                if ev.click_count() < 2 {
-                                                    ws.close_confirm(Stop::Confirm, window, cx)
-                                                }
-                                            },
-                                        )),
+                                        .on_click(cx.listener(|ws, ev, window, cx| {
+                                            ws.press_confirm(Stop::Confirm, ev, window, cx)
+                                        })),
                                 ),
                         ),
                 ),
@@ -1491,8 +1543,20 @@ impl Workspace {
                 .as_ref()
                 .and_then(DropTarget::highlight)
                 .is_some_and(<[String]>::is_empty);
+        // A filter shows its matches in a folded group, too: nothing to fold then.
+        let folds = g.fold_id().filter(|_| self.filter.trim().is_empty());
+        let folded = folds.is_some_and(|id| self.tree.folded.iter().any(|f| f == id));
         div()
             .id(("group-row", i))
+            .debug_selector(move || format!("group-row-{}", g.fold_id().unwrap_or("saved")))
+            .when(folds.is_some(), |d| {
+                d.role(gpui::Role::Button)
+                    .aria_expanded(!folded)
+                    .cursor_pointer()
+                    .rounded(px(size::R_MD))
+                    .hover(|s| s.text_color(c(color::TEXT)))
+                    .on_click(cx.listener(move |ws, _, _, cx| ws.fold_group(g, cx)))
+            })
             .when(target, |d| {
                 d.bg(c(color::SELECTED))
                     .border_1()
@@ -1515,6 +1579,15 @@ impl Workspace {
             .text_size(px(size::TAG))
             .font_weight(FontWeight::MEDIUM)
             .text_color(c(color::TEXT_SECONDARY))
+            // The labels stay in one column: "Saved" has the space, without the arrow.
+            .child(div().size(px(12.0)).flex_none().when(folds.is_some(), |d| {
+                let arrow = if folded {
+                    "chevron-right"
+                } else {
+                    "chevron-down"
+                };
+                d.child(icon(arrow, 12.0, color::TEXT_TERTIARY))
+            }))
             .child(label)
             .when(g == Group::SshConfig, |d| {
                 d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
@@ -2610,7 +2683,7 @@ impl Workspace {
             .id(("heading-row", i))
             .debug_selector(move || format!("heading-row-{i}"))
             .w_full()
-            .h(px(ROW_H))
+            .h(px(self.row_h()))
             .flex_none()
             .pr_2()
             .flex()
@@ -4947,6 +5020,78 @@ mod folder_order_ui_tests {
         })
     }
 
+    #[test]
+    fn groups_fold_and_the_ssh_hosts_hide() {
+        in_profile("workspace::sidebar_tree::folder_order_ui_tests::groups_fold_child");
+    }
+
+    /// A click on the header of ~/.ssh/config folds its hosts away, and the next start has it folded; the View menu's
+    /// entry hides the group, as the setting does.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by groups_fold_and_the_ssh_hosts_hide"]
+    fn groups_fold_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 1);
+        ws.update(cx, |ws, cx| {
+            ws.imported = (0..3)
+                .map(|i| Entry {
+                    id: format!("ssh:h{i}"),
+                    name: format!("h{i}"),
+                    host: "192.0.2.1".into(),
+                    ..Entry::default()
+                })
+                .collect();
+            ws.tree.imported_gen += 1;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        // Header shown, hosts shown.
+        let state = |cx: &mut VisualTestContext| {
+            ws.update(cx, |ws, _| {
+                ws.refresh_tree();
+                let n = |f: fn(&Row) -> bool| ws.tree.rows.iter().filter(|r| f(r)).count();
+                (
+                    n(|r| matches!(r, Row::Group(Group::SshConfig, 3))),
+                    n(|r| matches!(r, Row::SshConfig { .. })),
+                )
+            })
+        };
+        let saved = || crate::app_settings::load().0;
+        let click = |cx: &mut VisualTestContext| {
+            let b = cx.debug_bounds("group-row-ssh-config").expect("the header");
+            cx.simulate_click(b.center(), Modifiers::none());
+            cx.run_until_parked();
+        };
+        assert_eq!(state(cx), (1, 3));
+        click(cx);
+        assert_eq!(state(cx), (1, 0), "folded");
+        assert_eq!(saved().folded_groups, ["ssh-config"]);
+        ws.update(cx, |ws, cx| ws.set_filter("h1".into(), cx));
+        cx.run_until_parked();
+        let hits = ws.update(cx, |ws, _| {
+            ws.refresh_tree();
+            let hosts = ws
+                .tree
+                .rows
+                .iter()
+                .filter(|r| matches!(r, Row::SshConfig { .. }));
+            hosts.count()
+        });
+        assert_eq!(hits, 1, "found all the same");
+        ws.update(cx, |ws, cx| ws.set_filter(String::new(), cx));
+        cx.run_until_parked();
+        click(cx);
+        assert_eq!(state(cx), (1, 3), "unfolded");
+        cx.dispatch_action(crate::FoldSshConfig);
+        cx.run_until_parked();
+        assert_eq!(state(cx), (1, 0), "by command");
+        for shown in [false, true] {
+            cx.dispatch_action(crate::ToggleSshConfigHosts);
+            cx.run_until_parked();
+            assert_eq!(state(cx).0, usize::from(shown));
+            assert_eq!(saved().show_ssh_config, shown);
+        }
+    }
+
     /// Drags folder `from` onto folder `onto`, to `part` of its height.
     fn drag(ws: &Entity<Workspace>, from: &str, onto: &str, part: f32, cx: &mut VisualTestContext) {
         let at = |name: &str, cx: &mut VisualTestContext| {
@@ -5104,7 +5249,7 @@ mod folder_order_ui_tests {
 #[cfg(test)]
 mod question_ui_tests {
     use super::*;
-    use crate::workspace::hosts_ui_tests::{in_profile, open};
+    use crate::workspace::hosts_ui_tests::{in_profile, open, read_question};
     use gpui::TestAppContext;
 
     #[test]
@@ -5187,6 +5332,7 @@ mod question_ui_tests {
                 ws.request_delete(vec![ids[0].clone()], Vec::new(), window, cx)
             });
             cx.run_until_parked();
+            read_question(cx);
             cx.simulate_keystrokes(keys);
             cx.run_until_parked();
             assert_eq!((at(cx), left(cx)), (None, want), "{keys}");

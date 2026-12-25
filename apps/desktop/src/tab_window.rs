@@ -2314,6 +2314,48 @@ pub(super) mod ui_tests {
     }
 
     #[test]
+    fn new_session_in_another_window_keeps_the_open_form() {
+        in_profile("workspace::tab_window::ui_tests::form_kept_child");
+    }
+
+    /// New session in a detached window, with a changed form open in the main window: that window comes forward, the form
+    /// stays and has the keyboard. An untouched one makes room.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by new_session_in_another_window_keeps_the_open_form"]
+    fn form_kept_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        quiet_tab(&ws, cx);
+        let (d, _) = quiet_tab(&ws, cx);
+        let main = ws.read_with(cx, |ws, _| ws.main);
+        let (b, _) = detach(&ws, d, cx);
+        for changed in [true, false] {
+            in_main_window(&ws, cx, |ws, window, cx| {
+                ws.close_editor(window, cx);
+                ws.open_editor(None, Vec::new(), window, cx)
+            });
+            cx.run_until_parked();
+            let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+            if changed {
+                ed.update(cx, |ed, cx| ed.fill_for_test("192.0.2.1", "ops", cx));
+            }
+            in_win(&ws, b, cx, |_, window, _| window.activate_window());
+            cx.run_until_parked();
+            let mut bcx = VisualTestContext::from_window(b, &cx.cx);
+            bcx.dispatch_action(crate::NewSession);
+            cx.run_until_parked();
+            let now = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+            assert_eq!(now == ed, changed);
+            if changed {
+                let front = cx.cx.update(|app| app.active_window());
+                assert_eq!(front, Some(main), "the main window came forward");
+            }
+            let at = now.read_with(cx, |ed, cx| ed.focus_handle(cx));
+            let there = in_main_window(&ws, cx, |_, window, cx| at.contains_focused(window, cx));
+            assert!(there, "the form has the keyboard");
+        }
+    }
+
+    #[test]
     fn main_window_dialogs_asked_in_a_detached_window_type_in_the_main_window() {
         in_profile("workspace::tab_window::ui_tests::main_dialogs_child");
     }

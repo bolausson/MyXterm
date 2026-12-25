@@ -154,6 +154,10 @@ actions!(
         Minimize,
         ToggleFullScreen,
         ToggleSidebar,
+        ToggleSshConfigHosts,
+        FoldLocal,
+        FoldFavorites,
+        FoldSshConfig,
         WidenSidebar,
         NarrowSidebar,
         SortTopLevel,
@@ -283,8 +287,10 @@ actions!(
 
 /// The root's key context while "Shift+arrow keys switch tabs and scroll" is on.
 pub(crate) const SHIFT_ARROWS: &str = "ShiftArrows"; // l10n: not-ui key context name
-/// Where the keys work then: never in a field, also not in one that does nothing with them.
-const SHIFT_ARROW_KEYS: &str = "ShiftArrows && !TextInput && !SecureInput && !FindBar"; // l10n: not-ui key context
+/// Where the keys work then: never in a field, also not in one that does nothing with them, nor in the session list,
+/// where they move long names.
+const SHIFT_ARROW_KEYS: &str =
+    "ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree"; // l10n: not-ui key context
 
 fn bindings(cx: &mut App) {
     cx.bind_keys(key_bindings());

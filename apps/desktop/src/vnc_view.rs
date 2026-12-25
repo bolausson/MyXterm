@@ -799,6 +799,12 @@ impl VncView {
         cx.notify();
     }
 
+    /// Tests: whether this tab is one that is on screen.
+    #[cfg(test)]
+    pub(crate) fn visible_for_test(&self) -> bool {
+        self.visible
+    }
+
     /// The tab was shown or hidden. Hidden tabs draw nothing and tell the server to stop sending; the first show of
     /// a non-PROD tab dials.
     pub fn set_visible(&mut self, v: bool, window: &mut Window, cx: &mut Context<Self>) {

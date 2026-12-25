@@ -924,7 +924,7 @@ mod tests {
         assert!(disconnect_asks(&two, &none));
     }
 
-    /// REG-242: the work of the Files is named beside what is live, and PROD shows on the sheet.
+    /// The work of the Files is named beside what is live, and PROD shows on the sheet.
     #[test]
     fn running_transfers_are_named_in_every_question() {
         let work = Sharing {

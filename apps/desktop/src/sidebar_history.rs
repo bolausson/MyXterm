@@ -84,6 +84,8 @@ impl Render for NoPreview {
 pub(super) struct HistoryPanel {
     pub on: bool,
     pub side: Side,
+    /// The last one that was not the session's details: what "Commands, monitor, snippets" shows.
+    tool: Side,
     pub height: Option<f32>,
     filter: Entity<TextInput>,
     /// The chosen command. The text, not a row: a new command moves the rows.
@@ -117,6 +119,10 @@ impl HistoryPanel {
         HistoryPanel {
             on,
             side,
+            tool: match side {
+                Side::Details => Side::Commands,
+                tool => tool,
+            },
             height: height.map(f32::from),
             filter,
             selected: None,
@@ -138,9 +144,9 @@ struct Front {
 }
 
 impl Workspace {
-    /// The pane with the keyboard in the main window's tab in front.
+    /// The pane with the keyboard in the main window's tab in front; with tab groups, in that of the marked one.
     fn history_front(&self, cx: &App) -> Option<Front> {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(0)) else {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(self.front_strip())) else {
             return None;
         };
         let view = t.panes.get(t.focused)?.view.clone();
@@ -163,7 +169,7 @@ impl Workspace {
     }
 
     pub(super) fn toggle_history_panel(&mut self, cx: &mut Context<Self>) {
-        self.toggle_side_panel(self.history.side, cx);
+        self.toggle_side_panel(self.history.tool, cx);
     }
 
     pub(super) fn side_shown(&self, side: Side) -> bool {
@@ -175,6 +181,9 @@ impl Workspace {
         // With the sidebar hidden the panel can't be seen: turning it on shows both.
         self.history.on = !self.side_shown(side);
         self.history.side = side;
+        if side != Side::Details {
+            self.history.tool = side;
+        }
         if self.history.on {
             self.sidebar_open = true;
             if side == Side::Snippets {
@@ -356,25 +365,12 @@ impl Workspace {
                     div()
                         .flex_none()
                         .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_1()
+                        .items_start()
                         .child(self.side_switch(cx))
                         .child(
                             div()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(px(size::UI_SECONDARY))
-                                .text_color(c(color::TEXT_TERTIARY))
-                                .child(label),
-                        )
-                        .when(prod, |d| d.child(plate("PROD".into(), color::PROD, true)))
-                        .child(
-                            div()
                                 .id("side-history-close")
+                                .debug_selector(|| "side-history-close".into())
                                 .size(px(20.0))
                                 .flex_none()
                                 .flex()
@@ -390,6 +386,33 @@ impl Workspace {
                                 .child(icon("close", 12.0, color::TEXT_TERTIARY)),
                         ),
                 )
+                // Beside the pages there is no room for it in a narrow sidebar.
+                .when(!label.is_empty() || prod, |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .px_1()
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(label),
+                            )
+                            .when(prod, |d| {
+                                d.child(
+                                    plate("PROD".into(), color::PROD, true)
+                                        .debug_selector(|| "side-prod".into()),
+                                )
+                            }),
+                    )
+                })
                 .children(body)
                 .child(edge),
         )
@@ -479,7 +502,7 @@ impl Workspace {
         (label, prod, body)
     }
 
-    /// "Commands | Monitor | Snippets": what the panel shows.
+    /// "Commands | Monitor | Snippets | Details": what the panel shows. In two lines where one is too short.
     fn side_switch(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let item = |side: Side, id: &'static str, cx: &mut Context<Self>| {
             let on = self.history.side == side;
@@ -489,7 +512,8 @@ impl Workspace {
                 .role(gpui::Role::Tab)
                 .aria_label(text)
                 .aria_selected(on)
-                .px_1()
+                .flex_none()
+                .px(px(2.0))
                 .rounded(px(size::R_SM))
                 .cursor_pointer()
                 .font_weight(FontWeight::SEMIBOLD)
@@ -516,9 +540,11 @@ impl Workspace {
         div()
             .id("side-switch")
             .role(gpui::Role::TabList)
-            .flex_none()
+            .flex_1()
+            .min_w_0()
             .flex()
-            .gap_1()
+            .flex_wrap()
+            .text_size(px(size::UI_SECONDARY))
             .child(item(Side::Commands, "side-commands", cx))
             .child(item(Side::Monitor, "side-monitor", cx))
             .child(item(Side::Snippets, "side-snippets", cx))

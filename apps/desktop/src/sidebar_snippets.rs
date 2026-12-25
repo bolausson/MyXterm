@@ -146,7 +146,7 @@ impl Workspace {
 
     /// In the panel when it is in sight, else at the bottom of the window.
     fn snippet_says(&mut self, why: String, window: &Window, cx: &mut Context<Self>) {
-        if self.side_shown(Side::Snippets) && self.strip_in(window) == MAIN_STRIP {
+        if self.side_shown(Side::Snippets) && !self.is_detached(self.strip_in(window)) {
             self.snip.note = Some(why);
         } else {
             self.info = Some(why);
@@ -268,10 +268,9 @@ impl Workspace {
             return;
         }
         if let Some((_, ret)) = self.snip.sheet.take() {
-            match (run_on, ret) {
-                (Some(text), _) => self.command_to_run_on(&text, window, cx),
-                (None, Some(f)) => window.focus(&f, cx),
-                (None, None) => self.refocus_active(window, cx),
+            match run_on {
+                Some(text) => self.command_to_run_on(&text, window, cx),
+                None => self.focus_back(ret, window, cx),
             }
         }
         cx.notify();
@@ -417,7 +416,7 @@ impl Workspace {
         let mut body = vec![self.snip.filter.clone().into_any_element(), list];
         body.extend(note);
         body.push(buttons.into_any_element());
-        let (label, prod) = (self.snippet_target(MAIN_STRIP, cx))
+        let (label, prod) = (self.snippet_target(self.front_strip(), cx))
             .map_or_else(Default::default, |t| (t.label, t.prod));
         (label, prod, body)
     }

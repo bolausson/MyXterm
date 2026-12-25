@@ -3697,6 +3697,11 @@ src = "Traditional Chinese"
 tgt = "繁体中文"
 draft = "machine"
 
+[msg.2a3d3f8221b097ce]
+src = "Hosts from ~/.ssh/config"
+tgt = "来自 ~/.ssh/config 的主机"
+draft = "machine"
+
 [msg.2a457f833daa4eb0]
 src = "MAC address"
 tgt = "MAC 地址"
@@ -4261,6 +4266,11 @@ draft = "machine"
 [msg.30f1d35ba7c6bd1e]
 src = "Still open: its files were being copied or edited"
 tgt = "仍保持打开：其文件当时正在复制或编辑"
+draft = "machine"
+
+[msg.312db1ed58693c7c]
+src = "The setup key of the one-time code isn't saved yet. Press “Save setup key” first, or Cancel beside it."
+tgt = "一次性验证码的设置密钥尚未保存。请先点击“保存设置密钥”，或点击旁边的“取消”。"
 draft = "machine"
 
 [msg.313f27c3cb3e0994]
@@ -7739,6 +7749,11 @@ src_other = "Deletes the {n} copies with your changes; this can't be undone"
 tgt_other = "将删除含有你更改的 {n} 个副本；此操作无法撤销"
 draft = "machine"
 
+[msg.5a32f0d2f5a0bb1e]
+src = "Fold or unfold Local"
+tgt = "折叠或展开“本地”"
+draft = "machine"
+
 [msg.5a4da00f4b9808e8]
 ctx = "reconnect bar"
 src = "Reconnect"
@@ -8080,6 +8095,11 @@ draft = "machine"
 [msg.5f7188e2b865423e]
 src = "Press again: {discard}"
 tgt = "请再按一次：{discard}"
+draft = "machine"
+
+[msg.5f7ccbf1d988c69b]
+src = "Fold or unfold ~/.ssh/config"
+tgt = "折叠或展开 ~/.ssh/config"
 draft = "machine"
 
 [msg.5f7dbbf07fb92939]
@@ -12602,6 +12622,11 @@ src = "Opens in vncviewer (TigerVNC) or Remmina if installed, unless “Open in�
 tgt = "若已安装，将在 vncviewer（TigerVNC）或 Remmina 中打开，除非“打开方式”或“设置 > VNC 客户端”指定为 MyXterm 标签页。查看器会询问密码。"
 draft = "machine"
 
+[msg.956880f36e6aeb16]
+src = "These are all PROD sessions: tick the box to import their passwords, or skip them."
+tgt = "这些都是 PROD 会话：请勾选复选框以导入其密码，或跳过。"
+draft = "machine"
+
 [msg.958357a1f26a223e]
 src = "Multi-input · {receiving}"
 tgt = "同步输入 · {receiving}"
@@ -14312,6 +14337,11 @@ src = "Use this image"
 tgt = "使用此图像"
 draft = "machine"
 
+[msg.a8bc56e6dbdd7ae4]
+src = "Fold or unfold Favorites"
+tgt = "折叠或展开“收藏”"
+draft = "machine"
+
 [msg.a8d3b20e80ef67d5]
 ctx = "this machine"
 src = "this computer"
@@ -15586,6 +15616,12 @@ src = "{full} holds more than {max} items; delete it from the terminal instead."
 tgt = "{full} 包含的项目超过 {max} 个；请改在终端中删除。"
 draft = "machine"
 
+[msg.b883382c2794d71f]
+src_one = "{n} saved password isn't imported, because its session has no user name: {list}."
+src_other = "{n} saved passwords aren't imported, because their sessions have no user name: {list}."
+tgt_other = "{n} 个已保存的密码不会导入，因为其会话没有用户名：{list}。"
+draft = "machine"
+
 [msg.b89d8e193a413f10]
 src = "Not opened: {names} (the address isn't valid; edit the session)."
 tgt = "未打开：{names}（地址无效；请编辑会话）。"
@@ -15637,6 +15673,12 @@ draft = "machine"
 [msg.b8fc73e8e7201d81]
 src = "As in Settings"
 tgt = "与设置中相同"
+draft = "machine"
+
+[msg.b915b1ae27b28b0b]
+src_one = "{n} of them is a PROD session: {list}."
+src_other = "{n} of them are PROD sessions: {list}."
+tgt_other = "其中 {n} 个是 PROD 会话：{list}。"
 draft = "machine"
 
 [msg.b91b5ee1e9f4d90a]

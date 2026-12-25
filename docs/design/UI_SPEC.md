@@ -46,7 +46,7 @@ Wireframes at 1440×900 and 1280×720: R1 §1.4–1.5.
 
 ## 3. The decisions everything else follows
 1. **Chrome is a dial, not a layout.**
-2. **Search first. One box** (Raycast-style; palette and Go-to merged, fixed result groups: open tabs, sessions, actions, tunnels, snippets, settings, tools, then workspaces, which rank last and are never preselected (WORKSPACES_R1 Q8)) covers commands, open tabs, 10k saved sessions, ad-hoc `user@host` and **paste-to-connect** (§15). An already-open session is focused, never duplicated, unless the user turns on "Open sessions in a new tab". The tree is for organizing and bulk edits.
+2. **Search first. One box** (Raycast-style; palette and Go-to merged, fixed result groups: open tabs, sessions, actions, tunnels, snippets, settings, tools, then workspaces, which rank last and are never preselected (WORKSPACES_R1 Q8)) covers commands, open tabs, 10k saved sessions, ad-hoc `user@host` and **paste-to-connect** (§15). An already-open session is focused, never duplicated. The tree is for organizing and bulk edits.
 3. **Open view** (vertical, filterable tab inventory) is the tab manager above ~20 tabs; no multi-row tab bars.
 4. **Identity strip** (20 px) on every remote pane: `user@host`, hop chain, environment tag, confidence **verified / reported / unknown**. Not hideable on remote panes. Local panes: §4.
 5. **Files is bound to a connection identity**, never to "the current tab"; after a nested hop it says so and does not follow silently.

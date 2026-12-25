@@ -334,6 +334,9 @@ pub struct Settings {
     /// `sessions.toml` (SESSION_TREE_R1 §1.1). `None` until the user first collapses or expands a folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collapsed_folders: Option<Vec<Vec<String>>>,
+    /// Groups of the Sessions tree whose rows are folded away ([`crate::session_tree::Group::fold_id`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folded_groups: Vec<String>,
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
@@ -760,6 +763,7 @@ impl Default for Settings {
             home_recent: home_recent(),
             logging: LogSettings::default(),
             collapsed_folders: None,
+            folded_groups: Vec::new(),
             lock_arrangement: false,
             show_ssh_config: true,
             rdp_client: RdpClient::Builtin,

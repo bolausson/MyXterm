@@ -167,17 +167,17 @@ fn holds_export(dir: &Path) -> bool {
 }
 
 /// The quick commands beside the sessions in `root` (what [`sessions_root`] gives): each folder in `QuickButton Files`
-/// is a set, with its commands in `commands.qbl`. And how many can't come along. Blocking.
+/// is a set, with its commands in `commands.qbl`, and how many of it can't come along. Blocking.
 ///
 /// Format, worked out from files of Xshell 8.2: UTF-16LE, a section `[QuickButton]` with `Button_<n>_Name`, `_Desc`,
 /// `_Type`, `_Action`, `_Param` and `_Icon`. Types: 1 a text with the escapes that [`crate::quick::typed`] knows, 4 a
 /// text file, 3 a program with parameters; 0 and 2 are menu commands and scripts of Xshell's own. The icon is one of
 /// ten colours.
-pub fn quick_commands(root: &Path) -> (Vec<Set>, usize) {
-    let (mut sets, mut left_out) = (Vec::new(), 0);
+pub fn quick_commands(root: &Path) -> Vec<(Set, usize)> {
+    let mut sets = Vec::new();
     let beside = enclosing_sessions(root).and_then(Path::parent);
     let Some(dir) = beside.map(|d| d.join("QuickButton Files")) else {
-        return (sets, left_out);
+        return sets;
     };
     let mut folders = vec![(dir.clone(), "Xshell".to_string())];
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -193,13 +193,12 @@ pub fn quick_commands(root: &Path) -> (Vec<Set>, usize) {
             continue;
         };
         let (commands, left) = quick_set(&decode_text(&bytes));
-        left_out += left;
-        if !commands.is_empty() {
+        if !commands.is_empty() || left > 0 {
             let name = name.trim().chars().take(quick::MAX_NAME).collect();
-            sets.push(Set { name, commands });
+            sets.push((Set { name, commands }, left));
         }
     }
-    (sets, left_out)
+    sets
 }
 
 const MAX_QUICK: u64 = 4 * 1024 * 1024;
@@ -1079,7 +1078,7 @@ mod tests {
         let d = tmpdir("quick");
         let root = d.join("Xshell/Sessions");
         std::fs::create_dir_all(&root).unwrap();
-        assert_eq!(quick_commands(&root), (Vec::new(), 0));
+        assert_eq!(quick_commands(&root), Vec::new());
         let put = |set: &str, buttons: &[(&str, &str, &str, &str, &str)]| {
             let mut t = format!(
                 "[Info]\r\nVersion=8.2\r\nCount={}\r\nExpanded=1\r\n",
@@ -1109,8 +1108,8 @@ mod tests {
             ],
         );
         put("Other", &[("a", "1", "b", "", "9")]);
-        let (sets, left) = quick_commands(&root);
-        assert_eq!(left, 3);
+        let (sets, left): (Vec<Set>, Vec<usize>) = quick_commands(&root).into_iter().unzip();
+        assert_eq!(left, [3, 0]);
         let names: Vec<&str> = sets.iter().map(|s| &*s.name).collect();
         assert_eq!(names, ["Main", "Other"]);
         let got: Vec<_> = sets[0]

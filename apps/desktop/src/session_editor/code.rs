@@ -79,6 +79,12 @@ impl SessionEditor {
         (to.is_some() && !open, set && !open, open)
     }
 
+    /// Something is typed in the open field for the setup key.
+    pub(super) fn code_typed(&self, cx: &App) -> bool {
+        let setup = self.code.setup.as_ref().filter(|_| self.code_shape(cx).2);
+        setup.is_some_and(|s| !s.key.read(cx).is_empty())
+    }
+
     fn open_code_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.code.armed = None;
         self.code.notice = None;
@@ -397,6 +403,58 @@ impl SessionEditor {
 mod tests {
     use super::*;
     use gpui::{Modifiers, TestAppContext, VisualTestContext};
+
+    #[test]
+    fn a_typed_setup_key_is_not_lost_by_save() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::code::tests::a_typed_setup_key_is_not_lost_by_save_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The setup key is typed and Ctrl+Enter (or Save) pressed, not "Save setup key". The form would close, and the key be
+    /// lost: Save says what to do first.
+    #[gpui::test]
+    #[ignore = "run by its parent in a throw-away profile"]
+    fn a_typed_setup_key_is_not_lost_by_save_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let ssh = crate::platform::home_dir().expect("home").join(".ssh");
+        std::fs::create_dir_all(&ssh).expect("mkdir");
+        std::fs::write(ssh.join("known_hosts"), KEY_LINE).expect("known_hosts");
+        let mut e = myxterm_sessions::entry("gate", "gate.example", Some("ops"), None);
+        e.ssh.engine = Engine::Builtin;
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        let saved = Rc::new(std::cell::Cell::new(false));
+        let seen = saved.clone();
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() || matches!(ev, EditorEvent::Save { .. }));
+            })
+            .detach();
+        });
+        cx.run_until_parked();
+        ed.update_in(cx, |e, window, cx| e.open_code_setup(window, cx));
+        cx.run_until_parked();
+        cx.simulate_input("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+        cx.simulate_keystrokes(crate::platform::key("cmd-enter", "ctrl-enter"));
+        for _ in 0..50 {
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!saved.get(), "the form would close");
+        ed.read_with(cx, |e, cx| {
+            assert!(e.error_for_test().contains("setup key"), "{:?}", e.error);
+            assert!(e.code_typed(cx), "it is still there");
+        });
+        // Cancelled, there is nothing to lose.
+        ed.update_in(cx, |e, window, cx| e.close_code_setup(window, cx));
+        ed.update(cx, |e, cx| e.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert!(saved.get());
+    }
 
     #[test]
     fn a_code_is_bound_to_what_is_shown() {

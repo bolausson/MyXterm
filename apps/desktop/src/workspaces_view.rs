@@ -169,6 +169,16 @@ pub(super) struct NameSheet {
     _sub: gpui::Subscription,
 }
 
+impl NameSheet {
+    /// What has the keyboard in it: the name, or the buttons of "Replace".
+    pub(super) fn keyboard(&self, cx: &App) -> FocusHandle {
+        match self.replace {
+            Some(_) => self.buttons.clone(),
+            None => self.input.focus_handle(cx),
+        }
+    }
+}
+
 /// Workspaces state of the window.
 pub(super) struct WsState {
     saved: Option<Workspaces>,
@@ -571,7 +581,7 @@ impl Workspace {
     // ---------------------------------------------------------------- cold tabs
 
     /// Where a new tab that isn't connected goes: the tab group in front; a remote desktop where they all are.
-    fn strip_for_cold(&self, t: &ColdTab) -> usize {
+    pub(super) fn strip_for_cold(&self, t: &ColdTab) -> usize {
         if self.is_cold_desktop(t) {
             MAIN_STRIP
         } else {
@@ -1373,6 +1383,7 @@ impl Workspace {
         if moved > 0 {
             // A moved pane hears from its new tab: not a member (its old tab's multi-input may have been on).
             self.sync_member_flags(i, cx);
+            self.groups_changed(window, cx);
         }
         // Added to what the info line already says: one queue step can connect several tabs (Fable MTH S3).
         if let Some(text) = crate::open_split::moved_text(moved, &refused) {
@@ -2206,7 +2217,6 @@ impl Workspace {
         }
         let added = tabs.len();
         if added > 0 {
-            let at = self.strip_range(MAIN_STRIP).end;
             let w = SavedWorkspace {
                 tabs,
                 ..SavedWorkspace::default()
@@ -2222,7 +2232,7 @@ impl Workspace {
                     t.handed = true;
                 }
             }
-            if let Some(first) = self.tabs.get(at).map(Tab::key) {
+            if let Some(&first) = keys.first() {
                 self.tell_handed(names, added, first, cx);
             }
         } else if there > 0 && said.is_empty() {
@@ -2608,10 +2618,7 @@ impl Workspace {
 
     fn close_name_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(s) = self.wsp.sheet.take() {
-            match s.ret {
-                Some(f) => window.focus(&f, cx),
-                None => self.refocus_active(window, cx),
-            }
+            self.focus_back(s.ret, window, cx);
         }
         cx.notify();
     }

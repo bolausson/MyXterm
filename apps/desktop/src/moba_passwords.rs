@@ -10,6 +10,7 @@
 //!   [`myxterm_vault::credentials::IndexEntry::imported`].
 //! - An installed MobaXterm keeps its passwords in the registry: the sheet asks for an exported `.reg` file.
 
+use crate::credentials_view::LoginIds;
 use crate::secure_input::SecureInput;
 use crate::theme::{self, c, color, size};
 use crate::workspace::Workspace;
@@ -108,8 +109,8 @@ impl Offer {
         (!refs.is_empty()).then_some(Offer { saved, refs })
     }
 
-    /// The saved sessions that could take a password now.
-    pub(crate) fn targets(&self, now: &myxterm_sessions::Store) -> Vec<Target> {
+    /// The saved sessions that could take a password now. `logins`: the saved logins there are.
+    pub(crate) fn targets(&self, now: &myxterm_sessions::Store, logins: &LoginIds) -> Vec<Target> {
         self.refs
             .iter()
             .filter_map(|(file, name)| {
@@ -118,6 +119,7 @@ impl Offer {
                     file: file.clone(),
                     name: name.clone(),
                     prod: e.environment.as_deref().is_some_and(is_prod_env),
+                    deleted: e.credential.clone().filter(|_| logins.lacks(e)),
                 };
                 t.takes(e, None).then_some(t)
             })
@@ -131,13 +133,15 @@ pub(crate) struct Target {
     file: Entry,
     name: Named,
     prod: bool,
+    /// The login that the session had and that was deleted.
+    deleted: Option<String>,
 }
 
 impl Target {
     /// Whether the saved session `now` is still the one in the file and has nothing of its own to sign in with.
     /// `user`: the credential's user name, once it is known (a session that has it already is fine too).
     fn takes(&self, now: &Entry, user: Option<&str>) -> bool {
-        now.credential.is_none()
+        (now.credential.is_none() || now.credential == self.deleted)
             && !now.ssh.ask_sign_in
             && !now.desktop.blank_password
             && now.kind == self.file.kind
@@ -1216,7 +1220,7 @@ mod tests {
         prod.environment = Some("prod".into());
         s.update(prod).expect("update");
 
-        let targets = offer.targets(&s);
+        let targets = offer.targets(&s, &LoginIds::only(&["c-mine"]));
         let key = key_for(MASTER, &offer.saved).expect("the right one");
         let p = plan(&offer.saved, &targets, &key).expect("a plan");
         assert_eq!(p.items.len(), 1);
@@ -1271,7 +1275,12 @@ mod tests {
         entries.push(twin.clone());
         let s = sessions("login", entries.clone());
         let key = key_for(MASTER, &offer.saved).expect("the right one");
-        let p = plan(&offer.saved, &offer.targets(&s), &key).expect("a plan");
+        let p = plan(
+            &offer.saved,
+            &offer.targets(&s, &LoginIds::only(&["c-mine"])),
+            &key,
+        )
+        .expect("a plan");
         let item = p.items.iter().find(|i| i.name == "root@192.0.2.3");
         let item = item.expect("the login's");
         assert_eq!((item.user.as_str(), item.sessions.len()), ("root", 1));
@@ -1289,7 +1298,12 @@ mod tests {
             let offer = Offer::new(moba_saved::from_ini(&text), Vec::new(), &entries);
             let offer = offer.expect("offer");
             let s = sessions("routes", entries);
-            let p = plan(&offer.saved, &offer.targets(&s), &key).expect("a plan");
+            let p = plan(
+                &offer.saved,
+                &offer.targets(&s, &LoginIds::only(&["c-mine"])),
+                &key,
+            )
+            .expect("a plan");
             (p.items.len(), p.left.get(&Why::Routes).map(Vec::len))
         };
         assert_eq!(both(None), (1, None));
@@ -1308,6 +1322,7 @@ mod tests {
                 file: s.get(id).expect("saved").clone(),
                 name: Named::Credential(name.clone()),
                 prod: false,
+                deleted: None,
             })
             .collect();
         let key = key_for(MASTER, &saved).expect("key");
@@ -1372,7 +1387,7 @@ mod tests {
             };
             targets.into_iter().map(one).collect()
         };
-        let all = links(offer.targets(&s));
+        let all = links(offer.targets(&s, &LoginIds::only(&["c-mine"])));
         let original = s.get(&sw1).expect("sw1").clone();
         let changes: [fn(&mut Entry); 7] = [
             |e| e.host = "192.0.2.99".into(),
@@ -1388,7 +1403,7 @@ mod tests {
             change(&mut e);
             s.update(e.clone()).expect("update");
             let one: Vec<Link> = links(
-                (offer.targets(&s))
+                (offer.targets(&s, &LoginIds::only(&["c-mine"])))
                     .into_iter()
                     .filter(|t| t.file.id == sw1)
                     .collect(),
@@ -1409,6 +1424,23 @@ mod tests {
         s.update(prod).expect("update");
         let (n, unused) = link(&mut s, &all[..1]);
         assert_eq!((n, unused), (Ok(0), vec!["c-1".to_string()]));
+        // Its login was deleted: the new one takes the place, unless somebody chose another meanwhile.
+        let of = |s: &Store| {
+            let targets = offer.targets(s, &LoginIds::only(&["c-mine"]));
+            links(targets.into_iter().filter(|t| t.file.id == sw1).collect())
+        };
+        let mut gone = original.clone();
+        gone.credential = Some("c-gone".into());
+        s.update(gone.clone()).expect("update");
+        let one = of(&s);
+        assert_eq!(one.len(), 1);
+        let mut other = gone.clone();
+        other.credential = Some("c-mine".into());
+        s.update(other).expect("update");
+        assert_eq!(link(&mut s, &one).0, Ok(0));
+        s.update(gone).expect("update");
+        assert_eq!(link(&mut s, &one).0, Ok(1));
+        assert_eq!(s.get(&sw1).expect("sw1").credential.as_deref(), Some("c-1"));
         s.update(original).expect("back");
         assert_eq!(link(&mut s, &all), (Ok(all.len()), Vec::new()));
         let e = s.get(&sw1).expect("sw1");
@@ -1428,6 +1460,7 @@ mod tests {
             },
             name: Named::Credential("n".into()),
             prod: false,
+            deleted: None,
         };
         let item = Item {
             name: "n".into(),

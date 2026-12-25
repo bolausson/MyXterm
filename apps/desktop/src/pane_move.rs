@@ -143,7 +143,8 @@ impl Workspace {
         .then(busy_reason)
     }
 
-    /// The other terminal tabs a terminal tab with `key` can join, in strip order: (key, label, whether it fits).
+    /// The other terminal tabs of its window a terminal tab with `key` can join: those of its own tab group first, then
+    /// strip order: (key, label, whether it fits).
     pub(super) fn join_targets(
         &self,
         key: u64,
@@ -157,8 +158,14 @@ impl Workspace {
         };
         let n = src.panes.len();
         // Joins stay within one window (issue #342 step 2b: a pane changes window only with its tab).
-        self.tabs[self.strip_range(self.strip_of(si))]
-            .iter()
+        let own = self.strip_of(si);
+        let mut strips = vec![own];
+        if !self.is_detached(own) {
+            strips.extend(self.main_strips().filter(|s| *s != own));
+        }
+        strips
+            .into_iter()
+            .flat_map(|s| &self.tabs[self.strip_range(s)])
             .filter_map(|t| match t {
                 Tab::Terminal(dst) if dst.uid != key => Some((
                     dst.uid,
@@ -287,7 +294,8 @@ impl Workspace {
     /// Takes pane `id` out of its tab for a move (§2.3 step 3): nothing ends, nothing disconnects, and it leaves
     /// multi-input. A tab left with no pane is retired the way [`Self::join_tab_into`] retires its source: removed and
     /// forgotten, never closed (so "Reopen closed tab" can't open a second connection to it). Its window's strip keeps
-    /// pointing at the same tab. The caller checked the move ([`Self::move_check`]) in this same update.
+    /// pointing at the same tab. The caller checked the move ([`Self::move_check`]) in this same update, and calls
+    /// [`Self::groups_changed`] after it.
     pub(super) fn take_pane(&mut self, id: gpui::EntityId, cx: &mut Context<Self>) -> Option<Pane> {
         let (ti, pi) = self.pane_at(id)?;
         let only = matches!(self.tabs.get(ti), Some(Tab::Terminal(t)) if t.panes.len() == 1);
@@ -452,6 +460,7 @@ impl Workspace {
             self.info = Some(joined_out().to_owned());
         }
         self.activate(di, window, cx);
+        self.groups_changed(window, cx);
         self.queue_event(window, cx);
         self.tabs_changed(cx);
         cx.notify();

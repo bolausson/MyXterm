@@ -125,7 +125,7 @@ pub(super) fn prod_allowed(setting: bool, locked: bool) -> bool {
 impl Workspace {
     fn monitor_front(&self, cx: &App) -> Front {
         let nothing = |why| Front::None(String::new(), false, why);
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(0)) else {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(self.front_strip())) else {
             return nothing(tr!("Switch to an SSH tab to see how its host is doing."));
         };
         let Some(pane) = t.panes.get(t.focused) else {

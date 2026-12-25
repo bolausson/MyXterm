@@ -6,6 +6,7 @@
 //! point outside the app's log folder.
 
 use super::*;
+use crate::credentials_view::LoginIds;
 use crate::import_keys::KeysEvent;
 use crate::import_passwords::{Login, PasswordSheet, PasswordsEvent, Stored, takes_password};
 use crate::moba_passwords::Offer;
@@ -38,15 +39,19 @@ pub(super) struct PendingImport {
     pub stored_keys: Vec<(String, String)>,
     /// How many of them belong to sessions that are saved already, without a key.
     pub late_keys: usize,
+    /// The names of those of them that are PROD by now.
+    pub prod_keys: Vec<String>,
     /// (entry id, password): what the source saved, still encrypted, for sessions that will have no credential
     /// (Xshell).
     pub sealed: Vec<(String, Sealed)>,
+    /// The names of sessions whose saved password stays behind, because no user name is saved with it (Xshell).
+    pub no_user: Vec<String>,
     /// (entry id, picture file): sessions that had an icon of the user's own (Xshell).
     pub icons: Vec<(String, std::path::PathBuf)>,
     /// Those of them that are saved already, without an icon.
     pub late_icons: HashSet<String>,
-    /// Sets of quick commands (Xshell), and how many commands can't come along.
-    pub quick: (Vec<myxterm_sessions::quick::Set>, usize),
+    /// Sets of quick commands (Xshell), each with the number of its commands that can't come along.
+    pub quick: Vec<(myxterm_sessions::quick::Set, usize)>,
     /// New sessions with the folder and name of a saved one, but another server (Xshell).
     pub beside: Vec<Beside>,
     /// Sessions that are saved with another user name than in the import (Xshell).
@@ -190,30 +195,29 @@ fn unusable(s: &Skipped) -> bool {
 /// So many sessions that come in beside a saved one are named in the question.
 const BESIDE_SHOWN: usize = 3;
 
-/// Unusable sessions named in the question before "and N more".
-const UNUSABLE_SHOWN: usize = 5;
+/// Sessions named in a line of the question before "and N more".
+const NAMES_SHOWN: usize = 5;
+
+/// The first names of a list, and how many more there are.
+fn some_of(names: &[String]) -> String {
+    let shown = names[..names.len().min(NAMES_SHOWN)].join("; ");
+    match names.len().saturating_sub(NAMES_SHOWN) {
+        0 => shown,
+        more => tr!("{shown}; and {more} more", shown = shown, more = more),
+    }
+}
 
 /// "2 can't be imported: DC/web (host is empty); …"; nothing if there is no such session.
 fn unusable_line(skipped: &[Skipped]) -> Option<String> {
-    let broken: Vec<&Skipped> = skipped.iter().filter(|s| unusable(s)).collect();
-    let shown: Vec<String> = broken
-        .iter()
-        .take(UNUSABLE_SHOWN)
+    let broken: Vec<String> = (skipped.iter().filter(|s| unusable(s)))
         .map(|s| format!("{} ({})", display_safe(&s.name), display_safe(&s.reason)))
         .collect();
-    let shown = shown.join("; ");
-    let more = broken.len().saturating_sub(UNUSABLE_SHOWN);
-    let list = if more > 0 {
-        tr!("{shown}; and {more} more", shown = shown, more = more)
-    } else {
-        shown
-    };
     (!broken.is_empty()).then(|| {
         trn!(
             n = broken.len(),
             one = "{n} can't be imported: {list}.",
             other = "{n} can't be imported: {list}.",
-            list = list
+            list = some_of(&broken)
         )
     })
 }
@@ -231,6 +235,18 @@ fn other_user_line(p: &PendingImport) -> String {
         other =
             "The user names of {n} saved sessions differ from the import. They stay as they are."
     )
+}
+
+/// Passwords that nobody knows the user of.
+fn no_user_line(p: &PendingImport) -> Option<String> {
+    (!p.no_user.is_empty()).then(|| {
+        trn!(
+            n = p.no_user.len(),
+            one = "{n} saved password isn't imported, because its session has no user name: {list}.",
+            other = "{n} saved passwords aren't imported, because their sessions have no user name: {list}.",
+            list = some_of(&p.no_user)
+        )
+    })
 }
 
 /// What becomes of the passwords the source saved.
@@ -266,6 +282,18 @@ fn late_keys_line(p: &PendingImport) -> String {
     )
 }
 
+/// The PROD sessions among them.
+fn prod_keys_line(p: &PendingImport) -> Option<String> {
+    (!p.prod_keys.is_empty()).then(|| {
+        trn!(
+            n = p.prod_keys.len(),
+            one = "{n} of them is a PROD session: {list}.",
+            other = "{n} of them are PROD sessions: {list}.",
+            list = some_of(&p.prod_keys)
+        )
+    })
+}
+
 /// Saved sessions that get their icon in this import.
 fn late_icons_line(p: &PendingImport) -> Option<String> {
     let n = p.late_icons.len();
@@ -281,8 +309,8 @@ fn late_icons_line(p: &PendingImport) -> Option<String> {
 
 /// The quick commands that come along, and those that can't.
 fn quick_lines(p: &PendingImport) -> Vec<String> {
-    let (sets, left) = &p.quick;
-    let n: usize = sets.iter().map(|s| s.commands.len()).sum();
+    let n: usize = p.quick.iter().map(|(s, _)| s.commands.len()).sum();
+    let left: usize = p.quick.iter().map(|(_, left)| left).sum();
     let mut lines = Vec::new();
     if n > 0 {
         lines.push(trn!(
@@ -291,9 +319,9 @@ fn quick_lines(p: &PendingImport) -> Vec<String> {
             other = "{n} quick commands come along."
         ));
     }
-    if *left > 0 {
+    if left > 0 {
         lines.push(trn!(
-            n = *left,
+            n = left,
             one = "{n} quick command can't: it is a menu command or script of {source}, or empty.",
             other = "{n} quick commands can't: they are menu commands or scripts of {source}, or empty.",
             source = p.source.name()
@@ -316,7 +344,9 @@ impl PendingImport {
             carried: Vec::new(),
             stored_keys: Vec::new(),
             late_keys: 0,
+            prod_keys: Vec::new(),
             sealed: Vec::new(),
+            no_user: Vec::new(),
             icons: Vec::new(),
             late_icons: HashSet::new(),
             quick: Default::default(),
@@ -477,6 +507,7 @@ pub(super) fn summary_lines(
     // Only keys to add: what the sessions bring along, lose or skip was said when they were imported.
     if n == 0 && p.late_keys > 0 {
         let mut lines = vec![late_keys_line(p)];
+        lines.extend(prod_keys_line(p));
         lines.extend(quick_lines(p));
         lines.extend(late_icons_line(p));
         lines.extend(read_from_line(p));
@@ -484,6 +515,7 @@ pub(super) fn summary_lines(
             lines.push(other_user_line(p));
         }
         lines.extend(unusable_line(&p.skipped));
+        lines.extend(no_user_line(p));
         if p.sealed.is_empty() {
             lines.push(tr!("Nothing else about your saved sessions changes.").into());
         } else {
@@ -593,6 +625,7 @@ pub(super) fn summary_lines(
     }
     if p.late_keys > 0 {
         lines.push(late_keys_line(p));
+        lines.extend(prod_keys_line(p));
     }
     if p.stored_keys.len() > p.late_keys {
         lines.push(trn!(
@@ -629,6 +662,7 @@ pub(super) fn summary_lines(
         ));
     }
     lines.extend(passwords_line(p));
+    lines.extend(no_user_line(p));
     lines
 }
 
@@ -766,6 +800,7 @@ impl Workspace {
                     .chain(p.icons.iter_mut().map(|(id, _)| id)),
             );
         }
+        p.quick = Self::new_sets(std::mem::take(&mut p.quick));
         let preview = store.import_preview(&p.entries);
         let n = preview.counts.added;
         let saved: HashMap<&str, &Entry> =
@@ -777,12 +812,13 @@ impl Workspace {
         // A session with a credential gets a key only if Xshell had both, too: the key is tried first there as well as
         // here. The question says so.
         let with_password: HashSet<String> = p.sealed.iter().map(|(id, _)| id.clone()).collect();
+        let logins_now = LoginIds::read();
         let takes_key = |old: &Entry| {
             old.identity_file.is_none()
                 && !old.ssh.ask_sign_in
-                && (old.credential.is_none() || with_password.contains(&old.id))
+                && (logins_now.lacks(old) || with_password.contains(&old.id))
         };
-        let mut not_theirs = HashSet::new();
+        let (mut not_theirs, mut nameless) = (HashSet::new(), HashSet::new());
         p.stored_keys.retain(|(id, _)| {
             let Some(old) = saved.get(id.as_str()) else {
                 return true;
@@ -795,14 +831,27 @@ impl Workspace {
         });
         // Passwords the same way: for new sessions, and saved ones of the same user that have none.
         p.sealed.retain(|(id, _)| {
+            let nobody = users.get(id.as_str()).is_none_or(|u| u.is_none());
+            if nobody
+                && saved
+                    .get(id.as_str())
+                    .is_none_or(|e| takes_password(e, &logins_now))
+            {
+                nameless.insert(id.clone());
+            }
+            !nobody
+        });
+        let no_user = p.entries.iter().filter(|e| nameless.contains(&e.id));
+        p.no_user = no_user.map(|e| display_safe(&e.name)).collect();
+        p.sealed.retain(|(id, _)| {
             let Some(old) = saved.get(id.as_str()) else {
                 return true;
             };
             let same_user = users.get(id.as_str()).is_some_and(|u| **u == old.user);
-            if takes_password(old) && !same_user {
+            if takes_password(old, &logins_now) && !same_user {
                 not_theirs.insert(id.clone());
             }
-            takes_password(old) && same_user
+            takes_password(old, &logins_now) && same_user
         });
         // A name on one side only is worth a word when it costs the session its key or password.
         let renamed = |e: &&Entry| {
@@ -818,6 +867,14 @@ impl Workspace {
         };
         let is_saved = |(id, _): &&(String, String)| saved.contains_key(id.as_str());
         p.late_keys = p.stored_keys.iter().filter(is_saved).count();
+        let late = p
+            .stored_keys
+            .iter()
+            .filter_map(|(id, _)| saved.get(id.as_str()));
+        p.prod_keys = late
+            .filter(|e| myxterm_sessions::is_prod_tag(e.environment.as_deref()))
+            .map(|e| display_safe(&e.name))
+            .collect();
         // An icon that was chosen here is never replaced.
         p.icons.retain(|(id, _)| {
             let old = saved.get(id.as_str());
@@ -836,14 +893,15 @@ impl Workspace {
                 notes.push(other_user_line(&p));
             }
             notes.extend(unusable_line(&p.skipped));
+            notes.extend(no_user_line(&p));
             self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
-            self.add_quick_sets(p.source, std::mem::take(&mut p.quick.0), cx);
+            self.add_quick_sets(p.source, std::mem::take(&mut p.quick), cx);
             let logins = logins(&p);
             return self.ask_passwords(logins, notes, true, window, cx);
         }
         if n == 0 && p.late_keys == 0 {
             self.add_icons(p.source, std::mem::take(&mut p.icons), cx);
-            self.add_quick_sets(p.source, std::mem::take(&mut p.quick.0), cx);
+            self.add_quick_sets(p.source, std::mem::take(&mut p.quick), cx);
             let m = tr!(
                 "{source} import: nothing new to save ({dup} already saved, {skipped} skipped).",
                 source = p.source.name(),
@@ -858,6 +916,10 @@ impl Workspace {
                 format!("{m} {}", other_user_line(&p))
             } else {
                 m
+            };
+            let m = match no_user_line(&p) {
+                Some(line) => format!("{m} {line}"),
+                None => m,
             };
             let offered = self.offer_moba_passwords(p.offer.as_ref(), cx);
             let not_taken = p.passwords > 0 && !matches!(p.source, ImportSource::Xshell);
@@ -893,7 +955,7 @@ impl Workspace {
                     )
                 },
                 lines: summary_lines(&p, &preview),
-                prod: 0,
+                prod: p.prod_keys.len(),
                 button: if n == 0 {
                     tr!(button, "Choose keys\u{2026}").into()
                 } else {
@@ -1129,7 +1191,7 @@ impl Workspace {
                     tail = tail
                 );
                 self.add_icons(source, icons, cx);
-                self.add_quick_sets(source, quick.0, cx);
+                self.add_quick_sets(source, quick, cx);
                 if !logins.is_empty() {
                     self.ask_passwords(logins, Vec::new(), focused, window, cx);
                 } else if !asked && focused {
@@ -1155,7 +1217,7 @@ impl Workspace {
         let (Some(offer), Some(store)) = (offer.cloned(), self.store.as_ref()) else {
             return false;
         };
-        let targets = offer.targets(store);
+        let targets = offer.targets(store, &LoginIds::read());
         // One at a time: a second sheet would end with the first one's answer.
         if targets.is_empty() || self.moba_sheet.is_some() {
             return false;
@@ -1170,10 +1232,7 @@ impl Workspace {
                     ws.moba_stored(s, from_reg, cx);
                 }
                 if let Some((_, ret)) = ws.moba_sheet.take() {
-                    match ret {
-                        Some(f) => window.focus(&f, cx),
-                        None => ws.refocus_active(window, cx),
-                    }
+                    ws.focus_back(ret, window, cx);
                 }
                 ws.offer_mouse_habits(ImportSource::MobaXterm, window, cx);
                 cx.notify();
@@ -1189,7 +1248,7 @@ impl Workspace {
     fn add_quick_sets(
         &mut self,
         source: ImportSource,
-        sets: Vec<myxterm_sessions::quick::Set>,
+        sets: Vec<(myxterm_sessions::quick::Set, usize)>,
         cx: &mut Context<Self>,
     ) {
         let n = match self.import_quick(sets, cx) {
@@ -1283,13 +1342,14 @@ impl Workspace {
     fn still_same<'a>(&self, logins: &'a [Login]) -> impl Iterator<Item = &'a Login> {
         let entries = self.store.as_ref().map(|s| s.entries()).unwrap_or_default();
         let saved: HashMap<&str, &Entry> = entries.iter().map(|e| (e.id.as_str(), e)).collect();
+        let now = LoginIds::read();
         logins
             .iter()
-            .filter(move |l| saved.get(l.id()).is_some_and(|e| l.fits(e)))
+            .filter(move |l| saved.get(l.id()).is_some_and(|e| l.fits(e, &now)))
     }
 
     /// The last step: the passwords of sessions that are saved by now.
-    fn ask_passwords(
+    pub(super) fn ask_passwords(
         &mut self,
         logins: Vec<Login>,
         notes: Vec<String>,
@@ -1297,13 +1357,18 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let logins = logins.into_iter().map(|l| {
+            let prod = self.is_prod_session(l.id());
+            l.marked(prod)
+        });
+        let logins = logins.collect();
         let sheet = cx.new(|cx| PasswordSheet::new(logins, notes, focused, window, cx));
         let sub = self.hub_subscribe(
             &sheet,
             cx,
             |ws, sheet, ev: &PasswordsEvent, window, cx| {
                 if let PasswordsEvent::Stored(done) = ev {
-                    let logins = sheet.read(cx).logins().to_vec();
+                    let logins = sheet.read(cx).logins();
                     let (text, complete) = ws.link_passwords(done, &logins, cx);
                     if !sheet.read(cx).hidden() {
                         return sheet.update(cx, |s, cx| s.finish(text, window, cx));
@@ -1317,10 +1382,15 @@ impl Workspace {
                     }
                     return cx.notify();
                 }
-                if sheet.read(cx).has_focus(window, cx) {
+                let hides = matches!(ev, PasswordsEvent::Hidden);
+                let had = sheet.read(cx).has_focus(window, cx);
+                if !hides {
+                    ws.passwords_sheet = None;
+                }
+                // After that: an open box keeps the keyboard.
+                if had {
                     ws.refocus_active(window, cx);
                 }
-                let hides = matches!(ev, PasswordsEvent::Hidden);
                 // The end of the hidden job is nobody's key press: only what the user does here leads to a question.
                 if hides || !sheet.read(cx).hidden() {
                     ws.offer_mouse_habits(ImportSource::Xshell, window, cx);
@@ -1337,13 +1407,17 @@ impl Workspace {
                     }
                     PasswordsEvent::Stored(_) | PasswordsEvent::Closed => {}
                 }
-                ws.passwords_sheet = None;
                 cx.notify();
             },
         );
         self._subs.push(sub);
         self.passwords_sheet = Some(sheet);
         cx.notify();
+    }
+
+    fn is_prod_session(&self, id: &str) -> bool {
+        let e = self.store.as_ref().and_then(|s| s.get(id));
+        e.is_some_and(|e| myxterm_sessions::is_prod_tag(e.environment.as_deref()))
     }
 
     /// The passwords are in the secret store: their sessions use them from now on. Returns what happened, and whether
@@ -1356,14 +1430,26 @@ impl Workspace {
     ) -> (String, bool) {
         let link = |ws: &mut Self| {
             // As the sessions are now: another MyXterm, or the user, may have changed them meanwhile.
-            let theirs: HashSet<&str> = ws.still_same(logins).map(Login::id).collect();
+            // One that became PROD wasn't in what the user agreed to.
+            let theirs: HashSet<&str> = (ws.still_same(logins))
+                .filter(|l| l.prod() || !ws.is_prod_session(l.id()))
+                .map(Login::id)
+                .collect();
             let links = done.links.iter();
             let links: Vec<(String, String)> = links
                 .filter(|(id, _)| theirs.contains(id.as_str()))
                 .cloned()
                 .collect();
             let saved = match ws.store.as_mut() {
-                Some(s) => s.set_missing_credentials(&links).map_err(|e| e.to_string()),
+                Some(s) => {
+                    let with = |(id, login): &(String, String)| {
+                        let mut e = s.get(id)?.clone();
+                        e.credential = Some(login.clone());
+                        Some(e)
+                    };
+                    let entries = links.iter().filter_map(with).collect();
+                    s.update_many(entries).map_err(|e| e.to_string())
+                }
                 None => Err(tr!("saved sessions are unavailable").to_string()),
             };
             saved.map(|_| links)
@@ -1855,7 +1941,7 @@ mod tests {
             |p: &std::path::Path| PendingImport::read(ImportSource::Xshell, p).expect("read");
         let (all, one) = (read(&d), read(&file));
         // Quick commands belong to the folder, not to one session.
-        assert_eq!((all.quick.0.len(), one.quick.0.len()), (1, 0));
+        assert_eq!((all.quick.len(), one.quick.len()), (1, 0));
         assert_eq!(all.entries, one.entries);
         assert_eq!(all.stored_keys, one.stored_keys);
         assert_eq!(all.stored_keys, [(all.entries[0].id.clone(), "lab".into())]);
@@ -1872,7 +1958,7 @@ mod tests {
         assert!(PendingImport::read(ImportSource::Xshell, &file).is_err());
     }
 
-    use crate::workspace::hosts_ui_tests::{in_profile, open};
+    use crate::workspace::hosts_ui_tests::{in_profile, in_profile_with, open};
     use gpui::{TestAppContext, VisualTestContext};
 
     fn pending(hosts: &[&str]) -> PendingImport {
@@ -1882,6 +1968,7 @@ mod tests {
                 id: format!("xshell:{h}"),
                 name: h.to_string(),
                 host: h.to_string(),
+                user: Some("ops".into()),
                 ..Entry::default()
             })
             .collect();
@@ -1921,7 +2008,7 @@ mod tests {
                 name: name.into(),
                 commands: vec![command("one"), command("two")],
             };
-            p.quick = (vec![set("Main"), set("Default")], 1);
+            p.quick = vec![(set("Main"), 1), (set("Default"), 0)];
             p
         };
         let sets = || {
@@ -2228,7 +2315,10 @@ mod tests {
 
     #[test]
     fn passwords_are_offered_after_the_import_and_again_later() {
-        in_profile("workspace::import_view::tests::import_with_passwords");
+        in_profile_with(
+            "workspace::import_view::tests::import_with_passwords",
+            &[("MYXTERM_DEMO", "1")],
+        );
     }
 
     #[gpui::test]
@@ -2237,6 +2327,12 @@ mod tests {
         use crate::import_passwords::Stored;
         const SEALED: usize = 48;
         let (ws, cx) = open(cx, 0);
+        // The logins of this test are saved ones: only their rows are looked at.
+        let (dir, _) = crate::credentials_view::store_place().expect("a place");
+        std::fs::create_dir_all(&dir).unwrap();
+        let row = |id| format!("[[credentials]]\nid = \"{id}\"\nlabel = \"{id}\"\n");
+        let rows = ["c-a", "c-b", "c-2", "c-3"].map(row).concat();
+        std::fs::write(dir.join("credentials.toml"), format!("version = 1\n{rows}")).unwrap();
         let with = |hosts: &[&str]| {
             let mut p = pending(hosts);
             p.stored_keys.clear();
@@ -2271,9 +2367,12 @@ mod tests {
             asked_about_the_mouse(cx)
         };
         let credentials = |cx: &mut VisualTestContext| -> Vec<Option<String>> {
+            // The demo profile has sessions of its own.
             ws.read_with(cx, |ws, _| {
-                let entries = ws.store.as_ref().unwrap().entries();
-                entries.iter().map(|e| e.credential.clone()).collect()
+                let entries = ws.store.as_ref().unwrap().entries().iter();
+                (entries.filter(|e| e.id.starts_with("xshell:")))
+                    .map(|e| e.credential.clone())
+                    .collect()
             })
         };
         // The question says it, the sessions are saved first, and skipping keeps them.
@@ -2289,7 +2388,7 @@ mod tests {
         });
         cx.run_until_parked();
         assert_eq!(
-            on_disk().len(),
+            credentials(cx).len(),
             2,
             "saved before the passwords are asked for"
         );
@@ -2329,13 +2428,7 @@ mod tests {
             ..Stored::default()
         };
         let text = ws.update(cx, |ws, cx| {
-            let logins = ws
-                .passwords_sheet
-                .as_ref()
-                .unwrap()
-                .read(cx)
-                .logins()
-                .to_vec();
+            let logins = ws.passwords_sheet.as_ref().unwrap().read(cx).logins();
             let (text, complete) = ws.link_passwords(&both, &logins, cx);
             assert!(!complete);
             text
@@ -2428,6 +2521,430 @@ mod tests {
             );
             ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
         });
+    }
+
+    /// The Xshell sessions `hosts` with a password each.
+    fn with_passwords(hosts: &[&str]) -> PendingImport {
+        let mut p = pending(hosts);
+        p.stored_keys.clear();
+        let sealed = |e: &Entry| (e.id.clone(), Sealed::parse(&"A".repeat(48)).unwrap());
+        p.sealed = p.entries.iter().map(sealed).collect();
+        p
+    }
+
+    #[test]
+    fn a_password_without_a_user_name_is_named_and_stays_behind() {
+        in_profile("workspace::import_view::tests::no_user_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_password_without_a_user_name_is_named_and_stays_behind"]
+    fn no_user_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let import = || {
+            let mut p = with_passwords(&["a.example", "b.example"]);
+            p.entries[1].user = None;
+            p
+        };
+        const SAID: &str = "1 saved password isn't imported, because its session has no user name";
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(import(), window, cx);
+            let lines = ws.tree.confirm.as_ref().expect("asks").lines.join("\n");
+            assert!(lines.contains("1 session has a saved password"), "{lines}");
+            assert!(lines.contains(&format!("{SAID}: b.example.")), "{lines}");
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx);
+        });
+        cx.run_until_parked();
+        let sheet = ws.read_with(cx, |ws, _| ws.passwords_sheet.clone().expect("asks"));
+        let ids = sheet.read_with(cx, |s, _| {
+            let logins = s.logins();
+            logins
+                .iter()
+                .map(|l| l.id().to_string())
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(ids, ["xshell:a.example"]);
+        sheet.update(cx, |_, cx| cx.emit(PasswordsEvent::Skipped { n: 1 }));
+        cx.run_until_parked();
+        // Again, with nothing else to import: it is said all the same.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
+            let mut p = import();
+            p.sealed.remove(0);
+            ws.ask_import(p, window, cx);
+        });
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.passwords_sheet.is_none()));
+        assert!(info(&ws, cx).contains(SAID), "{}", info(&ws, cx));
+    }
+
+    #[test]
+    fn a_form_left_open_does_not_take_the_imported_password_away() {
+        in_profile("workspace::import_view::tests::stale_form_child");
+    }
+
+    /// The last step was hidden while it stores the passwords, and a session is opened for editing meanwhile. Then the
+    /// sessions get their logins ("1 session signs in with its password from Xshell now"). Save in that form writes the
+    /// session without it.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn stale_form_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(with_passwords(&["a.example"]), window, cx);
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx);
+        });
+        cx.run_until_parked();
+        let sheet = ws.read_with(cx, |ws, _| ws.passwords_sheet.clone().expect("asked"));
+        sheet.update(cx, |s, cx| s.hide_for_test(cx));
+        cx.run_until_parked();
+        let id = "xshell:a.example".to_string();
+        ws.update_in(cx, |ws, window, cx| {
+            ws.tree.confirm = None;
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+        });
+        cx.run_until_parked();
+        let done = Stored {
+            links: vec![(id.clone(), "c-1".into())],
+            ..Stored::default()
+        };
+        sheet.update(cx, |_, cx| cx.emit(PasswordsEvent::Stored(done)));
+        cx.run_until_parked();
+        let its = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().unwrap().credential)
+        };
+        assert_eq!(its(cx).as_deref(), Some("c-1"));
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let (open, said) = ws.read_with(cx, |ws, _| (ws.editor.is_some(), ws.banner.is_some()));
+        assert!(
+            its(cx).is_some() || open || said,
+            "the session has no login any more, and nothing is said"
+        );
+    }
+
+    #[test]
+    fn prod_sessions_get_a_password_or_key_only_when_that_is_said() {
+        in_profile("workspace::import_view::tests::prod_child");
+    }
+
+    /// A session of an earlier import is PROD by now and has no login. The same folder is imported again: the question
+    /// names the session that would get a key, and the password step leaves it out until a box is ticked.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn prod_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update(cx, |ws, _| {
+            let mut e = pending(&["db.example"]).entries.remove(0);
+            e.environment = Some("prod".into());
+            let store = ws.store.as_mut().unwrap();
+            store.import(vec![e]).unwrap();
+        });
+        // The key: the question before.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(pending(&["db.example"]), window, cx);
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            let c = ws.tree.confirm.as_ref().expect("asks");
+            let lines = c.lines.join(" ");
+            assert_eq!(c.prod, 1);
+            assert!(lines.contains("a PROD session: db.example"), "{lines}");
+            ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
+        });
+        // The password.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(with_passwords(&["db.example"]), window, cx);
+        });
+        let sheet = ws.read_with(cx, |ws, _| ws.passwords_sheet.clone().expect("asks"));
+        let done = Stored {
+            links: vec![("xshell:db.example".into(), "c-1".into())],
+            ..Stored::default()
+        };
+        for ticked in [false, true] {
+            let logins = sheet.read_with(cx, |s, _| s.logins());
+            assert_eq!(logins.len(), usize::from(ticked));
+            ws.update(cx, |ws, cx| ws.link_passwords(&done, &logins, cx));
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id("xshell:db.example").cloned());
+            assert_eq!(e.unwrap().credential.is_some(), ticked);
+            sheet.update(cx, |s, _| s.tick_prod_for_test());
+        }
+        // One that became PROD while the step was open wasn't agreed to.
+        let l = Login::new(
+            &pending(&["b"]).entries[0],
+            Sealed::parse(&"A".repeat(48)).unwrap(),
+        );
+        ws.update(cx, |ws, cx| {
+            let mut e = pending(&["b"]).entries.remove(0);
+            e.environment = Some("prod".into());
+            ws.store.as_mut().unwrap().import(vec![e]).unwrap();
+            let done = Stored {
+                links: vec![("xshell:b".into(), "c-1".into())],
+                ..Stored::default()
+            };
+            ws.link_passwords(&done, &[l], cx);
+            assert_eq!(ws.entry_by_id("xshell:b").unwrap().credential, None);
+        });
+    }
+
+    #[test]
+    fn a_session_whose_login_was_deleted_gets_its_password_again() {
+        in_profile_with(
+            "workspace::import_view::tests::deleted_login_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The login of an imported session was deleted (Credentials > Delete, Forget password in another session, or "Remove
+    /// unconfirmed"). The session asks for its password now. Importing again "offers them the password they
+    /// still lack" (CHANGELOG, and what Skip says).
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login_child(cx: &mut TestAppContext) {
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1200.0), px(800.0)));
+        cx.run_until_parked();
+        let store = crate::credentials_view::open_store().expect("store");
+        assert!(store.get("c-0123456789abcdef").is_none(), "deleted");
+        ws.update(cx, |ws, _| {
+            let mut e = pending(&["a.example"]).entries.remove(0);
+            e.credential = Some("c-0123456789abcdef".into());
+            ws.store.as_mut().unwrap().import(vec![e]).unwrap();
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(with_passwords(&["a.example"]), window, cx);
+        });
+        cx.run_until_parked();
+        let sheet = ws.read_with(cx, |ws, _| ws.passwords_sheet.clone());
+        let sheet = sheet.unwrap_or_else(|| panic!("it says: {}", info(&ws, cx)));
+        // Stored, the new login takes the place of the one that is gone.
+        let logins = sheet.read_with(cx, |s, _| s.logins());
+        let done = Stored {
+            links: vec![("xshell:a.example".into(), "c-1".into())],
+            ..Stored::default()
+        };
+        let (_, complete) = ws.update(cx, |ws, cx| ws.link_passwords(&done, &logins, cx));
+        let e = ws.read_with(cx, |ws, _| ws.entry_by_id("xshell:a.example").cloned());
+        assert_eq!(
+            (complete, e.unwrap().credential.as_deref()),
+            (true, Some("c-1"))
+        );
+    }
+
+    #[test]
+    fn the_question_counts_only_quick_commands_that_come_along() {
+        in_profile("workspace::import_view::tests::quick_again_child");
+    }
+
+    /// Second import of the same folder with one new session: the sets are here, so no quick command comes along.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn quick_again_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::quick::{Colour, Command, Set, To, What};
+        let (ws, cx) = open(cx, 1);
+        let import = |hosts: &[&str]| {
+            let mut p = pending(hosts);
+            p.stored_keys.clear();
+            let command = Command {
+                name: "one".into(),
+                description: String::new(),
+                colour: Colour::Default,
+                what: What::Text("x".into()),
+                to: To::Current,
+            };
+            let set = Set {
+                name: "Main".into(),
+                commands: vec![command],
+            };
+            p.quick = vec![(set, 0)];
+            p
+        };
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(import(&["a"]), window, cx);
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx);
+        });
+        cx.run_until_parked();
+        let lines = ws.update_in(cx, |ws, window, cx| {
+            ws.tree.confirm = None;
+            ws.ask_import(import(&["a", "b"]), window, cx);
+            let lines = ws.tree.confirm.as_ref().expect("asks").lines.join("\n");
+            ws.close_confirm(sidebar_tree::Stop::Cancel, window, cx);
+            lines
+        });
+        let more = ws.update(cx, |ws, cx| ws.import_quick(import(&[]).quick, cx));
+        assert_eq!(more, Ok(0), "nothing more comes along");
+        assert!(!lines.contains("quick command comes along"), "{lines}");
+    }
+
+    #[test]
+    fn two_sets_of_one_name_both_come_along() {
+        in_profile("workspace::import_view::tests::quick_twice_child");
+    }
+
+    /// Commands directly in "QuickButton Files" become the set "Xshell"; a folder there can have that name, too, and on
+    /// Linux two folders can differ in capitals only. They are one set here.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn quick_twice_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::quick::{Quick, path};
+        let d = std::env::temp_dir().join(format!("myxterm-quick-twice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let sessions = d.join("Xshell").join("Sessions");
+        std::fs::create_dir_all(&sessions).unwrap();
+        for (folder, name) in [("", "first"), ("Xshell", "second")] {
+            let dir = d.join("Xshell").join("QuickButton Files").join(folder);
+            std::fs::create_dir_all(&dir).unwrap();
+            let text = format!(
+                "[QuickButton]\r\nButton_0_Name={name}\r\nButton_0_Type=1\r\nButton_0_Action=ls\r\n"
+            );
+            std::fs::write(dir.join("commands.qbl"), text).unwrap();
+        }
+        let sets = myxterm_sessions::xshell::quick_commands(&sessions);
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(sets.len(), 2);
+        let (ws, cx) = open(cx, 1);
+        let said = ws.update(cx, |ws, cx| ws.import_quick(sets, cx)).unwrap();
+        let q = Quick::load(&path().expect("folder")).expect("readable");
+        let kept: Vec<&str> = (q.sets.iter())
+            .flat_map(|s| s.commands.iter().map(|c| &*c.name))
+            .collect();
+        assert_eq!((kept.as_slice(), said), (&["first", "second"][..], 2));
+    }
+
+    #[test]
+    fn a_session_whose_login_was_deleted_gets_its_key_too() {
+        in_profile_with(
+            "workspace::import_view::tests::deleted_login_key_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The session has no key here, and its login was deleted: it has nothing to sign in with. Xshell has a key for it.
+    /// Importing the same folder again offers it.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login_key_child(cx: &mut TestAppContext) {
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1200.0), px(800.0)));
+        cx.run_until_parked();
+        ws.update(cx, |ws, _| {
+            let mut e = pending(&["a.example"]).entries.remove(0);
+            e.credential = Some("c-0123456789abcdef".into());
+            ws.store.as_mut().unwrap().import(vec![e]).unwrap();
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(pending(&["a.example"]), window, cx);
+        });
+        cx.run_until_parked();
+        let asked = ws.read_with(cx, |ws, _| {
+            ws.tree.confirm.as_ref().map(|c| c.title.clone())
+        });
+        assert_eq!(
+            asked.as_deref(),
+            Some("Add the SSH key of 1 saved session?"),
+            "it says: {}",
+            info(&ws, cx)
+        );
+    }
+
+    #[test]
+    fn enter_goes_through_the_encodings() {
+        in_profile("workspace::import_view::tests::encodings_by_key_child");
+    }
+
+    /// "Another encoding": the keyboard stays on the button, so pressing it again goes on through the list. Three presses
+    /// a second are three steps.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn encodings_by_key_child(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        let mut b = b"[Bookmarks]\r\nSubRep=\xD1\xE5\xF0\r\n\xD8\xEB\xFE\xE7".to_vec();
+        b.extend_from_slice(
+            b"= #109#0%192.0.2.1%22%admin%%-1%-1%%%22%%0%0%0%%%-1%0%0%0%%1080%%0%0%1#Font\r\n",
+        );
+        let bytes: Arc<[u8]> = b.into();
+        let from: Arc<std::path::Path> = std::path::Path::new("MobaXterm.ini").into();
+        let (ws, cx) = open(cx, 0);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            ws.ask_import(PendingImport::mobaxterm(bytes, None, from), window, cx)
+        });
+        cx.run_until_parked();
+        let line = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                let c = ws.tree.confirm.as_ref().expect("card");
+                let l = c.lines.iter().find(|l| l.contains("Names are read as"));
+                l.cloned().expect("line")
+            })
+        };
+        crate::workspace::hosts_ui_tests::read_question(cx);
+        cx.simulate_keystrokes("tab");
+        let mut seen = vec![line(cx)];
+        for _ in 0..3 {
+            cx.simulate_keystrokes("enter");
+            HeldKeys::hands_off(cx);
+            cx.run_until_parked();
+            seen.push(line(cx));
+            let third = std::time::Duration::from_millis(333);
+            cx.executor().advance_clock(third);
+        }
+        let steps = seen.windows(2).filter(|w| w[0] != w[1]).count();
+        assert_eq!(steps, 3, "{seen:#?}");
+        // Import saves something: it waits until the names, read in another way now, can have been looked at.
+        cx.simulate_keystrokes("tab enter");
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()));
+    }
+
+    #[test]
+    fn commands_of_a_set_that_is_here_are_not_said_to_be_left_out() {
+        in_profile("workspace::import_view::tests::quick_left_child");
+    }
+
+    /// Second import of the same folder with one new session: its set is here already, so nothing is said about it. Neither
+    /// about the menu command in it, which couldn't come along the first time.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn quick_left_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::quick::{Colour, Command, Set, To, What};
+        let (ws, cx) = open(cx, 1);
+        let import = |hosts: &[&str]| {
+            let mut p = pending(hosts);
+            p.stored_keys.clear();
+            let command = Command {
+                name: "one".into(),
+                description: String::new(),
+                colour: Colour::Default,
+                what: What::Text("x".into()),
+                to: To::Current,
+            };
+            let set = Set {
+                name: "Main".into(),
+                commands: vec![command],
+            };
+            p.quick = vec![(set, 1)];
+            p
+        };
+        let said = |p: PendingImport, stop, cx: &mut VisualTestContext| {
+            let lines = ws.update_in(cx, |ws, window, cx| {
+                ws.tree.confirm = None;
+                ws.ask_import(p, window, cx);
+                let lines = ws.tree.confirm.as_ref().expect("asks").lines.join("\n");
+                ws.close_confirm(stop, window, cx);
+                lines
+            });
+            cx.run_until_parked();
+            lines
+        };
+        use sidebar_tree::Stop;
+        let first = said(import(&["a"]), Stop::Confirm, cx);
+        assert!(first.contains("1 quick command can't"), "{first}");
+        let second = said(import(&["a", "b"]), Stop::Cancel, cx);
+        assert!(!second.contains("quick command"), "{second}");
     }
 
     #[test]

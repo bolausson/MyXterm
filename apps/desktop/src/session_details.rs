@@ -407,7 +407,9 @@ impl Workspace {
             return Ok(());
         }
         let new = SessionEditor::with_detail(&old, detail, text, window, cx)?;
-        if !crate::session_editor::risky_changes(&old, &new, false).is_empty() {
+        // A saved login is for the user it was saved for: the window asks what becomes of it.
+        let other_user = old.credential.is_some() && new.user != old.user;
+        if other_user || !crate::session_editor::risky_changes(&old, &new, false).is_empty() {
             if let Some(why) = self.tree_lock_reason() {
                 return Err(why.into());
             }
@@ -659,7 +661,7 @@ mod tests {
         assert_eq!(form.host, "192.0.2.98");
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
-        // A saved login changes nothing: the keyboard stays here, and each change can be undone.
+        // A saved login changes nothing for another server: the keyboard stays here, and each change can be undone.
         with(&ws, name, cx, |e| {
             e.user = Some("ops".into());
             e.credential = Some("c-1".into());
@@ -719,6 +721,95 @@ mod tests {
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert_eq!(on_disk("renamed").notes.as_deref(), Some("still fine"));
+    }
+
+    #[test]
+    fn another_user_of_a_saved_login_is_asked_about_here_too() {
+        super::super::hosts_ui_tests::in_profile_with(
+            "workspace::session_details::tests::other_user_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The session window asks "Use the same password for bob?" when the user name of a session with ann's login is
+    /// changed. Changed below the list, that window has the new name, and asks the same on Save.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn other_user_child(cx: &mut TestAppContext) {
+        use myxterm_vault::{Credential, Secret};
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1200.0), px(900.0)));
+        cx.update(|_, cx| crate::text_input::bind_keys(cx));
+        ws.update(cx, |ws, cx| ws.toggle_session_details(cx));
+        let mut c = Credential::new("ann@pc", myxterm_vault::Kind::Password);
+        c.username = Some("ann".into());
+        c.hosts = vec!["192.0.2.10".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ann")).expect("added");
+        crate::vault_io::read_details_blocking(std::slice::from_ref(&login)).expect("read");
+        let e = Entry {
+            name: "pc".into(),
+            host: "192.0.2.10".into(),
+            user: Some("ann".into()),
+            kind: Kind::Rdp,
+            credential: Some(login.clone()),
+            // In a tab, also where no RDP engine is installed.
+            desktop: myxterm_sessions::DesktopOptions {
+                embed: Some(true),
+                ..Default::default()
+            },
+            ..Entry::default()
+        };
+        let id = ws.update(cx, |ws, cx| {
+            let id = ws.store.as_mut().expect("store").add(e).expect("added");
+            ws.refresh_tree();
+            ws.set_cursor(Some(Key::Session(id.clone())));
+            cx.notify();
+            id
+        });
+        cx.run_until_parked();
+        let asks = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                ws.tree.confirm.as_ref().map(|c| c.title.clone())
+            })
+        };
+        // The session window, for comparison.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+            let ed = ws.editor.clone().expect("open");
+            ed.update(cx, |ed, cx| {
+                ed.fill_in(Detail::User, "bob", window, cx);
+                ed.press_save_for_test(cx)
+            });
+        });
+        cx.run_until_parked();
+        assert_eq!(asks(cx).as_deref(), Some("Use the same password for bob?"));
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_confirm(super::super::sidebar_tree::Stop::Cancel, window, cx);
+            ws.close_editor(window, cx);
+        });
+        cx.run_until_parked();
+        // Below the list. Only left, nothing is saved, and it says so.
+        ws.update(cx, |ws, _| ws.banner = None);
+        put("detail-2", "bob", "", cx);
+        click("detail-5", cx);
+        let saved = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().unwrap());
+            (e.user.unwrap(), e.credential)
+        };
+        let before = ("ann".to_string(), Some(login.clone()));
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_none() && ws.banner.is_some()));
+        assert_eq!(saved(cx), before);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        // Enter: the window has the new name.
+        put("detail-2", "bob", "enter", cx);
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert_eq!((asks(cx), saved(cx)), (None, before));
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert_eq!(asks(cx).as_deref(), Some("Use the same password for bob?"));
     }
 
     #[test]

@@ -1714,3 +1714,6 @@ fn check(ws: &Entity<Workspace>, terms: &[Term], log: &[String], cx: &mut Visual
         None => assert!(got.is_empty(), "{tail:#?}"),
     }
 }
+
+#[path = "tab_group_around_tests.rs"]
+mod around;

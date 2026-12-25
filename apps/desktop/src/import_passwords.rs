@@ -12,6 +12,7 @@
 //!   imported: MyXterm asks before it sends one, until a server has accepted it
 //!   ([`myxterm_vault::credentials::IndexEntry::imported`]).
 
+use crate::credentials_view::LoginIds;
 use crate::secure_input::{SecureInput, problem_text};
 use crate::theme::{self, c, color, size};
 use crate::workspace::Workspace;
@@ -38,6 +39,8 @@ pub(crate) struct Login {
     /// Its id, server and user; nothing else is set.
     at: Entry,
     sealed: Sealed,
+    /// The saved session is PROD.
+    prod: bool,
 }
 
 impl Login {
@@ -50,7 +53,17 @@ impl Login {
             port: e.port,
             ..Entry::default()
         };
-        Login { at, sealed }
+        let prod = false;
+        Login { at, sealed, prod }
+    }
+
+    /// With what the saved session is marked as by now.
+    pub(crate) fn marked(self, prod: bool) -> Login {
+        Login { prod, ..self }
+    }
+
+    pub(crate) fn prod(&self) -> bool {
+        self.prod
     }
 
     pub(crate) fn id(&self) -> &str {
@@ -58,18 +71,18 @@ impl Login {
     }
 
     /// Whether `saved` is this session, still for the same server and user, and can take the password.
-    pub(crate) fn fits(&self, saved: &Entry) -> bool {
+    pub(crate) fn fits(&self, saved: &Entry, logins: &LoginIds) -> bool {
         saved.id == self.at.id
-            && takes_password(saved)
+            && takes_password(saved, logins)
             && saved.user == self.at.user
             && same_server(saved, &self.at)
     }
 }
 
-/// Whether `saved` has no way of its own to sign in with a password: no credential, not asked for on connect, not
-/// marked as an account without one.
-pub(crate) fn takes_password(saved: &Entry) -> bool {
-    saved.credential.is_none() && !saved.ssh.ask_sign_in && !saved.desktop.blank_password
+/// Whether `saved` has no way of its own to sign in with a password: no credential, or one that was deleted; not asked
+/// for on connect, not marked as an account without one.
+pub(crate) fn takes_password(saved: &Entry, logins: &LoginIds) -> bool {
+    logins.lacks(saved) && !saved.ssh.ask_sign_in && !saved.desktop.blank_password
 }
 
 /// One credential to be: sessions with the same user and password.
@@ -85,7 +98,7 @@ struct Groups {
     out: Vec<Group>,
     /// This master password doesn't open them.
     sealed: usize,
-    /// Their host can't be the scope of a credential.
+    /// Their host can't be the scope of a credential, or nobody knows whose they are.
     no_scope: usize,
 }
 
@@ -98,7 +111,8 @@ fn groups(logins: &[Login], master: &Master) -> Groups {
     let mut all = Groups::default();
     for l in logins {
         let (host, user) = (&l.at.host, &l.at.user);
-        if !is_exact_host(host) {
+        // Without a user name the password would go out for whoever signs in: this computer's user, if nobody else.
+        if !is_exact_host(host) || user.is_none() {
             all.no_scope += 1;
             continue;
         }
@@ -195,7 +209,7 @@ fn store_all<S: SecretStore>(
     if list.is_empty() {
         return Ok(done);
     }
-    let batch = batch_id()?;
+    let batch = batch_id("xshell")?;
     let items = match store.begin_import(&batch, &list) {
         Ok(items) => items,
         Err(e) => {
@@ -227,13 +241,13 @@ fn store_all<S: SecretStore>(
     Ok(done)
 }
 
-/// A name for this import's credentials, of its own.
-fn batch_id() -> Result<String, String> {
+/// A name for this import's credentials, of its own. `from`: where they come from.
+pub(crate) fn batch_id(from: &str) -> Result<String, String> {
     let secs = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH))
         .map_or(0, |d| d.as_secs());
     let mut unique = [0u8; 4];
     getrandom::fill(&mut unique).map_err(|e| e.to_string())?;
-    Ok(format!("xshell-{secs}-{:08x}", u32::from_le_bytes(unique)))
+    Ok(format!("{from}-{secs}-{:08x}", u32::from_le_bytes(unique)))
 }
 
 /// Deletes credentials this import made and no session uses.
@@ -270,18 +284,22 @@ pub(crate) enum PasswordsEvent {
     Closed,
 }
 
-/// A result is on screen at least this long before Enter closes it.
-const UNREAD: std::time::Duration = std::time::Duration::from_millis(700);
+/// A result, or a question of the workspace, is on screen at least this long before Enter answers it.
+pub(crate) const UNREAD: std::time::Duration = std::time::Duration::from_millis(700);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Stop {
     Master,
+    Prod,
     Skip,
     Import,
 }
 
 pub(crate) struct PasswordSheet {
     logins: Vec<Login>,
+    /// "Also for PROD sessions" is ticked.
+    prod: bool,
+    prod_focus: FocusHandle,
     /// Opens the credential store, in the job.
     store: fn() -> Result<crate::credentials_view::Store, String>,
     /// What else there is to say about the import.
@@ -329,6 +347,8 @@ impl PasswordSheet {
         window.focus(&to, cx);
         PasswordSheet {
             logins,
+            prod: false,
+            prod_focus: cx.focus_handle(),
             store: crate::credentials_view::open_store,
             notes,
             count: Arc::default(),
@@ -343,8 +363,14 @@ impl PasswordSheet {
         }
     }
 
-    pub(crate) fn logins(&self) -> &[Login] {
-        &self.logins
+    /// Those to import: without the PROD sessions, unless their box is ticked.
+    pub(crate) fn logins(&self) -> Vec<Login> {
+        let chosen = |l: &&Login| self.prod || !l.prod;
+        self.logins.iter().filter(chosen).cloned().collect()
+    }
+
+    fn prod_sessions(&self) -> usize {
+        self.logins.iter().filter(|l| l.prod).count()
     }
 
     pub(crate) fn hidden(&self) -> bool {
@@ -354,6 +380,12 @@ impl PasswordSheet {
     /// Whether passwords are being stored.
     pub(crate) fn busy(&self) -> bool {
         self.busy.is_some()
+    }
+
+    /// The box "Also for PROD sessions".
+    #[cfg(test)]
+    pub(crate) fn tick_prod_for_test(&mut self) {
+        self.prod = !self.prod;
     }
 
     #[cfg(test)]
@@ -372,6 +404,8 @@ impl PasswordSheet {
     fn stops(&self) -> &'static [Stop] {
         if self.result.is_some() || self.busy() {
             &[Stop::Skip]
+        } else if self.prod_sessions() > 0 {
+            &[Stop::Master, Stop::Prod, Stop::Skip, Stop::Import]
         } else {
             &[Stop::Master, Stop::Skip, Stop::Import]
         }
@@ -380,13 +414,14 @@ impl PasswordSheet {
     fn handle(&self, s: Stop, cx: &App) -> FocusHandle {
         match s {
             Stop::Master => self.master.focus_handle(cx),
+            Stop::Prod => self.prod_focus.clone(),
             Stop::Skip => self.buttons[0].clone(),
             Stop::Import => self.buttons[1].clone(),
         }
     }
 
     fn focused(&self, window: &Window, cx: &App) -> Option<Stop> {
-        [Stop::Master, Stop::Skip, Stop::Import]
+        [Stop::Master, Stop::Prod, Stop::Skip, Stop::Import]
             .into_iter()
             .find(|s| self.handle(*s, cx).is_focused(window))
     }
@@ -443,6 +478,14 @@ impl PasswordSheet {
         if self.busy() || self.result.is_some() {
             return;
         }
+        let logins = self.logins();
+        if logins.is_empty() {
+            self.error = Some(
+                tr!("These are all PROD sessions: tick the box to import their passwords, or skip them.")
+                    .into(),
+            );
+            return cx.notify();
+        }
         let problem = self.master.read(cx).input_problem();
         if let Some(why) = problem.map(problem_text).or_else(|| {
             let empty = self.master.read(cx).is_empty();
@@ -454,14 +497,13 @@ impl PasswordSheet {
             return;
         }
         let master = self.master.update(cx, |t, cx| t.take_zeroizing(cx));
-        let logins = self.logins.clone();
         self.error = None;
         self.busy = Some(tr!("Storing the passwords\u{2026}").into());
         // Typing goes nowhere until there is a field again.
         self.take_focus(window, cx);
         self.count = Arc::default();
         let (count, so_far) = (self.count.clone(), self.count.clone());
-        let n = self.logins.len();
+        let n = logins.len();
         let open_store = self.store;
         let job = move || {
             let groups = {
@@ -568,6 +610,8 @@ impl PasswordSheet {
             ("escape", _) | ("enter" | "space", Some(Stop::Skip)) => self.leave(cx),
             ("tab", _) => self.step(k.modifiers.shift, window, cx),
             ("enter", _) if self.result.is_some() => self.leave(cx),
+            // Its own click handler answers.
+            ("enter" | "space", Some(Stop::Prod)) => return,
             ("space", Some(Stop::Import)) | ("enter", _) => self.import(window, cx),
             _ => return,
         }
@@ -606,6 +650,20 @@ impl Render for PasswordSheet {
             )));
             if !self.busy() {
                 body = body.child(div().w(px(300.0)).child(self.master.clone()));
+                let prod = self.prod_sessions();
+                if prod > 0 {
+                    body = body.child(crate::rdp_view::checkbox(
+                        "xpw-prod",
+                        &self.prod_focus,
+                        self.prod,
+                        tr!(safety, "Also for PROD sessions: {n}", n = prod),
+                        |s: &mut Self, _| {
+                            s.prod = !s.prod;
+                            s.error = None;
+                        },
+                        cx,
+                    ));
+                }
             }
             body = body.child(text(
                 tr!(
@@ -769,11 +827,18 @@ mod tests {
             name: "renamed".into(),
             ..entry("a", "ops", "WEB1")
         };
-        assert!(l.fits(&same));
+        let logins = LoginIds::only(&["c-1"]);
+        assert!(l.fits(&same, &logins));
         let own = Entry {
             credential: Some("c-1".into()),
             ..same.clone()
         };
+        // Its login was deleted: it lacks a password again.
+        let deleted = Entry {
+            credential: Some("c-2".into()),
+            ..same.clone()
+        };
+        assert!(l.fits(&deleted, &logins));
         let port = Entry {
             port: Some(2222),
             ..same.clone()
@@ -801,8 +866,34 @@ mod tests {
             entry("a", "ops", "web2"),
             entry("b", "ops", "web1"),
         ] {
-            assert!(!l.fits(&other), "{other:?}");
+            assert!(!l.fits(&other, &logins), "{other:?}");
         }
+    }
+
+    /// As for passwords from MobaXterm (VAULT-103): sent only after the user agrees, until a server accepted it once.
+    #[test]
+    fn an_imported_password_is_marked_until_a_server_accepted_it() {
+        let (mut store, dir) = store();
+        stored(&mut store, &[login("a", "ops", "web1", ONE)]);
+        let marked = store.list().iter().all(|e| e.asks_first());
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(marked);
+    }
+
+    /// A session without a user name: Xshell asks for the name and then uses the saved password. A login without a name
+    /// would send it for this computer's user (or ssh's), so there is none.
+    #[test]
+    fn a_password_without_a_user_name_gets_no_login() {
+        let nobody = Entry {
+            user: None,
+            ..entry("a", "", "web1")
+        };
+        let l = Login::new(&nobody, Sealed::parse(ONE).expect("a saved password"));
+        let (mut store, dir) = store();
+        let done = stored(&mut store, &[l]);
+        let there = store.list().len();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!((done.links.len(), done.refused, there), (0, 1, 0));
     }
 
     fn store() -> (
@@ -1012,6 +1103,46 @@ mod tests {
         assert!(events.borrow().is_empty());
         cx.simulate_keystrokes("escape");
         assert_eq!(*events.borrow(), [PasswordsEvent::Skipped { n: 2 }]);
+    }
+
+    /// PROD sessions get their passwords only after their box is ticked.
+    #[gpui::test]
+    fn prod_sessions_wait_for_their_box(cx: &mut TestAppContext) {
+        let (sheet, events, cx) = sheet(cx);
+        let chosen = |cx: &mut VisualTestContext| {
+            let logins = sheet.read_with(cx, |s, _| s.logins());
+            logins
+                .iter()
+                .map(|l| l.id().to_string())
+                .collect::<Vec<_>>()
+        };
+        sheet.update_in(cx, |s, window, cx| {
+            s.logins[0].prod = true;
+            s.take_focus(window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(chosen(cx), ["f"]);
+        cx.simulate_keystrokes("tab");
+        let at = sheet.update_in(cx, |s, window, cx| s.focused(window, cx));
+        assert_eq!(at, Some(Stop::Prod));
+        // Enter there starts nothing; Space ticks.
+        cx.simulate_keystrokes("enter");
+        crate::held_keys::HeldKeys::hands_off(cx);
+        assert_eq!(chosen(cx), ["f"]);
+        cx.simulate_keystrokes("space");
+        cx.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("space").unwrap(),
+        });
+        cx.run_until_parked();
+        assert_eq!(chosen(cx), ["a", "f"]);
+        // Nothing but PROD sessions, and the box isn't ticked: it says so.
+        sheet.update_in(cx, |s, window, cx| {
+            s.logins[1].prod = true;
+            s.prod = false;
+            s.import(window, cx);
+            assert!(s.error.as_ref().is_some_and(|e| e.contains("PROD")) && !s.busy());
+        });
+        assert!(events.borrow().is_empty());
     }
 
     fn type_master(sheet: &Entity<PasswordSheet>, text: &str, cx: &mut VisualTestContext) {

@@ -1321,7 +1321,7 @@ impl Workspace {
             return;
         }
         // Here and not in `close_now`, which also closes tabs that need no question while this one is open, maybe in
-        // another window (BUG-211).
+        // another window.
         if let Some(view) = self.pending_pane.take() {
             self.close_pane_of(&view, window, cx);
             return;

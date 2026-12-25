@@ -130,6 +130,26 @@ fn store_new(
         .map_err(|e| e.to_string())
 }
 
+/// The same for a password that no server has accepted yet: it stays marked as imported.
+fn store_unproven(
+    store: &mut crate::credentials_view::Store,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+    name: &str,
+) -> Result<(String, String), String> {
+    let label = myxterm_vault::credentials::short_label(&free_label(store, name));
+    let mut c = myxterm_vault::Credential::new(&label, myxterm_vault::Kind::Password);
+    c.username = user.map(str::to_string);
+    c.hosts = vec![host.trim().to_string()];
+    let batch = crate::import_passwords::batch_id("same")?;
+    let stored = store.add_import(&batch, &[(c, secret)]);
+    match stored.map_err(|e| e.to_string())? {
+        (ids, None) if !ids.is_empty() => Ok((ids[0].clone(), label)),
+        (_, why) => Err(why.map_or_else(|| crate::vault_io::lost().into(), |e| e.to_string())),
+    }
+}
+
 /// Stores the password typed for session `e`, for `user` at exactly `host`: (id, label). Blocking.
 pub(crate) fn add_blocking(
     e: &myxterm_sessions::Entry,
@@ -158,9 +178,23 @@ pub(crate) fn same_for_blocking(
     // One for more servers was made for more than this session.
     let only_here = matches!(&c.hosts[..], [one] if one.eq_ignore_ascii_case(host));
     if !alone || !only_here {
-        let held = store.release_for_host(login, host);
+        let to = myxterm_vault::Destination {
+            host,
+            encrypted: true,
+            prod: false,
+            exact_scope: false,
+            // "Keep the same password" was the answer: an imported one waits for no other.
+            confirmed: true,
+        };
+        let held = store.release_to(login, &to);
         let secret = held.map_err(|e| e.to_string())?.secret;
-        let (id, label) = store_new(&mut store, secret, user, host, &name)?;
+        let unproven = store.get(login).is_some_and(|c| c.imported.is_some());
+        // `store_new` refuses a host that isn't one exact name.
+        let add = match unproven && myxterm_vault::credentials::is_exact_host(host.trim()) {
+            true => store_unproven,
+            false => store_new,
+        };
+        let (id, label) = add(&mut store, secret, user, host, &name)?;
         if c.require_presence {
             let mut new = store.details(&id).map_err(|e| e.to_string())?;
             new.require_presence = true;

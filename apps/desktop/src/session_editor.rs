@@ -15,7 +15,7 @@ use gpui::{
     App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
-use myxterm_l10n::tr;
+use myxterm_l10n::{tr, trn};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -69,6 +69,15 @@ fn same_user(windows: bool, a: &str, b: &str) -> bool {
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
 /// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
 type PasswordChange = crate::password_change::PasswordFields;
+
+/// The session as the form has it, and what can be chosen before there is a host: type, environment, icon, favourite.
+type Opened = (
+    Result<Entry, String>,
+    Kind,
+    Option<String>,
+    Option<String>,
+    bool,
+);
 
 /// A saved SSH session that can carry an RDP/VNC tunnel.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -418,7 +427,7 @@ struct Shape {
     ports_listed: bool,
     /// RDP/VNC: no tunnel host chosen, so the search field shows.
     via_search: bool,
-    /// No saved login, and the session can sign in with one: the password field shows.
+    /// No saved login (any more), and the session can sign in with one: the password field shows.
     password: bool,
     /// The chosen login is for other servers: "Allow it for …" shows.
     allow_host: bool,
@@ -1084,9 +1093,15 @@ pub struct SessionEditor {
     /// Dragged by its title row.
     moved: crate::sheet_move::SheetMove,
     _pw_task: Option<gpui::Task<()>>,
+    /// Something was typed in one of the text fields.
+    typed: bool,
+    /// What the form held when it was opened ([`Self::mark_opened`]).
+    opened: Option<Opened>,
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
+    /// When it came on screen.
+    confirm_since: Option<std::time::Instant>,
     /// Logging page (TERM-014): `None` = the app setting.
     log_mode: LogMode,
     log_folder: Entity<TextInput>,
@@ -1490,6 +1505,7 @@ impl SessionEditor {
                     this.error = None;
                     this.confirm = None;
                     this.copied = false;
+                    this.typed = true;
                     cx.notify();
                 }),
             );
@@ -1874,7 +1890,10 @@ impl SessionEditor {
             workdir,
             shell_path,
             error: None,
+            typed: false,
+            opened: None,
             confirm: None,
+            confirm_since: None,
             log_mode: base_log.mode,
             log_folder,
             log_template,
@@ -2549,7 +2568,7 @@ impl SessionEditor {
         out
     }
 
-    /// The session can sign in with a saved password and has none yet, or only one for another user or server. (System
+    /// The session can sign in with a saved password and has none (any more), or only one for another user or server. (System
     /// OpenSSH on Windows and the system's RDP client ask for it themselves.)
     fn takes_password(&self, cx: &App) -> bool {
         let sent = match self.kind {
@@ -2562,7 +2581,10 @@ impl SessionEditor {
         // Asked for each time, or an account without one: there is nothing to save.
         let never = (self.kind == Kind::Ssh && self.ask_sign_in)
             || (self.kind == Kind::Rdp && self.blank_password);
-        sent && !never && (self.credential.is_none() || self.not_this_login(cx).is_some())
+        // One that was deleted isn't in the list.
+        let has = (self.credential.as_ref())
+            .is_some_and(|id| self.credentials.iter().any(|(i, _)| i == id));
+        sent && !never && (!has || self.not_this_login(cx).is_some())
     }
 
     /// Host or user name changed, or the login's password is about to be: whose the chosen login is has to be known now
@@ -2679,6 +2701,18 @@ impl SessionEditor {
         (other && self.same_server(&login, cx)).then_some((id, whose, user))
     }
 
+    /// The session `new`, as this form saves it, has the login that it was opened with: nobody chose another one or none.
+    pub fn login_untouched(&self, new: &Entry) -> bool {
+        new.credential == self.base.credential
+            && new.kind == self.base.kind
+            && !new.desktop.blank_password
+    }
+
+    /// The session `new` signs in at the same place and as the same user as when the form was opened.
+    pub fn same_sign_in(&self, new: &Entry) -> bool {
+        (&new.host, new.port, &new.user) == (&self.base.host, self.base.port, &self.base.user)
+    }
+
     /// Back in the form, at the user name.
     pub fn focus_user(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(h) = self.stop_handle(Field::User.into(), cx) {
@@ -2700,8 +2734,34 @@ impl SessionEditor {
         Some(what.into())
     }
 
-    /// Why a password that is typed here can't be stored.
+    /// The form is complete: what it holds now is no change of the user's.
+    pub fn mark_opened(&mut self, cx: &App) {
+        self.opened = Some(self.chosen(cx));
+    }
+
+    fn chosen(&self, cx: &App) -> Opened {
+        let (kind, env) = (self.kind, self.env.clone());
+        let (icon, favorite) = (self.icon.clone(), self.favorite);
+        (self.build(cx), kind, env, icon, favorite)
+    }
+
+    /// Whether something was typed or chosen in the form that is lost if it closes.
+    pub fn touched(&self, cx: &App) -> bool {
+        let secret = !self.password.read(cx).is_empty()
+            || self.pw_change.as_ref().is_some_and(|p| p.typed(cx))
+            || self.code_typed(cx);
+        let chosen = |opened: &Opened| *opened != self.chosen(cx);
+        self.typed || secret || self.opened.as_ref().is_some_and(chosen)
+    }
+
+    /// Why a password that is typed here can't be stored, or a setup key that Save would lose.
     fn typed_problem(&self, cx: &App) -> Option<String> {
+        if self.code_typed(cx) {
+            return Some(
+                tr!("The setup key of the one-time code isn't saved yet. Press \u{201c}Save setup key\u{201d} first, or Cancel beside it.")
+                    .into(),
+            );
+        }
         if let Some(p) = self.pw_change.as_ref().filter(|p| p.typed(cx)) {
             return match self.chosen_credential() {
                 None => Some(tr!("This credential no longer exists.").into()),
@@ -2734,6 +2794,24 @@ impl SessionEditor {
         Some(Typed::New(secret))
     }
 
+    /// Save by a key. The second press of two quick ones doesn't confirm what the first one has just put on screen.
+    fn save_by_key(&mut self, connect: bool, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let unread = (self.confirm_since.filter(|_| self.confirm.is_some()))
+            .is_some_and(|t| now.duration_since(t) < crate::import_passwords::UNREAD);
+        if !unread {
+            self.save(connect, cx);
+        }
+    }
+
+    /// The Save buttons, by mouse or key.
+    fn press_save(&mut self, connect: bool, ev: &gpui::ClickEvent, cx: &mut Context<Self>) {
+        match ev {
+            gpui::ClickEvent::Keyboard(_) => self.save_by_key(connect, cx),
+            _ => self.save(connect, cx),
+        }
+    }
+
     fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
         // It would be lost: the form closes.
         if let Some(why) = self.typed_problem(cx) {
@@ -2748,6 +2826,7 @@ impl SessionEditor {
                     // (UI_SPEC §5). The buttons then read "Confirm …" so the second step is visible (S13.02).
                     self.error = None;
                     self.confirm = Some(risky);
+                    self.confirm_since = Some(cx.background_executor().now());
                     cx.notify();
                     return;
                 }
@@ -2795,7 +2874,7 @@ impl SessionEditor {
             "escape" => cx.emit(EditorEvent::Cancel),
             "enter" if k.modifiers.secondary(cx) => {
                 self.take_highlighted(window, cx);
-                self.save(k.modifiers.shift, cx)
+                self.save_by_key(k.modifiers.shift, cx)
             }
             "tab" => self.move_focus(!k.modifiers.shift, window, cx),
             _ => return,
@@ -4755,6 +4834,25 @@ impl SessionEditor {
                             )),
                         ),
                 );
+            // Before anything is saved: the others get the new password, too.
+            let here = usize::from(self.base.credential.as_ref() != Some(id));
+            let n = crate::vault_io::sessions_using(id) + here;
+            if n > 1 {
+                col = col.child(
+                    div()
+                        .debug_selector(|| "pw-shared".into())
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(tr!(
+                            "It is {n}: all of them sign in with the new password.",
+                            n = trn!(
+                                n = n,
+                                one = "used by {n} session",
+                                other = "used by {n} sessions"
+                            )
+                        )),
+                );
+            }
         }
         if let Some(b) = &self.pw_busy {
             col = col.child(
@@ -7287,7 +7385,9 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                            cx.listener(|this, ev, _, cx| {
+                                                this.press_save(false, ev, cx)
+                                            }),
                                         ),
                                     )
                                     .child(
@@ -7303,7 +7403,9 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(true, cx)),
+                                            cx.listener(|this, ev, _, cx| {
+                                                this.press_save(true, ev, cx)
+                                            }),
                                         ),
                                     ),
                             ),
@@ -9734,6 +9836,11 @@ impl SessionEditor {
         self.save(true, cx);
     }
 
+    /// The first row of "Sign in with".
+    pub(crate) fn no_login_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_login(Button::SignIn, None, window, cx);
+    }
+
     pub(crate) fn error_for_test(&self) -> String {
         self.error.clone().unwrap_or_default()
     }
@@ -9749,7 +9856,8 @@ mod password_field_ui_tests {
     fn the_password_field_shows_where_a_password_is_sent(cx: &mut TestAppContext) {
         let shows = |e: &Entry, cx: &mut TestAppContext| {
             let (ed, cx) = cx.add_window_view(|window, cx| {
-                SessionEditor::new(Some(e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+                let logins = vec![("c-1".to_string(), "ops@db".to_string())];
+                SessionEditor::new(Some(e), Vec::new(), Vec::new(), logins, window, cx)
             });
             cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
             cx.run_until_parked();
@@ -9821,5 +9929,275 @@ mod password_field_ui_tests {
         assert!(!ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
         ed.update(cx, |ed, _| ed.embed = Some(true));
         assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+    }
+}
+
+/// The form as a whole: every field and every type of session.
+#[cfg(test)]
+mod whole_form_tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+
+    fn form<'a>(
+        e: &Entry,
+        logins: &[&str],
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<SessionEditor>, &'a mut VisualTestContext) {
+        let logins = logins.iter().map(|l| (l.to_string(), l.to_string()));
+        let logins = logins.collect();
+        let folders = vec![vec!["Lab".to_string()]];
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(e), Vec::new(), folders, logins, window, cx)
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(2600.0)));
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        (ed, cx)
+    }
+
+    /// Opened and saved without a change, a session is what it was: no field is lost.
+    #[gpui::test]
+    fn saving_without_a_change_changes_nothing(cx: &mut TestAppContext) {
+        const COMMON: &str = r##"
+id = "s-1"
+name = "all"
+folder = ["DC", "Core"]
+environment = "QA"
+notes = "rack 4"
+agent_notes = "ask first"
+favorite = true
+order = 3
+"##;
+        const TERMINAL: &str = r##"
+[log]
+mode = "always"
+folder = "DC"
+template = "{host}.log"
+if_exists = "append"
+format = "plain"
+timestamps = "utc"
+[look]
+icon = "own-0123456789abcdef"
+background = "#102030"
+cursor = "#FFB000"
+later = "kept"
+"##;
+        let system = r##"
+host = "db.example"
+user = "ops"
+port = 2222
+jump = "me@bastion:22"
+identity_file = "~/.ssh/k"
+credential = "c-1"
+term = "vt220"
+files_auto = false
+[ssh]
+compression = true
+x11 = true
+x11_trusted = true
+agent_forwarding = true
+keepalive_secs = 30
+remote_command = "sudo -i"
+connect_timeout_secs = 12
+engine = "system"
+no_auto_reconnect = true
+ask_sign_in = true
+[ssh.legacy]
+sha1_kex = true
+group1_kex = true
+ssh_rsa_host_key = true
+cbc_ciphers = true
+hmac_sha1 = true
+rsa_sha1_signatures = true
+[[ssh.forwards]]
+kind = "local"
+port = 8080
+to_host = "db"
+to_port = 5432
+[[ssh.forwards]]
+kind = "dynamic"
+port = 1080
+"##;
+        let builtin = r##"
+host = "db.example"
+user = "ops"
+credential = "c-1"
+[ssh]
+engine = "builtin"
+[ssh.proxy]
+kind = "http"
+host = "proxy.example"
+port = 8081
+username = "p"
+credential = "c-2"
+"##;
+        let rdp = r##"
+kind = "rdp"
+host = "pc.example"
+user = 'CORP\ann'
+port = 3390
+[desktop]
+fullscreen = true
+cert_tofu = true
+embed = true
+nla = "require"
+legacy_graphics = true
+keep_alive_mins = 9
+sharp_picture = true
+blank_password = true
+[look]
+icon = "router"
+"##;
+        let rdp_login = r##"
+kind = "rdp"
+host = "pc.example"
+credential = "c-1"
+[desktop]
+embed = false
+sharp_picture = false
+"##;
+        let vnc = r##"
+kind = "vnc"
+host = "pc.example"
+port = 5901
+[desktop]
+tunnel_via = "s-9"
+embed = true
+require_tls = true
+"##;
+        let telnet = r##"
+kind = "telnet"
+host = "sw.example"
+port = 2323
+credential = "c-1"
+term = "vt100"
+"##;
+        let mosh = r##"
+kind = "mosh"
+host = "db.example"
+user = "ops"
+port = 2222
+identity_file = "~/.ssh/k"
+"##;
+        let web = r##"
+kind = "web"
+host = "192.0.2.10"
+user = "admin"
+[web]
+url = "https://192.0.2.10:8443/x"
+"##;
+        for (what, text) in [
+            ("system ssh", format!("{COMMON}{system}{TERMINAL}")),
+            ("built-in ssh", format!("{COMMON}{builtin}{TERMINAL}")),
+            ("rdp", format!("{COMMON}{rdp}")),
+            ("rdp with a login", format!("{COMMON}{rdp_login}")),
+            ("vnc", format!("{COMMON}{vnc}")),
+            ("telnet", format!("{COMMON}{telnet}{TERMINAL}")),
+            ("mosh", format!("{COMMON}{mosh}{TERMINAL}")),
+            ("web", format!("{COMMON}{web}")),
+        ] {
+            let e: Entry = toml::from_str(&text).unwrap_or_else(|e| panic!("{what}: {e}"));
+            let (ed, cx) = form(&e, &["c-1", "c-2"], cx);
+            let saved = ed.read_with(cx, |ed, cx| ed.build(cx));
+            assert_eq!(saved.as_ref(), Ok(&e), "{what}");
+        }
+    }
+
+    /// Tab goes through the form as it is drawn: from top to bottom, and in a row from left to right. Nothing that is
+    /// drawn is passed over, and nothing hidden is stopped at.
+    #[test]
+    fn tab_follows_what_is_drawn() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::whole_form_tests::tab_order_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn tab_order_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let mut e = myxterm_sessions::entry("db", "192.0.2.1", Some("ops"), None);
+        for kind in KINDS {
+            for engine in [Engine::System, Engine::Builtin] {
+                for (login, change, asks) in [
+                    (None, false, false),
+                    (Some("c-1"), false, false),
+                    (Some("c-1"), true, false),
+                    (Some("c-1"), true, true),
+                    (None, false, true),
+                ] {
+                    e.kind = kind;
+                    e.ssh.engine = engine;
+                    e.ssh.ask_sign_in = asks;
+                    e.desktop.blank_password = asks;
+                    e.credential = login.map(str::to_string);
+                    e.web.url = "https://192.0.2.1/".into();
+                    let (ed, cx) = form(&e, &["c-1"], cx);
+                    if change && ed.read_with(cx, |ed, cx| ed.shape(cx).pw_listed) {
+                        ed.update_in(cx, |ed, window, cx| ed.open_password_change(window, cx));
+                        cx.run_until_parked();
+                    }
+                    ed.read_with(cx, |ed, cx| {
+                        let what = format!("{kind:?} {engine:?} {login:?} {change} {asks}");
+                        let order = tab_order(&ed.shape(cx));
+                        let drawn = ed.rendered.borrow().clone();
+                        for s in &drawn {
+                            assert!(
+                                order.contains(s),
+                                "{what}: {s:?} is drawn, Tab never gets there"
+                            );
+                        }
+                        for s in &order {
+                            assert!(drawn.contains(s), "{what}: {s:?} isn't drawn");
+                        }
+                        let at = |s: &Stop| match s {
+                            Stop::Field(f) => match ed.entity(*f) {
+                                Some(t) => t.read(cx).painted_bounds(),
+                                None => ed.secret_entity(*f)?.read(cx).painted_bounds(),
+                            },
+                            _ => ed.stop_bounds.borrow().get(s).copied(),
+                        };
+                        let places: Vec<_> =
+                            order.iter().filter_map(|s| Some((s, at(s)?))).collect();
+                        assert!(places.len() + 3 > order.len(), "{what}: {}", places.len());
+                        for w in places.windows(2) {
+                            let ((a, x), (b, y)) = (&w[0], &w[1]);
+                            let one_row = x.top() < y.bottom() && y.top() < x.bottom();
+                            let follows = match one_row {
+                                true => x.left() <= y.left(),
+                                false => x.top() < y.top(),
+                            };
+                            assert!(follows, "{what}: {a:?} {x:?} before {b:?} {y:?}");
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    /// What was chosen in a new form counts as what was typed in it (its type, icon and environment, before the host).
+    #[gpui::test]
+    fn choices_in_a_new_form_are_not_thrown_away(cx: &mut TestAppContext) {
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let mut ed = SessionEditor::new(None, Vec::new(), Vec::new(), Vec::new(), window, cx);
+            ed.mark_opened(cx);
+            ed
+        });
+        cx.run_until_parked();
+        assert!(!ed.read_with(cx, |ed, cx| ed.touched(cx)));
+        let choices: [fn(&mut SessionEditor); 4] = [
+            |ed| ed.env = Some("PROD".into()),
+            |ed| ed.icon = Some("router".into()),
+            |ed| ed.favorite = true,
+            |ed| ed.kind = Kind::Rdp,
+        ];
+        for choose in choices {
+            ed.update(cx, |ed, cx| {
+                ed.mark_opened(cx);
+                choose(ed);
+                assert!(ed.touched(cx));
+            });
+        }
     }
 }

@@ -446,6 +446,32 @@ pub(crate) fn store_place() -> Result<(PathBuf, Box<dyn SecretStore>), String> {
     Ok((dir, myxterm_vault::platform_store()))
 }
 
+/// The ids of the saved logins (never touches the keychain), to tell a session whose login was deleted from one that has
+/// it. `None`: the list can't be read, and nothing counts as deleted.
+pub(crate) struct LoginIds(Option<std::collections::HashSet<String>>);
+
+impl LoginIds {
+    pub(crate) fn read() -> LoginIds {
+        let ids = |s: Store| s.list().iter().map(|e| e.id.clone()).collect();
+        LoginIds(open_store().ok().map(ids))
+    }
+
+    /// These logins, and no others.
+    #[cfg(test)]
+    pub(crate) fn only(ids: &[&str]) -> LoginIds {
+        LoginIds(Some(ids.iter().map(|id| id.to_string()).collect()))
+    }
+
+    /// Whether session `e` has no saved login, or one that was deleted.
+    pub(crate) fn lacks(&self, e: &myxterm_sessions::Entry) -> bool {
+        match (&e.credential, &self.0) {
+            (None, _) => true,
+            (Some(id), Some(all)) => !all.contains(id),
+            (Some(_), None) => false,
+        }
+    }
+}
+
 /// Ids and labels of the passwords to pick from (never touches the keychain), and of `used`: what the session has now.
 pub fn login_labels(used: &[&str]) -> Vec<(String, String)> {
     open_store()

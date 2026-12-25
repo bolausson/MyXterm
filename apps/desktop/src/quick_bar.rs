@@ -151,6 +151,12 @@ impl QuickBars {
     pub fn sheet_open(&self) -> bool {
         self.editor.is_some() || self.name.is_some()
     }
+
+    /// What has the keyboard in the open one of them.
+    pub fn sheet_focus(&self, cx: &App) -> Option<FocusHandle> {
+        let editor = self.editor.as_ref().map(|e| e.0.focus_handle(cx));
+        editor.or_else(|| self.name.as_ref().map(|b| b.input.focus_handle(cx)))
+    }
 }
 
 /// The file; the demo never shows or changes the user's own.
@@ -705,23 +711,41 @@ impl Workspace {
         Ok(())
     }
 
+    /// Of the sets that another program had, those that come along: a set whose name is here already stays as it is,
+    /// unless it is empty. Two with one name are one. Each with the number of its commands that can't.
+    pub(super) fn new_sets(sets: Vec<(Set, usize)>) -> Vec<(Set, usize)> {
+        let here = load().0;
+        let (mut new, mut left_out) = (Quick::default(), Vec::new());
+        new.sets.clear();
+        for (s, left) in sets {
+            if (here.set(&s.name)).is_some_and(|i| !here.sets[i].commands.is_empty()) {
+                continue;
+            }
+            match new.set(&s.name) {
+                Some(i) => {
+                    new.sets[i].commands.extend(s.commands);
+                    left_out[i] += left;
+                }
+                None => {
+                    new.sets.push(s);
+                    left_out.push(left);
+                }
+            }
+        }
+        new.sets.into_iter().zip(left_out).collect()
+    }
+
     /// Adds sets that another program had, and returns how many commands that were. A set whose name is here already
     /// stays as it is, unless it is empty.
     pub(super) fn import_quick(
         &mut self,
-        sets: Vec<Set>,
+        sets: Vec<(Set, usize)>,
         cx: &mut Context<Self>,
     ) -> Result<usize, String> {
-        let fresh = |q: &Quick, s: &Set| {
-            let at = q.set(&s.name);
-            at.is_none_or(|i| q.sets[i].commands.is_empty())
-        };
         // Read again: the file may have been changed since the start.
         (self.quick.data, self.quick.broken) = load();
-        let sets: Vec<Set> = sets
-            .into_iter()
-            .filter(|s| fresh(&self.quick.data, s))
-            .collect();
+        let mut sets: Vec<Set> = Self::new_sets(sets).into_iter().map(|(s, _)| s).collect();
+        sets.retain(|s| !s.commands.is_empty());
         let (Some(first), n) = (
             sets.first().map(|s| s.name.clone()),
             sets.iter().map(|s| s.commands.len()).sum(),
@@ -731,6 +755,9 @@ impl Workspace {
         self.change_quick(cx, |q| {
             for s in sets {
                 match q.set(&s.name) {
+                    Some(_) if s.commands.len() > quick::MAX_COMMANDS => {
+                        return Err(Problem::TooMany);
+                    }
                     Some(i) => q.sets[i].commands = s.commands,
                     None => q.add_set(s).map(|_| ())?,
                 }
@@ -800,10 +827,7 @@ impl Workspace {
                 }
             }
             if let Some((_, ret, _)) = ws.quick.editor.take() {
-                match ret {
-                    Some(h) => window.focus(&h, cx),
-                    None => ws.refocus_active(window, cx),
-                }
+                ws.focus_back(ret, window, cx);
             }
             cx.notify();
         });
@@ -881,10 +905,8 @@ impl Workspace {
             self.quick.set = name;
             self.save_settings();
         }
-        match self.quick.name.take().and_then(|b| b.ret) {
-            Some(h) => window.focus(&h, cx),
-            None => self.refocus_active(window, cx),
-        }
+        let ret = self.quick.name.take().and_then(|b| b.ret);
+        self.focus_back(ret, window, cx);
         cx.notify();
     }
 
@@ -1451,9 +1473,12 @@ impl Workspace {
                 )
                 .on_click(cx.listener(|ws, _, window, cx| ws.close_quick_name(true, window, cx))),
             );
+        let input = b.input.focus_handle(cx);
         let card = crate::quick_editor::card(title, px(420.0))
-            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
                 match ev.keystroke.key.as_str() {
+                    // On a button it presses that one.
+                    "enter" if !input.is_focused(window) => return,
                     "enter" if ev.is_held => {}
                     "enter" => ws.close_quick_name(true, window, cx),
                     "escape" => ws.close_quick_name(false, window, cx),

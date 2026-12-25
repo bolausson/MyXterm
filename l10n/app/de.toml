@@ -3745,6 +3745,11 @@ src = "Traditional Chinese"
 tgt = "Traditionelles Chinesisch"
 draft = "machine"
 
+[msg.2a3d3f8221b097ce]
+src = "Hosts from ~/.ssh/config"
+tgt = "Hosts aus ~/.ssh/config"
+draft = "machine"
+
 [msg.2a457f833daa4eb0]
 src = "MAC address"
 tgt = "MAC-Adresse"
@@ -4316,6 +4321,11 @@ draft = "machine"
 [msg.30f1d35ba7c6bd1e]
 src = "Still open: its files were being copied or edited"
 tgt = "Noch offen: Gerade wurden Dateien daraus kopiert oder bearbeitet"
+draft = "machine"
+
+[msg.312db1ed58693c7c]
+src = "The setup key of the one-time code isn't saved yet. Press “Save setup key” first, or Cancel beside it."
+tgt = "Der Einrichtungsschlüssel des Einmalcodes ist noch nicht gespeichert. Klicken Sie zuerst auf „Einrichtungsschlüssel speichern“ oder daneben auf „Abbrechen“."
 draft = "machine"
 
 [msg.313f27c3cb3e0994]
@@ -7827,6 +7837,11 @@ tgt_one = "Löscht die {n} Kopie mit Ihren Änderungen; das lässt sich nicht r�
 tgt_other = "Löscht die {n} Kopien mit Ihren Änderungen; das lässt sich nicht rückgängig machen"
 draft = "machine"
 
+[msg.5a32f0d2f5a0bb1e]
+src = "Fold or unfold Local"
+tgt = "„Lokal“ ein- oder ausklappen"
+draft = "machine"
+
 [msg.5a4da00f4b9808e8]
 ctx = "reconnect bar"
 src = "Reconnect"
@@ -8170,6 +8185,11 @@ draft = "machine"
 [msg.5f7188e2b865423e]
 src = "Press again: {discard}"
 tgt = "Erneut drücken: {discard}"
+draft = "machine"
+
+[msg.5f7ccbf1d988c69b]
+src = "Fold or unfold ~/.ssh/config"
+tgt = "~/.ssh/config ein- oder ausklappen"
 draft = "machine"
 
 [msg.5f7dbbf07fb92939]
@@ -12743,6 +12763,11 @@ src = "Opens in vncviewer (TigerVNC) or Remmina if installed, unless “Open in�
 tgt = "Öffnet sich in vncviewer (TigerVNC) oder Remmina, sofern installiert, außer „Öffnen in“ oder Einstellungen > VNC-Client legen den MyXterm-Tab fest. Der Viewer fragt nach dem Passwort."
 draft = "machine"
 
+[msg.956880f36e6aeb16]
+src = "These are all PROD sessions: tick the box to import their passwords, or skip them."
+tgt = "Das sind alles PROD-Sitzungen: Aktivieren Sie das Kästchen, um ihre Passwörter zu importieren, oder überspringen Sie sie."
+draft = "machine"
+
 [msg.958357a1f26a223e]
 src = "Multi-input · {receiving}"
 tgt = "Mehrfacheingabe · {receiving}"
@@ -14475,6 +14500,11 @@ src = "Use this image"
 tgt = "Dieses Bild verwenden"
 draft = "machine"
 
+[msg.a8bc56e6dbdd7ae4]
+src = "Fold or unfold Favorites"
+tgt = "„Favoriten“ ein- oder ausklappen"
+draft = "machine"
+
 [msg.a8d3b20e80ef67d5]
 ctx = "this machine"
 src = "this computer"
@@ -15764,6 +15794,13 @@ src = "{full} holds more than {max} items; delete it from the terminal instead."
 tgt = "{full} enthält mehr als {max} Elemente; löschen Sie es stattdessen im Terminal."
 draft = "machine"
 
+[msg.b883382c2794d71f]
+src_one = "{n} saved password isn't imported, because its session has no user name: {list}."
+src_other = "{n} saved passwords aren't imported, because their sessions have no user name: {list}."
+tgt_one = "{n} gespeichertes Passwort wird nicht importiert, weil seine Sitzung keinen Benutzernamen hat: {list}."
+tgt_other = "{n} gespeicherte Passwörter werden nicht importiert, weil ihre Sitzungen keinen Benutzernamen haben: {list}."
+draft = "machine"
+
 [msg.b89d8e193a413f10]
 src = "Not opened: {names} (the address isn't valid; edit the session)."
 tgt = "Nicht geöffnet: {names} (die Adresse ist ungültig; bearbeiten Sie die Sitzung)."
@@ -15815,6 +15852,13 @@ draft = "machine"
 [msg.b8fc73e8e7201d81]
 src = "As in Settings"
 tgt = "Wie in den Einstellungen"
+draft = "machine"
+
+[msg.b915b1ae27b28b0b]
+src_one = "{n} of them is a PROD session: {list}."
+src_other = "{n} of them are PROD sessions: {list}."
+tgt_one = "{n} davon ist eine PROD-Sitzung: {list}."
+tgt_other = "{n} davon sind PROD-Sitzungen: {list}."
 draft = "machine"
 
 [msg.b91b5ee1e9f4d90a]

@@ -120,6 +120,14 @@ impl Workspace {
         self.show_desktops(s, window, cx);
     }
 
+    /// A tab left without being closed (it joined another one, or its pane moved): what it uncovered in its group is on
+    /// screen now.
+    pub(super) fn groups_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for s in self.main_strips() {
+            self.shown_changed(s, window, cx);
+        }
+    }
+
     /// After tabs closed: empty groups go, the other groups show what they have now, and the keyboard goes to the tab
     /// in front of the group in front.
     pub(super) fn after_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
