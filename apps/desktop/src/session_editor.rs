@@ -975,6 +975,8 @@ pub struct SessionEditor {
     code: code::CodeRow,
     /// The outcome of the last Change / Forget: text and whether it failed.
     pw_notice: Option<(String, bool)>,
+    /// Dragged by its title row.
+    moved: crate::sheet_move::SheetMove,
     _pw_task: Option<gpui::Task<()>>,
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
@@ -1665,6 +1667,7 @@ impl SessionEditor {
             pw_busy: None,
             code: code::CodeRow::load(),
             pw_notice: None,
+            moved: Default::default(),
             _pw_task: None,
             credentials,
             base,
@@ -2289,6 +2292,10 @@ impl SessionEditor {
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.moved.key(ev, window.viewport_size(), cx) {
+            cx.notify();
+            return cx.stop_propagation();
+        }
         let k = &ev.keystroke;
         match k.key.as_str() {
             // The Change password fields take Enter and Escape while they are open.
@@ -5940,10 +5947,21 @@ impl Render for SessionEditor {
             .absolute()
             .inset_0()
             .flex()
+            .flex_col()
             .items_center()
-            .justify_center()
-            .bg(theme::scrim())
+            .bg(self.moved.veil())
             .occlude()
+            .on_mouse_move(cx.listener(|this, ev, window, cx| {
+                if this.moved.drag(ev, window.viewport_size()) {
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, _| this.moved.release()),
+            )
+            // A fixed top edge: centred, the whole sheet jumped with the height of the page that is open.
+            .child(div().flex_none().h(gpui::relative((1.0 - SHEET_MAX) / 2.0)))
             .child(
                 div()
                     .track_focus(&self.focus)
@@ -5961,6 +5979,7 @@ impl Render for SessionEditor {
                         }),
                     )
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
+                    .debug_selector(|| "session-editor".into())
                     .w(px(SHEET_W))
                     .max_w(gpui::relative(SHEET_MAX))
                     .max_h(gpui::relative(SHEET_MAX))
@@ -5981,6 +6000,16 @@ impl Render for SessionEditor {
                     // Header
                     .child(
                         div()
+                            .debug_selector(|| "session-editor-title".into())
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(|this, ev, window, cx| {
+                                    this.moved.press(ev);
+                                    // The field being filled in keeps the keyboard.
+                                    window.prevent_default();
+                                    cx.notify();
+                                }),
+                            )
                             .flex_none()
                             .px_5()
                             .pt_4()
@@ -6001,20 +6030,37 @@ impl Render for SessionEditor {
                                     .child(title),
                             )
                             .children(self.env.as_deref().map(|e| env_plate(e, true)))
+                            // A press on Close doesn't take hold of the sheet.
                             .child(
-                                self.stop(Button::Close.into(), div().id("ed-close"), cx)
-                                    .size(px(28.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(size::R_MD))
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(c(color::HOVER)))
-                                    .tooltip(crate::files_panel::tip(tr!("Close"), &["esc"]))
-                                    .on_click(
-                                        cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
-                                    )
-                                    .child(icon("close", 14.0, color::TEXT_TERTIARY)),
+                                div()
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .child(
+                                        self.stop(
+                                            Button::Close.into(),
+                                            div()
+                                                .id("ed-close")
+                                                .debug_selector(|| "ed-close".into()),
+                                            cx,
+                                        )
+                                        .size(px(28.0))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(size::R_MD))
+                                        .cursor_pointer()
+                                        .hover(|s| s.bg(c(color::HOVER)))
+                                        .tooltip(crate::files_panel::tip(tr!("Close"), &["esc"]))
+                                        .on_click(
+                                            cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                        )
+                                        .child(icon(
+                                            "close",
+                                            14.0,
+                                            color::TEXT_TERTIARY,
+                                        )),
+                                    ),
                             ),
                     )
                     // Everything between the header and the footer scrolls, so Save and Cancel stay visible
@@ -6202,7 +6248,16 @@ impl Render for SessionEditor {
                                         ),
                                     ),
                             ),
-                    ),
+                    )
+                    .map(|sheet| {
+                        let window = window.viewport_size();
+                        let width = px(SHEET_W).min(window.width * SHEET_MAX);
+                        let home = gpui::point(
+                            (window.width - width) / 2.0,
+                            window.height * ((1.0 - SHEET_MAX) / 2.0),
+                        );
+                        self.moved.apply(sheet, home, window)
+                    }),
             )
     }
 }
@@ -7608,6 +7663,154 @@ mod env_custom_ui_tests {
         cx.update(|_, cx| ed.read(cx).build(cx))
             .expect("the form is valid")
             .environment
+    }
+
+    /// The sheet was centred, so its top edge, the type row and the page tabs jumped with the height of every page:
+    /// a click on the next tab landed beside it. It grows and shrinks at the bottom only.
+    #[gpui::test]
+    fn the_sheet_keeps_its_top_edge_on_every_page_and_type(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, None);
+        for (w, h) in [(1280.0, 800.0), (480.0, 400.0)] {
+            cx.simulate_resize(gpui::size(px(w), px(h)));
+            let mut seen = Vec::new();
+            for kind in [Kind::Ssh, Kind::Telnet, Kind::Rdp, Kind::Web, Kind::Local] {
+                for page in [Page::Advanced, Page::Network, Page::Logging, Page::Bookmark] {
+                    ed.update(cx, |e, cx| {
+                        (e.kind, e.page) = (kind, page);
+                        cx.notify();
+                    });
+                    cx.run_until_parked();
+                    let b = cx.debug_bounds("session-editor").expect("drawn");
+                    assert!(
+                        b.top() >= px(0.0) && b.bottom() <= px(h),
+                        "{kind:?} {page:?}: {b:?}"
+                    );
+                    seen.push((b.top(), b.size.height));
+                }
+            }
+            let top = seen[0].0;
+            assert!(seen.iter().all(|s| s.0 == top), "{w}x{h}: {seen:?}");
+            if h == 800.0 {
+                let height = seen[0].1;
+                assert!(seen.iter().any(|s| s.1 != height), "the pages differ");
+            }
+        }
+    }
+
+    /// Dragged by its title row, the sheet shows what is behind it. It stays in the window and where it was put, on every
+    /// page; a double click on the title row puts it back.
+    #[gpui::test]
+    fn the_sheet_is_moved_by_its_title_row(cx: &mut TestAppContext) {
+        use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, point};
+        let (ed, cx) = open(cx, None);
+        cx.simulate_resize(gpui::size(px(1280.0), px(800.0)));
+        cx.run_until_parked();
+        let sheet = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            cx.debug_bounds("session-editor").expect("drawn")
+        };
+        let home = sheet(cx);
+        let title = cx.debug_bounds("session-editor-title").expect("drawn");
+        let at = title.origin + point(px(60.0), px(20.0));
+        let drag = |to: gpui::Point<gpui::Pixels>, cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(at, None, Modifiers::none());
+            cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        };
+        drag(at + point(px(200.0), px(0.0)), cx);
+        let moved = sheet(cx);
+        assert_eq!(moved.origin, home.origin + point(px(200.0), px(0.0)));
+        // No button held any more: the pointer goes its own way.
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        assert_eq!(sheet(cx), moved);
+        // A page with another height: same place, still in the window.
+        for page in [Page::Network, Page::Bookmark, Page::Advanced] {
+            ed.update(cx, |e, cx| {
+                e.page = page;
+                cx.notify();
+            });
+            let b = sheet(cx);
+            assert_eq!(b.origin, moved.origin);
+            assert!(b.bottom() <= px(800.0), "{b:?}");
+        }
+        let there = at + point(px(200.0), px(0.0));
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: there,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            button: MouseButton::Left,
+            position: there,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+        });
+        assert_eq!(sheet(cx).origin, home.origin);
+        // By keyboard, from a text field, too: aside to the right, to the left, back.
+        let chord = if cfg!(target_os = "macos") {
+            "cmd-shift-f7"
+        } else {
+            "ctrl-shift-f7"
+        };
+        let mut by_key = || {
+            cx.simulate_keystrokes(chord);
+            sheet(cx).left()
+        };
+        let (right, left, back) = (by_key(), by_key(), by_key());
+        assert!(right > home.left() && left < home.left() && back == home.left());
+        // The field being filled in keeps the keyboard while the sheet is moved.
+        let host = ed.read_with(cx, |e, cx| e.host.read(cx).focus_handle(cx));
+        cx.update(|window, cx| window.focus(&host, cx));
+        drag(at + point(px(100.0), px(0.0)), cx);
+        cx.run_until_parked();
+        assert!(cx.update(|window, _| host.is_focused(window)));
+        assert_ne!(sheet(cx).origin, home.origin);
+        // Pressed on Close and let go beside it: neither closed nor moved.
+        cx.simulate_keystrokes(chord);
+        cx.simulate_keystrokes(chord);
+        let now = sheet(cx);
+        let close = cx.debug_bounds("ed-close").expect("drawn").center();
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = closed.clone();
+        let _sub = cx.update(|_, cx| {
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() || matches!(ev, EditorEvent::Cancel));
+            })
+        });
+        let beside = close + point(px(-200.0), px(150.0));
+        cx.simulate_mouse_down(close, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(beside, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(beside, MouseButton::Left, Modifiers::none());
+        assert!(!closed.get());
+        assert_eq!(sheet(cx), now);
+        cx.simulate_click(close, Modifiers::none());
+        assert!(closed.get(), "a click closes");
+        // Down to the lower edge and against it: it keeps its height.
+        let high = sheet(cx).size.height;
+        for step in 0..30 {
+            let from = cx
+                .debug_bounds("session-editor-title")
+                .expect("drawn")
+                .origin
+                + point(px(60.0), px(20.0));
+            cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+            let to = from + point(px(0.0), px(40.0 + step as f32));
+            cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+            cx.run_until_parked();
+        }
+        assert_eq!(sheet(cx).size.height, high);
+        // The window becomes small: the sheet is all there in the first frame.
+        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
+        cx.run_until_parked();
+        let b = sheet(cx);
+        assert!(
+            b.left() >= px(0.0) && b.right() <= px(480.0) && b.bottom() <= px(400.0),
+            "{b:?}"
+        );
     }
 
     /// Review VNC-VIEW-R1 round 2, E1: Require TLS is offered only where the MyXterm tab can open the session.

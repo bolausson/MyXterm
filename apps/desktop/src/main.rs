@@ -94,6 +94,7 @@ mod session_icons;
 mod session_log;
 mod session_tree;
 mod setting_help;
+mod sheet_move;
 mod shell_idle;
 mod shells;
 mod snippet_sheet;
