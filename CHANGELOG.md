@@ -66,6 +66,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - Settings > Security > **Always type the fingerprint** (off by default, a policy can lock it on): asks for the typed characters on every host.
 
 ### Changed
+- The themes in the View menu are in a menu of their own, **Theme**, beside it: all of them, with a check at the chosen one (APP-002).
 - **A saved password that several sessions use is replaced only if you say so (VAULT-101)**: after a server refused it, the box "Update the saved password" starts unticked then, as it does in PROD sessions. Until now the new password replaced the old one for all of them, on other servers, too.
 - **First start**: the empty Hosts page begins with the box to type `user@host` into, and one **Import sessions** tile lists all five programs MyXterm reads. The session editor has the **Folder** on its first page.
 - **Host key cards wait less outside PROD**: on a host that no PROD session uses, the 5 seconds before "Replace key and connect" count from the moment the warning appeared, not from the last step, so whoever read the warning doesn't wait again. And on the first connection to such a host, Enter is "Trust and save", once the card has been in front of you for a second and only if you pressed no key in that tab since it started to connect. PROD hosts, and all hosts with "Always type the fingerprint", stay as they were. Not yet checked by hand.

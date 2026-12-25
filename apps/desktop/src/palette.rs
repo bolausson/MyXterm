@@ -16,13 +16,17 @@ pub struct Cmd {
     pub action: fn() -> Box<dyn gpui::Action>,
     /// Shown in its menu. `false`: palette only (a menu is at its 12-row cap).
     pub menu: bool,
-    /// In the menu's "Import from" submenu, under this product name, instead of a row of its own (`menu` is `false`).
-    pub import: Option<&'static str>,
+    /// In its menu's one submenu ([`side_title`]) under this name, instead of a row of its own (`menu` is `false`).
+    pub side: Option<&'static str>,
 }
 
-/// The title of the submenu of [`Cmd::import`] commands.
-pub fn import_title() -> &'static str {
-    tr!(ctx = "menu title", "Import from")
+/// The title of the submenu of a menu's [`Cmd::side`] commands.
+pub fn side_title(menu: &str) -> &'static str {
+    match menu {
+        SESSION => tr!(ctx = "menu title", "Import from"),
+        VIEW => tr!(ctx = "menu title", "Theme"),
+        _ => "", // l10n: not-ui no other menu has a submenu
+    }
 }
 
 /// The in-window menus (Windows/Linux) and the native macOS menus, in menu-bar order (DES-006).
@@ -161,7 +165,7 @@ pub fn commands() -> Vec<Cmd> {
                 shortcut: $short,
                 action: || Box::new($action),
                 menu: true,
-                import: None,
+                side: None,
             }
         };
     }
@@ -174,11 +178,11 @@ pub fn commands() -> Vec<Cmd> {
             }
         };
     }
-    // In the "Import from" submenu under this product name.
+    // In the menu's submenu under this name.
     macro_rules! i {
-        ($name:literal, $($t:tt)*) => {
+        ($name:expr, $($t:tt)*) => {
             Cmd {
-                import: Some($name),
+                side: Some($name),
                 ..p!($($t)*)
             }
         };
@@ -634,7 +638,8 @@ pub fn commands() -> Vec<Cmd> {
             key("⌘0", "Ctrl+0"),
             ZoomReset
         ),
-        c!(
+        i!(
+            tr!(ctx = "theme", "System"),
             "a-theme-system",
             VIEW,
             "eye",
@@ -642,7 +647,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ThemeSystem
         ),
-        c!(
+        i!(
+            tr!(ctx = "theme menu", "Dark"),
             "a-theme-dark",
             VIEW,
             "eye",
@@ -650,8 +656,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ThemeDark
         ),
-        // The View menu is full at 12 rows: the theme button and Settings have it, too.
-        p!(
+        i!(
+            tr!(ctx = "theme", "Graphite"),
             "a-theme-graphite",
             VIEW,
             "eye",
@@ -659,7 +665,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ThemeGraphite
         ),
-        c!(
+        i!(
+            tr!(ctx = "theme menu", "Light"),
             "a-theme-light",
             VIEW,
             "eye",
@@ -667,7 +674,8 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ThemeLight
         ),
-        c!(
+        i!(
+            tr!(ctx = "setting value", "High contrast"),
             "a-theme-hc",
             VIEW,
             "eye",
@@ -2349,23 +2357,24 @@ mod tests {
         );
         for m in MENUS {
             let rows = cmds.iter().filter(|c| c.section == m && c.menu).count();
-            let sub = cmds.iter().any(|c| c.section == m && c.import.is_some());
+            let sub = cmds.iter().any(|c| c.section == m && c.side.is_some());
             let n = rows + usize::from(sub);
             // 15 rows are 460 px.
             assert!(n <= 15, "{m} has {n} rows: menus must not scroll");
         }
-        // One submenu, in one piece, with every program.
-        let at = |c: &Cmd| c.import.is_some() && c.section == SESSION && !c.menu;
-        let first = cmds.iter().position(at).expect("imports");
-        let names: Vec<_> = cmds[first..].iter().map_while(|c| c.import).collect();
-        assert_eq!(
-            names,
-            ["MobaXterm", "PuTTY", "SecureCRT", "Xshell", "WindTerm"]
-        );
-        assert_eq!(
-            cmds.iter().filter(|c| c.import.is_some()).count(),
-            names.len()
-        );
+        // A submenu is in one piece, and complete.
+        let side = |menu: &str| {
+            let at = |c: &Cmd| c.side.is_some() && c.section == menu && !c.menu;
+            let first = cmds.iter().position(at).expect("a submenu");
+            let names: Vec<_> = cmds[first..].iter().map_while(|c| c.side).collect();
+            assert!(!side_title(menu).is_empty());
+            names
+        };
+        let programs = ["MobaXterm", "PuTTY", "SecureCRT", "Xshell", "WindTerm"];
+        assert_eq!(side(SESSION), programs);
+        let themes = ["System", "Dark", "Graphite", "Light", "High contrast"];
+        assert_eq!(side(VIEW), themes);
+        assert_eq!(cmds.iter().filter(|c| c.side.is_some()).count(), 10);
         for c in &cmds {
             assert!(
                 c.label.chars().count() <= 28,

@@ -529,21 +529,27 @@ fn menus(cx: &mut App) {
             disabled: false,
         };
         let mut items: Vec<MenuItem> = Vec::new();
-        let mut imports: Vec<MenuItem> = Vec::new();
-        let mut imports_at = 0;
+        let mut side: Vec<MenuItem> = Vec::new();
+        let mut side_at = 0;
         for c in cmds.iter().filter(|c| c.section == name) {
-            if let Some(product) = c.import {
-                if imports.is_empty() {
-                    imports_at = items.len();
+            if let Some(label) = c.side {
+                if side.is_empty() {
+                    side_at = items.len();
                 }
-                imports.push(row(format!("{product}…").into(), c));
+                // An import asks for a file next.
+                let dots = if name == palette::SESSION {
+                    "\u{2026}"
+                } else {
+                    ""
+                };
+                side.push(row(format!("{label}{dots}").into(), c));
             } else if c.menu {
                 items.push(row(c.label.into(), c));
             }
         }
-        if !imports.is_empty() {
-            let sub = Menu::new(palette::import_title()).items(imports);
-            items.insert(imports_at, MenuItem::submenu(sub));
+        if !side.is_empty() {
+            let sub = Menu::new(palette::side_title(name)).items(side);
+            items.insert(side_at, MenuItem::submenu(sub));
         }
         menus.push(Menu::new(palette::menu_title(name)).items(items));
     }

@@ -710,7 +710,7 @@ struct ContextMenu {
     armed: Option<ProxyArm>,
     /// The window it is drawn in (Fable M6).
     win: strips::WinId,
-    /// The open side menu of its "Import from" row.
+    /// The open side menu of its "Import from" or "Theme" row.
     side: Option<SideMenu>,
 }
 
@@ -883,10 +883,10 @@ pub struct Workspace {
     menu_return: Option<FocusHandle>,
     /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
     menu_cursor: Option<usize>,
-    /// The "Import from" row of the Session menu: the keyboard returns to it from its side menu.
-    import_row: FocusHandle,
+    /// The row of the open menu that has a side menu: the keyboard returns to it from there.
+    side_row: FocusHandle,
     /// The first row of that side menu.
-    import_first: FocusHandle,
+    side_first: FocusHandle,
     /// Issue #391: which rows of the open pane menu do something, read when it opens (not per frame).
     pane_menu_on: [bool; PANE_MENU.len()],
     /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
@@ -1431,8 +1431,8 @@ impl Workspace {
             menu_focus: cx.focus_handle(),
             menu_return: None,
             menu_cursor: None,
-            import_row: cx.focus_handle().tab_stop(true),
-            import_first: cx.focus_handle().tab_stop(true),
+            side_row: cx.focus_handle().tab_stop(true),
+            side_first: cx.focus_handle().tab_stop(true),
             pane_menu_on: [false; PANE_MENU.len()],
             menu_section: crate::tab_menu::Section::Main,
             menu_password: None,
@@ -11262,13 +11262,13 @@ impl Workspace {
     /// The same from the keyboard, which moves to its first row.
     fn enter_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_side_menu(cx);
-        window.focus(&self.import_first, cx);
+        window.focus(&self.side_first, cx);
     }
 
     /// Closes the side menu; the keyboard goes back to its row if it was in there.
     fn close_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.import_row.contains_focused(window, cx) {
-            window.focus(&self.import_row, cx);
+        if self.side_row.contains_focused(window, cx) {
+            window.focus(&self.side_row, cx);
         }
         if let Some(m) = self.menu.as_mut() {
             m.side = None;
@@ -11302,7 +11302,7 @@ impl Workspace {
     fn import_rows<E: ParentElement>(&self, menu: E, cx: &mut Context<Self>) -> E {
         menu.child(
             Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false) // l10n: not-ui product and file type
-                .track_focus(&self.import_first)
+                .track_focus(&self.side_first)
                 .on_click(cx.listener(|ws, _, window, cx| {
                     ws.import_from_menu(ImportSource::MobaXterm, window, cx)
                 })),
@@ -11369,12 +11369,49 @@ impl Workspace {
         self.import_sessions(source, window, cx);
     }
 
-    /// The "Import from" row and, while it is open, the programs in a menu beside it.
-    fn import_row(&self, side: Option<&SideMenu>, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = crate::palette::import_title().to_string();
-        let row = Self::menu_item("m-import", "", title, false)
-            .track_focus(&self.import_row)
-            .debug_selector(|| "m-import".into())
+    /// The themes, as rows of `menu`: the same as in Settings, with a check at the chosen one.
+    fn theme_rows<E: ParentElement>(&self, s: usize, mut menu: E, cx: &mut Context<Self>) -> E {
+        let themes = crate::palette::commands().into_iter().filter_map(|c| {
+            let label = c.side.filter(|_| c.section == crate::palette::VIEW)?;
+            Some((c.id, label, c.action))
+        });
+        for (i, (id, label, action)) in themes.enumerate() {
+            let checked = self.command_checked(s, id, cx);
+            let mark = if checked { "check" } else { "" };
+            menu = menu.child(
+                Self::menu_item(id, mark, label.to_string(), false)
+                    .debug_selector(move || id.into())
+                    .aria_selected(checked)
+                    .when(i == 0, |d| d.track_focus(&self.side_first))
+                    .on_click(cx.listener(move |ws, _, window, cx| {
+                        ws.menu = None;
+                        ws.bar_peek = false;
+                        ws.refocus_active(window, cx);
+                        window.dispatch_action(action(), cx);
+                        cx.notify();
+                    })),
+            );
+        }
+        menu
+    }
+
+    /// The row of menu `name` that has a side menu ("Import from", "Theme") and, while it is open, that menu beside it.
+    fn side_row(
+        &self,
+        s: usize,
+        name: &'static str,
+        side: Option<&SideMenu>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let themes = name == crate::palette::VIEW;
+        let (id, panel, width) = match themes {
+            true => ("m-theme", "m-theme-side", 200.0),
+            false => ("m-import", "m-import-side", 260.0),
+        };
+        let title = crate::palette::side_title(name).to_string();
+        let row = Self::menu_item(id, "", title, false)
+            .track_focus(&self.side_row)
+            .debug_selector(move || id.into())
             .aria_expanded(side.is_some())
             .relative()
             .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
@@ -11384,7 +11421,7 @@ impl Workspace {
                 }
             }))
             .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
-                if ev.keystroke.key == "right" && ws.import_row.is_focused(window) {
+                if ev.keystroke.key == "right" && ws.side_row.is_focused(window) {
                     ws.enter_side_menu(window, cx);
                     cx.stop_propagation();
                 }
@@ -11400,9 +11437,9 @@ impl Workspace {
         };
         let bounds = side.bounds.clone();
         let menu = Self::menu_panel()
-            .id("m-import-side")
-            .debug_selector(|| "m-import-side".into())
-            .w(px(260.0))
+            .id(panel)
+            .debug_selector(move || panel.into())
+            .w(px(width))
             .child(
                 gpui::canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {})
                     .absolute()
@@ -11424,8 +11461,8 @@ impl Workspace {
                         } else {
                             window.focus_prev(cx)
                         }
-                        let inside = ws.import_row.contains_focused(window, cx)
-                            && !ws.import_row.is_focused(window);
+                        let inside = ws.side_row.contains_focused(window, cx)
+                            && !ws.side_row.is_focused(window);
                         if let (false, Some(at)) = (inside, at) {
                             window.focus(&at, cx);
                         }
@@ -11434,9 +11471,11 @@ impl Workspace {
                 }
                 cx.stop_propagation();
             }));
-        let menu = gpui::anchored()
-            .snap_to_window()
-            .child(self.import_rows(menu, cx));
+        let menu = match themes {
+            true => self.theme_rows(s, menu, cx),
+            false => self.import_rows(menu, cx),
+        };
+        let menu = gpui::anchored().snap_to_window().child(menu);
         row.bg(c(color::HOVER)).child(
             // Its first row is level with this one, its edge on the menu's edge, moved where the window ends.
             div()
@@ -11524,7 +11563,7 @@ impl Workspace {
                             window.focus_prev(cx)
                         }
                         // On another row the side menu has no business any more.
-                        if !ws.import_row.contains_focused(window, cx)
+                        if !ws.side_row.contains_focused(window, cx)
                             && let Some(m) = ws.menu.as_mut()
                         {
                             m.side = None;
@@ -11917,15 +11956,15 @@ impl Workspace {
                             .child(tr!("Pane: {title}", title = t.pane().view.read(cx).title())),
                     );
                 }
-                let mut imports = false;
+                let mut side = false;
                 for cmd in crate::palette::commands()
                     .into_iter()
-                    .filter(|c| c.section == name && (c.menu || c.import.is_some()))
+                    .filter(|c| c.section == name && (c.menu || c.side.is_some()))
                 {
-                    if cmd.import.is_some() {
-                        // One row for all of them, with the list behind the Hosts page's Import button beside it.
-                        if !std::mem::replace(&mut imports, true) {
-                            items = items.child(self.import_row(m.side.as_ref(), cx));
+                    if cmd.side.is_some() {
+                        // One row for all of them, with the others in a menu beside it.
+                        if !std::mem::replace(&mut side, true) {
+                            items = items.child(self.side_row(s, name, m.side.as_ref(), cx));
                         }
                         continue;
                     }
@@ -21340,6 +21379,72 @@ mod ui_scale_ui_tests {
 }
 
 #[cfg(test)]
+mod theme_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use crate::app_settings::ThemeChoice;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_view_menu_has_every_theme_beside_one_row() {
+        in_profile("workspace::theme_menu_ui_tests::theme_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_view_menu_has_every_theme_beside_one_row"]
+    fn theme_menu_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let view = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::VIEW)
+            .expect("menu");
+        let ids = [
+            "a-theme-system",
+            "a-theme-dark",
+            "a-theme-graphite",
+            "a-theme-light",
+            "a-theme-hc",
+        ];
+        let open = |cx: &mut gpui::VisualTestContext| {
+            ws.update(cx, |ws, cx| {
+                let at = gpui::point(px(10.0), px(40.0));
+                ws.open_menu(MenuTarget::Menu(view), at, cx)
+            });
+            cx.run_until_parked();
+        };
+        open(cx);
+        assert!(ids.iter().all(|id| cx.debug_bounds(id).is_none()));
+        let row = cx.debug_bounds("m-theme").expect("Theme").center();
+        cx.simulate_mouse_move(row, None, Modifiers::none());
+        cx.run_until_parked();
+        assert!(ids.iter().all(|id| cx.debug_bounds(id).is_some()));
+        // By mouse.
+        let graphite = cx.debug_bounds(ids[2]).expect("Graphite").center();
+        cx.simulate_mouse_move(graphite, None, Modifiers::none());
+        cx.simulate_click(graphite, Modifiers::none());
+        cx.run_until_parked();
+        let now = |cx: &mut gpui::VisualTestContext| {
+            ws.read_with(cx, |ws, cx| {
+                let checked = ids.iter().filter(|id| ws.command_checked(0, id, cx));
+                let checked: Vec<_> = checked.copied().collect();
+                (ws.theme_choice, checked, ws.menu.is_none())
+            })
+        };
+        assert_eq!(now(cx), (ThemeChoice::Graphite, vec![ids[2]], true));
+        // By keyboard: into the side menu, down to the third row and one more.
+        open(cx);
+        ws.update_in(cx, |ws, window, cx| window.focus(&ws.side_row, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right down down down enter");
+        // A row is pressed when the key goes up.
+        let keystroke = gpui::Keystroke::parse("enter").expect("key");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        cx.run_until_parked();
+        assert_eq!(now(cx), (ThemeChoice::Light, vec![ids[3]], true));
+    }
+}
+
+#[cfg(test)]
 mod import_menu_ui_tests {
     use super::hosts_ui_tests::{in_profile, open};
     use super::*;
@@ -21405,17 +21510,17 @@ mod import_menu_ui_tests {
                 gpui::point(px(10.0), px(40.0)),
                 cx,
             );
-            window.focus(&ws.import_row, cx);
+            window.focus(&ws.side_row, cx);
         });
         cx.run_until_parked();
         cx.simulate_keystrokes("right");
         assert_eq!(open(cx), (true, true));
         let on_row = |cx: &mut gpui::VisualTestContext| {
-            ws.update_in(cx, |ws, window, _| ws.import_row.is_focused(window))
+            ws.update_in(cx, |ws, window, _| ws.side_row.is_focused(window))
         };
         assert!(!on_row(cx), "in the side menu");
         cx.simulate_keystrokes("down up");
-        assert!(ws.update_in(cx, |ws, window, _| ws.import_first.is_focused(window)));
+        assert!(ws.update_in(cx, |ws, window, _| ws.side_first.is_focused(window)));
         cx.simulate_keystrokes("left");
         assert_eq!(open(cx), (true, false));
         assert!(on_row(cx));
@@ -21438,7 +21543,7 @@ mod import_menu_ui_tests {
             assert_eq!(open(cx), (true, true));
             assert!(!on_row(cx), "{keys}");
         }
-        assert!(ws.update_in(cx, |ws, window, _| ws.import_first.is_focused(window)));
+        assert!(ws.update_in(cx, |ws, window, _| ws.side_first.is_focused(window)));
         cx.simulate_keystrokes("left down");
         assert_eq!(open(cx), (true, false));
         assert!(!on_row(cx));
@@ -21449,15 +21554,15 @@ mod import_menu_ui_tests {
             let at = gpui::point(px(10.0), px(40.0));
             ws.open_menu(MenuTarget::Menu(session), at, cx);
             ws.bar_peek = true;
-            window.focus(&ws.import_row, cx);
+            window.focus(&ws.side_row, cx);
         });
         cx.run_until_parked();
         cx.simulate_keystrokes("right");
         ws.update_in(cx, |ws, window, cx| {
-            assert!(ws.import_first.is_focused(window));
+            assert!(ws.side_first.is_focused(window));
             ws.import_from_menu(ImportSource::Putty, window, cx);
             assert!(ws.menu.is_none() && !ws.bar_peek);
-            assert!(!ws.import_first.is_focused(window) && !ws.import_row.is_focused(window));
+            assert!(!ws.side_first.is_focused(window) && !ws.side_row.is_focused(window));
         });
         // At the edge of a small window it stays inside.
         cx.simulate_resize(gpui::size(px(480.0), px(300.0)));
