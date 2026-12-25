@@ -75,6 +75,48 @@ fn installed_moba_ini(
     is_file(&p).then_some(p)
 }
 
+/// Where an import reads from: a button of its first card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Pick {
+    /// The settings file found on this computer.
+    Found(std::path::PathBuf),
+    File,
+    Folder,
+    /// One dialog for both. Only macOS has it: Windows and Linux show nothing but folders when asked for both.
+    Either,
+}
+
+impl Pick {
+    fn button(&self) -> &'static str {
+        match self {
+            Pick::Found(_) => tr!(button, "Read this file"),
+            Pick::File | Pick::Either => tr!(button, "Choose file…"),
+            Pick::Folder => tr!(button, "Choose folder…"),
+        }
+    }
+}
+
+/// What can be chosen for `source`: with the first card's button, and with its second one. `mixed`: this system's
+/// dialog takes files and folders at once.
+fn picks(
+    source: ImportSource,
+    found: Option<std::path::PathBuf>,
+    mixed: bool,
+) -> (Pick, Option<Pick>) {
+    match source {
+        ImportSource::MobaXterm | ImportSource::WindTerm => match found {
+            Some(path) => (Pick::Found(path), Some(Pick::File)),
+            None => (Pick::File, None),
+        },
+        ImportSource::Putty | ImportSource::SecureCrt | ImportSource::Xshell if mixed => {
+            (Pick::Either, None)
+        }
+        ImportSource::Putty | ImportSource::SecureCrt | ImportSource::Xshell => {
+            (Pick::File, Some(Pick::Folder))
+        }
+    }
+}
+
 /// Where a program keeps what MyXterm can import, in a sentence or two.
 fn where_to_find(source: ImportSource) -> Vec<String> {
     let lines: &[&str] = match source {
@@ -320,18 +362,18 @@ impl Workspace {
             ],
             None => where_to_find(source),
         };
+        let (first, second) = picks(source, found, cx.can_select_mixed_files_and_dirs());
         self.ask(
             sidebar_tree::Confirm {
                 title: tr!("Import from {source}", source = source.name()),
                 lines,
                 prod: 0,
-                button: if found.is_some() {
-                    tr!(button, "Read this file").into()
-                } else {
-                    tr!(button, "Choose file…").into()
-                },
-                alt: (found.is_some()).then(|| tr!(button, "Another file…").to_string()),
-                action: sidebar_tree::ConfirmAction::PickImport(source, found),
+                button: first.button().into(),
+                alt: second.as_ref().map(|p| match first {
+                    Pick::Found(_) => tr!(button, "Another file…").to_string(),
+                    Pick::File | Pick::Folder | Pick::Either => p.button().into(),
+                }),
+                action: sidebar_tree::ConfirmAction::PickImport(source, first, second),
                 // Reading saves nothing: the summary asks before anything is written.
                 at: sidebar_tree::Stop::Confirm,
             },
@@ -340,28 +382,20 @@ impl Workspace {
         );
     }
 
-    /// The system's file dialog for an import.
-    pub(super) fn pick_import(&mut self, source: ImportSource, cx: &mut Context<Self>) {
-        let (files, directories, prompt) = match source {
-            ImportSource::MobaXterm => (true, false, tr!("Import MobaXterm sessions")),
-            ImportSource::Putty => (
-                true,
-                true,
-                tr!("Import PuTTY sessions (.reg or sessions folder)"),
-            ),
-            ImportSource::SecureCrt => (
-                true,
-                true,
-                tr!("Import SecureCRT sessions (XML or Config folder)"),
-            ),
-            ImportSource::Xshell => (
-                true,
-                true,
-                tr!("Import Xshell sessions (.xsh or Sessions folder)"),
-            ),
-            ImportSource::WindTerm => {
-                (true, false, tr!("Import WindTerm sessions (user.sessions)"))
-            }
+    /// Reads the file that was found, or asks for one with the system's dialog.
+    pub(super) fn pick_import(&mut self, source: ImportSource, pick: Pick, cx: &mut Context<Self>) {
+        let (files, directories) = match pick {
+            Pick::Found(path) => return self.read_import(source, path, cx),
+            Pick::File => (true, false),
+            Pick::Folder => (false, true),
+            Pick::Either => (true, true),
+        };
+        let prompt = match source {
+            ImportSource::MobaXterm => tr!("Import MobaXterm sessions"),
+            ImportSource::Putty => tr!("Import PuTTY sessions (.reg or sessions folder)"),
+            ImportSource::SecureCrt => tr!("Import SecureCRT sessions (XML or Config folder)"),
+            ImportSource::Xshell => tr!("Import Xshell sessions (.xsh or Sessions folder)"),
+            ImportSource::WindTerm => tr!("Import WindTerm sessions (user.sessions)"),
         };
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files,
@@ -1012,6 +1046,29 @@ mod start_tests {
         }
     }
 
+    /// Asked for files and folders at once, the dialogs of Windows and Linux show only folders: there each has a button
+    /// of its own (fails with one button that asks for both).
+    #[test]
+    fn files_and_folders_can_both_be_chosen_on_every_system() {
+        use ImportSource::*;
+        for source in [Putty, SecureCrt, Xshell] {
+            assert_eq!(picks(source, None, true), (Pick::Either, None));
+            let (first, second) = picks(source, None, false);
+            let both = [Some(first), second];
+            for p in [Pick::File, Pick::Folder] {
+                assert!(both.contains(&Some(p)), "{}", source.name());
+            }
+        }
+        for source in [MobaXterm, WindTerm] {
+            assert_eq!(picks(source, None, false), (Pick::File, None));
+        }
+        let ini = PathBuf::from("MobaXterm.ini");
+        assert_eq!(
+            picks(MobaXterm, Some(ini.clone()), false),
+            (Pick::Found(ini), Some(Pick::File))
+        );
+    }
+
     #[test]
     fn import_says_where_the_file_is_and_asks_about_the_mouse() {
         super::hosts_ui_tests::in_profile("workspace::import_view::start_tests::start_child");
@@ -1032,11 +1089,33 @@ mod start_tests {
         ws.update_in(cx, |ws, window, cx| {
             ws.import_sessions(ImportSource::Putty, window, cx);
             let card = ws.tree.confirm.as_ref().expect("the first card");
-            assert!(matches!(card.action, ConfirmAction::PickImport(_, None)));
+            assert!(matches!(card.action, ConfirmAction::PickImport(..)));
             assert!(card.lines.iter().any(|l| l.contains("reg export")));
             ws.close_confirm(Stop::Cancel, window, cx);
             assert!(ws.tree.confirm.is_none());
         });
+        for (pick, files, folders) in [
+            (Pick::File, true, false),
+            (Pick::Folder, false, true),
+            (Pick::Either, true, true),
+        ] {
+            // The second choice, as on Windows and Linux.
+            ws.update_in(cx, |ws, window, cx| {
+                ws.import_sessions(ImportSource::Putty, window, cx);
+                let card = ws.tree.confirm.as_mut().expect("the first card");
+                card.action =
+                    ConfirmAction::PickImport(ImportSource::Putty, Pick::File, Some(pick));
+                ws.close_confirm(Stop::Alt, window, cx);
+            });
+            cx.simulate_path_prompt_response(|o| {
+                assert_eq!(
+                    (o.files, o.directories, o.multiple),
+                    (files, folders, false)
+                );
+                None
+            });
+            cx.run_until_parked();
+        }
         let import = |n: usize, cx: &mut gpui::VisualTestContext| {
             let p = PendingImport::mobaxterm(
                 file(n).into_bytes().into(),

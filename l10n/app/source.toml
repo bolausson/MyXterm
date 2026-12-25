@@ -19726,6 +19726,11 @@ kind = "safety"
 src = "Weaker, legacy algorithms are in use on this connection: {names}. Allowed for this session in Edit session > Advanced SSH."
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.eecdd0574a53fb68]
+kind = "button"
+src = "Choose folder…"
+files = ["apps/desktop/src/import_view.rs"]
+
 [msg.eeddde436d6a06cf]
 kind = "plain"
 ctx = "files menu"

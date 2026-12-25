@@ -78,6 +78,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - **Clicks on a session that is already open (issue #466)**: one click in the Sessions sidebar shows the tab where the session is open, the last used one if there are several. It never connects, and the keyboard stays in the sidebar: Enter goes to the terminal. A double-click on a connected SSH, Telnet, Mosh or local session, in the sidebar or on the Hosts page, now opens another tab. A lost session is still reconnected in its own tab, and RDP, VNC and serial sessions still go to the open tab. Settings > Hosts > "Click an open session to go to its tab" turns the single click off.
 
 ### Fixed
+- **Import from a folder or a file on Windows and Linux**: for PuTTY, SecureCRT and Xshell the dialog showed only folders there, so a `.reg`, `.xml` or `.xsh` file could not be chosen. The card has a button for each now.
 - Session editor: a port above 65535 is called too high; the message said that it is not a number.
 - Sign-in cards: a click on a card beside its fields now gives the card the keyboard. Before, a password typed next went to the pane that had the keyboard, for example the other half of a split tab.
 - Split tabs: a click on a pane's title text gives that pane the keyboard. Before, the pane was marked, but typing could still go to the other one.

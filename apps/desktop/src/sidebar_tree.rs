@@ -101,8 +101,8 @@ pub(super) enum ConfirmAction {
     },
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
-    /// Import, first card: read the settings file found on this computer, or choose a file.
-    PickImport(ImportSource, Option<std::path::PathBuf>),
+    /// Import, first card: what its button reads or asks for, and what the second choice does.
+    PickImport(ImportSource, import_view::Pick, Option<import_view::Pick>),
     /// After an import: copy by selecting, paste with a right click, as that program does.
     MouseHabits,
     /// Send a text to sessions, PROD ones among them; the second choice leaves those out (`quick_bar`).
@@ -1046,7 +1046,11 @@ impl Workspace {
                     ..
                 } => self.open_split_now(&terminals, &desktops, shared, false, window, cx),
                 ConfirmAction::Import(p) => self.import_next_encoding(*p, window, cx),
-                ConfirmAction::PickImport(source, _) => self.pick_import(source, cx),
+                ConfirmAction::PickImport(source, _, second) => {
+                    if let Some(pick) = second {
+                        self.pick_import(source, pick, cx)
+                    }
+                }
                 ConfirmAction::SendText(_)
                 | ConfirmAction::DeleteQuick(..)
                 | ConfirmAction::OpenAll(_)
@@ -1066,8 +1070,7 @@ impl Workspace {
                 ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
                 ConfirmAction::Import(p) => self.finish_import(*p, cx),
-                ConfirmAction::PickImport(source, None) => self.pick_import(source, cx),
-                ConfirmAction::PickImport(source, Some(path)) => self.read_import(source, path, cx),
+                ConfirmAction::PickImport(source, pick, _) => self.pick_import(source, pick, cx),
                 ConfirmAction::MouseHabits => self.use_mouse_habits(cx),
                 ConfirmAction::DeleteQuick(set, command) => {
                     self.delete_quick(&set, command.as_deref(), cx)
