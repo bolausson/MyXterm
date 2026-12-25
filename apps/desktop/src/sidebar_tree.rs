@@ -1113,6 +1113,16 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Moves the keyboard to the next (`back`: previous) button of the open question.
+    fn step_confirm(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // A click that ended elsewhere can leave the focus on a button: one place shows where Enter goes.
+        window.focus(&self.tree.confirm_focus, cx);
+        if let Some(c) = self.tree.confirm.as_mut() {
+            c.at = next_stop(c.at, c.alt.is_some(), back);
+        }
+        cx.notify();
+    }
+
     /// The tree's confirmation sheet (Open all; Delete folder in slice 1).
     pub(super) fn tree_confirm_box(
         &self,
@@ -1150,17 +1160,17 @@ impl Workspace {
                 .child(
                     div()
                         .track_focus(&self.tree.confirm_focus)
+                        // Tab never arrives as a key press here: outside text fields it is bound to these actions.
+                        .on_action(cx.listener(|ws, _: &crate::FocusNextControl, window, cx| {
+                            ws.step_confirm(false, window, cx)
+                        }))
+                        .on_action(cx.listener(|ws, _: &crate::FocusPrevControl, window, cx| {
+                            ws.step_confirm(true, window, cx)
+                        }))
                         .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                             match ev.keystroke.key.as_str() {
                                 "escape" => ws.close_confirm(Stop::Cancel, window, cx),
-                                k @ ("tab" | "left" | "right") => {
-                                    let back =
-                                        k == "left" || (k == "tab" && ev.keystroke.modifiers.shift);
-                                    if let Some(c) = ws.tree.confirm.as_mut() {
-                                        c.at = next_stop(c.at, c.alt.is_some(), back);
-                                    }
-                                    cx.notify();
-                                }
+                                k @ ("left" | "right") => ws.step_confirm(k == "left", window, cx),
                                 // A held key's repeats don't press: the Enter that opened the sheet, held a moment,
                                 // must not answer it (Fable MTH S6).
                                 "enter" | "space" if ev.is_held => {}
@@ -5059,6 +5069,159 @@ mod folder_order_ui_tests {
                 .expect("folder");
             assert_eq!((f.order, f.heading.as_deref()), (None, Some("lab")));
         });
+    }
+}
+
+/// Questions by keyboard, with the app's own key bindings: about sessions (Open all, Delete, Import), and "Replace?" of
+/// "Save workspace".
+#[cfg(test)]
+mod question_ui_tests {
+    use super::*;
+    use crate::workspace::hosts_ui_tests::{in_profile, open};
+    use gpui::TestAppContext;
+
+    #[test]
+    fn tab_moves_between_the_buttons_of_a_question() {
+        in_profile("workspace::sidebar_tree::question_ui_tests::tab_in_a_question");
+    }
+
+    /// Tab outside a text field is the action `FocusNextControl`, not a key press: a question that only listened to the
+    /// key kept the keyboard on Cancel, and Enter then cancelled.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by tab_moves_between_the_buttons_of_a_question"]
+    fn tab_in_a_question(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let (ws, cx) = open(cx, 2);
+        let ids: Vec<String> = ws.read_with(cx, |ws, _| {
+            let store = ws.store.as_ref().expect("store");
+            store.entries().iter().map(|e| e.id.clone()).collect()
+        });
+        let ask = |cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.ask(
+                    Confirm {
+                        title: "Delete?".into(),
+                        lines: Vec::new(),
+                        prod: 0,
+                        button: "Delete".into(),
+                        alt: None,
+                        action: ConfirmAction::OpenAll(ids.clone()),
+                        at: Stop::Cancel,
+                    },
+                    window,
+                    cx,
+                )
+            });
+            cx.run_until_parked();
+        };
+        let at = |cx: &mut gpui::VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.tree.confirm.as_ref().map(|c| c.at))
+        };
+        ask(cx);
+        assert_eq!(at(cx), Some(Stop::Cancel));
+        for (key, want) in [
+            ("tab", Stop::Confirm),
+            ("tab", Stop::Cancel),
+            ("shift-tab", Stop::Confirm),
+            ("shift-tab", Stop::Cancel),
+            ("right", Stop::Confirm),
+            ("left", Stop::Cancel),
+        ] {
+            cx.simulate_keystrokes(key);
+            assert_eq!(at(cx), Some(want), "{key}");
+        }
+        // The second choice is a stop of its own.
+        ws.update(cx, |ws, _| {
+            ws.tree.confirm.as_mut().expect("open").alt = Some("Other".into())
+        });
+        for want in [Stop::Alt, Stop::Confirm, Stop::Cancel] {
+            cx.simulate_keystrokes("tab");
+            assert_eq!(at(cx), Some(want));
+        }
+        // The focus is elsewhere, as after a right-click on a button: the next step takes it back.
+        let back = ws.update_in(cx, |ws, window, cx| {
+            let other = cx.focus_handle();
+            window.focus(&other, cx);
+            ws.step_confirm(false, window, cx);
+            ws.tree.confirm_focus.is_focused(window)
+        });
+        assert!(back);
+        cx.simulate_keystrokes("escape");
+        assert_eq!(at(cx), None);
+
+        // What was reported: Tab, Enter on a real question does what the other button says.
+        let left = |cx: &mut gpui::VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                ws.store.as_ref().expect("store").entries().len()
+            })
+        };
+        for (keys, want) in [("enter", 2), ("tab tab enter", 2), ("tab enter", 1)] {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.request_delete(vec![ids[0].clone()], Vec::new(), window, cx)
+            });
+            cx.run_until_parked();
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+            assert_eq!((at(cx), left(cx)), (None, want), "{keys}");
+        }
+    }
+
+    #[test]
+    fn tab_reaches_replace_when_a_workspace_name_exists() {
+        in_profile("workspace::sidebar_tree::question_ui_tests::tab_to_replace");
+    }
+
+    /// "Save workspace" under a name that exists says "tab to Replace, then Enter".
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by tab_reaches_replace_when_a_workspace_name_exists"]
+    fn tab_to_replace(cx: &mut TestAppContext) {
+        use crate::workspace::workspaces_view::NameMode;
+        cx.update(crate::bindings);
+        let (ws, cx) = open(cx, 4);
+        ws.update(cx, |ws, _| ws.open_many_cold = true);
+        let ids: Vec<String> = ws.read_with(cx, |ws, _| {
+            let store = ws.store.as_ref().expect("store");
+            store.entries().iter().map(|e| e.id.clone()).collect()
+        });
+        let saved = |cx: &mut gpui::VisualTestContext| -> Vec<usize> {
+            ws.update(cx, |ws, _| {
+                let all = ws.saved_workspaces().expect("workspaces");
+                all.workspaces().iter().map(|w| w.tabs.len()).collect()
+            })
+        };
+        let open_more = |ids: &[String], cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| ws.open_many(ids, window, cx));
+            cx.run_until_parked();
+        };
+        let save = |keys: &str, cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.open_name_sheet(NameMode::SaveWorkspace, window, cx)
+            });
+            cx.run_until_parked();
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+        };
+        open_more(&ids[..1], cx);
+        save("enter", cx);
+        assert_eq!(saved(cx), [1]);
+        open_more(&ids[1..3], cx);
+        save("enter enter", cx);
+        assert_eq!(saved(cx), [1], "Enter alone is Cancel");
+        save("enter tab enter", cx);
+        assert_eq!(saved(cx), [3], "Tab, Enter replaces");
+
+        // The focus is elsewhere, as after a right-click on a button: the next step takes it back, so Enter answers.
+        open_more(&ids[3..], cx);
+        save("enter", cx);
+        ws.update_in(cx, |ws, window, cx| {
+            let other = cx.focus_handle();
+            window.focus(&other, cx);
+            ws.flip_replace(window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(saved(cx), [4], "Enter does what is marked");
     }
 }
 

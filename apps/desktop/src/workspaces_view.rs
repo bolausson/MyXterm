@@ -2586,6 +2586,17 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Cancel and Replace: the keyboard moves to the other one.
+    pub(super) fn flip_replace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(s) = self.wsp.sheet.as_mut() {
+            s.on_replace = !s.on_replace;
+            // A click that ended elsewhere can leave the focus on a button: one place shows where Enter goes.
+            let buttons = s.buttons.clone();
+            window.focus(&buttons, cx);
+        }
+        cx.notify();
+    }
+
     fn close_name_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(s) = self.wsp.sheet.take() {
             match s.ret {
@@ -2788,14 +2799,16 @@ impl Workspace {
                 )));
                 div()
                     .track_focus(&s.buttons)
+                    // Tab never arrives as a key press here: outside text fields it is bound to these actions.
+                    .on_action(cx.listener(|ws, _: &FocusNextControl, window, cx| {
+                        ws.flip_replace(window, cx)
+                    }))
+                    .on_action(cx.listener(|ws, _: &FocusPrevControl, window, cx| {
+                        ws.flip_replace(window, cx)
+                    }))
                     .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                         match ev.keystroke.key.as_str() {
-                            "tab" | "left" | "right" => {
-                                if let Some(s) = ws.wsp.sheet.as_mut() {
-                                    s.on_replace = !s.on_replace;
-                                }
-                                cx.notify();
-                            }
+                            "left" | "right" => ws.flip_replace(window, cx),
                             "enter" | "space" => {
                                 let yes = ws.wsp.sheet.as_ref().is_some_and(|s| s.on_replace);
                                 if yes {

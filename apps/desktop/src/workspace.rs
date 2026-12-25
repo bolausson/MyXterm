@@ -20246,6 +20246,8 @@ mod open_split_ui_tests {
     fn move_here_child(cx: &mut TestAppContext) {
         use sidebar_tree::Stop;
         workspaces_view::PARKED_PANES.with(|p| p.set(true));
+        // Tab is one of the app's own bindings.
+        cx.update(crate::bindings);
         let (ws, cx) = open(cx, 7);
         let ids = saved_ids(&ws, cx);
         let id = |i: usize| ids[i].clone();
@@ -20535,6 +20537,12 @@ mod open_split_ui_tests {
         cx.run_until_parked();
         cx.simulate_keystrokes("tab enter");
         cx.run_until_parked();
+        let opened = ws.read_with(cx, |ws, _| ws.tabs.len());
+        assert_eq!(
+            opened,
+            tabs_now + 1,
+            "a new tab, not the one that was active"
+        );
         let seconds = active_key(&ws, cx);
         assert_ne!(seconds, t2);
         connect(&ws, seconds, workspaces_view::Why::Asked, cx);
