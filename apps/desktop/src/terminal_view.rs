@@ -249,7 +249,14 @@ fn offset_for_thumb_top(history: usize, top: f32, track: f32, thumb_h: f32) -> u
     ((1.0 - frac) * history as f32).round() as usize
 }
 
-/// Shift+PgUp / Shift+PgDn (issue #175): how many lines to scroll the view (positive = back into history), or `None`
+/// "Shift+arrow keys switch tabs and scroll", app-wide, off by default.
+static SHIFT_ARROWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn set_shift_arrows(on: bool) {
+    SHIFT_ARROWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Shift+PgUp / Shift+PgDn (issue #175), and by a line Shift+Up / Shift+Down if chosen: how many lines to scroll the view (positive = back into history), or `None`
 /// when the key is not one of them and goes on as usual. Only on the primary screen: on the alternate screen (vim,
 /// less, htop) the keys go to the program. Shift+Home / Shift+End are left alone (PSReadLine selects with them).
 fn scroll_key(key: &str, mods: Mods, platform: bool, alt_screen: bool, rows: u16) -> Option<i32> {
@@ -260,6 +267,9 @@ fn scroll_key(key: &str, mods: Mods, platform: bool, alt_screen: bool, rows: u16
     match key {
         "pageup" => Some(page),
         "pagedown" => Some(-page),
+        "up" | "down" if SHIFT_ARROWS.load(std::sync::atomic::Ordering::Relaxed) => {
+            Some(if key == "up" { 1 } else { -1 })
+        }
         _ => None,
     }
 }
@@ -10493,6 +10503,18 @@ mod scrollbar_tests {
             shift: true,
             ..Default::default()
         };
+        // Shift+Up / Shift+Down: a line, if chosen, and never on the alternate screen.
+        for (on, up, down) in [
+            (false, None, None),
+            (true, Some(1), Some(-1)),
+            (false, None, None),
+        ] {
+            set_shift_arrows(on);
+            assert_eq!(scroll_key("up", shift, false, false, 30), up);
+            assert_eq!(scroll_key("down", shift, false, false, 30), down);
+            assert_eq!(scroll_key("up", shift, false, true, 30), None);
+            assert_eq!(scroll_key("up", Mods::default(), false, false, 30), None);
+        }
         assert_eq!(scroll_key("pageup", shift, false, false, 30), Some(30));
         assert_eq!(scroll_key("pagedown", shift, false, false, 30), Some(-30));
         assert_eq!(

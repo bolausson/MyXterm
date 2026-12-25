@@ -270,6 +270,11 @@ actions!(
     ]
 );
 
+/// The root's key context while "Shift+arrow keys switch tabs and scroll" is on.
+pub(crate) const SHIFT_ARROWS: &str = "ShiftArrows"; // l10n: not-ui key context name
+/// Where the keys work then: never in a field, also not in one that does nothing with them.
+const SHIFT_ARROW_KEYS: &str = "ShiftArrows && !TextInput && !SecureInput && !FindBar"; // l10n: not-ui key context
+
 fn bindings(cx: &mut App) {
     cx.bind_keys(key_bindings());
 }
@@ -299,6 +304,8 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
+        KeyBinding::new("shift-right", NextTab, Some(SHIFT_ARROW_KEYS)),
+        KeyBinding::new("shift-left", PrevTab, Some(SHIFT_ARROW_KEYS)),
         // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (design review R3 P4: one box).
         KeyBinding::new(k("cmd-k", "ctrl-shift-k"), OpenPalette, None),
         KeyBinding::new(k("cmd-o", "ctrl-shift-o"), OpenPalette, None),

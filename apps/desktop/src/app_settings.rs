@@ -362,6 +362,9 @@ pub struct Settings {
     /// the program (ESC 1 … ESC 9).
     #[serde(default = "yes")]
     pub alt_digits_switch_tabs: bool,
+    /// "Shift+arrow keys switch tabs and scroll", as in Xshell. Off by default: some programs use these keys.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub shift_arrows: bool,
     /// "Confirm closing live sessions" (TERM-105, issue #227). On by default. Off: a tab or split pane whose live
     /// sessions are all non-PROD closes without the close sheet. PROD sessions, a running Run on hosts and quitting
     /// still ask (UI_SPEC §5).
@@ -747,6 +750,7 @@ impl Default for Settings {
             prod_right_paste: false,
             ctrl_page_switches_tabs: true,
             alt_digits_switch_tabs: true,
+            shift_arrows: false,
             confirm_close_live: true,
             click_goes_to_tab: true,
             ctrl_c_copies: false,
@@ -1222,6 +1226,15 @@ mod tests {
         assert_eq!(s.terminal_colors, ["#000000", "#BB0000"]);
         let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
         assert_eq!(back.terminal_colors, s.terminal_colors);
+    }
+
+    #[test]
+    fn shift_arrows_act_only_when_chosen_and_round_trip() {
+        let s: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(!s.shift_arrows && !Settings::default().shift_arrows);
+        let s: Settings = toml::from_str("shift_arrows = true").expect("on");
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert!(back.shift_arrows);
     }
 
     /// Issue #201: Ctrl+PgUp / Ctrl+PgDn switch tabs unless turned off; an older file keeps them on.

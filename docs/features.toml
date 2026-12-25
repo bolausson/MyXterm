@@ -3367,6 +3367,20 @@ acceptance = '''
 notes = "2026-12-19: implemented (review docs/reviews/ui/FABLE_TINT_ICONS_2026-12-19.md, local; B-M1..B-M8 applied, B-S9 list picker with an icon column, B-S10 bounded look table shared with TERM-128, B-S13/14 duplicate, import and Hosts/palette carry the icon; MobaXterm icon numbers not mapped, no OS logos, no tab icons). Glyphs drawn for the project; contact sheet checked at 16 and 32 px on the dark, light and HC row planes in a browser (CSS mask, same alpha-mask rendering as GPUI), not in the app. Tests: sessions icon::tests, look::tests::odd_icon_values_*, tests::session_icons_*, folder_icons_*, clearing_an_empty_folders_icon_keeps_the_folder; desktop session_icons::tests (embedded, filled/stroked, protocol mark, search words, 3:1), session_editor the_icon_is_picked_from_the_keyboard_and_saved / an_unknown_icon_is_kept_on_save, sidebar_tree icons_are_changed_from_the_tree_menu (throw-away profile). Not checked by hand: the rendered tree, picker and cards on macOS, Windows and Linux at 100 and 150 %."
 
 [[feature]]
+id = "SESS-126"
+name = "Setting: Shift+arrow keys switch tabs and scroll the terminal"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. Off (default), the keys go to the program in the terminal. On, Shift+Left and Shift+Right go to the previous and next tab from every tab, terminals included, and Shift+Up and Shift+Down scroll the terminal by a line (on the alternate screen they go to the program). [all]
+2. In a text field and in the session editor they do what they always did. [all]
+'''
+notes = "2026-12-24: implemented as a key context of the window's root. A remote desktop that has the keyboard still gets the keys, as with Ctrl+Tab."
+
+[[feature]]
 id = "PROTO-105"
 name = "RDP display handling: dynamic resolution on resize, DPI scaling, \"use all monitors\" / selected monitors, full-screen per monitor"
 area = "protocols"
