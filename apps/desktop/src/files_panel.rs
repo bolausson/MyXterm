@@ -502,6 +502,36 @@ pub struct FilesPanel {
     _subs: Vec<Subscription>,
 }
 
+#[cfg(test)]
+impl FilesPanel {
+    /// These files in a folder of the server, the keyboard in the list.
+    pub(crate) fn list_for_test(
+        &mut self,
+        names: &[&str],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = |n: &&str| myxterm_files::FileEntry {
+            name: n.to_string(),
+            is_dir: false,
+            is_symlink: false,
+            size: 10,
+            mtime: Some(1_700_000_000),
+            permissions: Some(0o100644),
+        };
+        self.list
+            .set_listing("/srv".into(), names.iter().map(file).collect(), None);
+        window.focus(&self.list_focus, cx);
+        cx.notify();
+    }
+
+    /// Whether Delete is armed on the question before a delete; `None`: it isn't open.
+    pub(crate) fn delete_armed_for_test(&self) -> Option<bool> {
+        let armed = self.nav.armed == Some(CardAction::Delete);
+        self.confirm_delete.as_ref().map(|_| armed)
+    }
+}
+
 /// The notice after a drag was released outside the window and nothing was saved (M1): why, and the drag-start
 /// snapshot that its "Download to…" downloads (`None` when the drag was refused).
 struct DragNotice {
@@ -2740,6 +2770,8 @@ impl FilesPanel {
             .is_some()
             .then(|| (self.list.selected, self.list.marked.clone()));
         match combo(&ev.keystroke).as_str() {
+            // One press starts one download.
+            k if k == keys::OPEN && crate::held_keys::HeldKeys::repeats(cx) => {}
             k if k == keys::PARENT => self.go_up(cx),
             // Enter on a selection of several downloads them, but only while the cursor is on one of them; otherwise
             // it opens the cursor's row as always (M4).
@@ -6870,6 +6902,27 @@ mod edit_ui_tests {
             })
         });
         o.cx.run_until_parked();
+    }
+
+    /// Held a moment too long, the keys that download a file start one download (held_keys.rs).
+    #[gpui::test]
+    fn a_long_press_starts_one_download(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        let dir = o.dir.clone();
+        o.fc.update(o.cx, |c, _| c.download_dir = Some(dir));
+        // Past "..".
+        o.cx.simulate_keystrokes("down down");
+        for (i, key) in ["enter", keys::OPEN].into_iter().enumerate() {
+            for _ in 0..4 {
+                o.cx.simulate_keystrokes(key);
+            }
+            HeldKeys::hands_off(o.cx);
+            let started = o.fc.read_with(o.cx, |c, _| c.test_downloads.len());
+            assert_eq!(started, i + 1, "{key}");
+        }
     }
 
     fn marked(o: &mut Open) -> Vec<String> {

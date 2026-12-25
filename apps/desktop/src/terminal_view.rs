@@ -2,6 +2,7 @@
 
 use crate::auth_card::{AuthEvent, AuthPane, TypeAheadFate};
 use crate::connect::SshTarget;
+use crate::held_keys::HeldKeys;
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
@@ -413,6 +414,8 @@ pub enum TerminalEvent {
     DuplicateRequested,
     /// "Edit session…" on the failure card.
     EditSession,
+    /// Ctrl+D or a typed `exit` in a pane whose session has ended: it closes.
+    LeftAfterEnd,
     /// Issue #391: the pane's context menu, at this window position: a right click the setting gives no paste and no
     /// program took, Ctrl+right-click (Cmd on macOS) always, or the Menu key (`keyboard`: the first row is ready).
     ContextMenu {
@@ -473,6 +476,20 @@ pub struct TerminalView {
     /// When you last typed in this pane (not input mirrored from another pane): a remote program's clipboard write
     /// (OSC 52) is applied only right after (TERM-020).
     typed_at: Option<std::time::Instant>,
+    /// The user did what can end the session: Ctrl+D, or Enter after a line. An empty one ends nothing.
+    left_at: Option<std::time::Instant>,
+    /// The last line was one that leaves the session. The device may still ask ("Log out (y/n)?").
+    leaving: bool,
+    /// The last input was Ctrl+D or a line that the terminal showed, not a password.
+    typed_openly: bool,
+    /// When the session ended.
+    ended_at: Option<std::time::Instant>,
+    /// The first letters typed since then: `exit` closes the pane as it closed the shell.
+    typed_after_end: String,
+    /// Enter came too early for that word: another Enter counts for it, a letter begins a new one.
+    word_ended: bool,
+    /// The note on the strip says why the pane is still there ([`Self::stays_open`]).
+    stays: bool,
     palette: Palette,
     /// What `palette` was built from (TERM-126, #330): rebuilt only when one of these changes. `None` before the
     /// first frame.
@@ -1116,6 +1133,12 @@ struct LinkCard {
     action: LinkAction,
 }
 
+/// An ended pane shows what the server said last for this long before a key closes or reconnects it: the key may have been
+/// meant for the program that has just gone.
+const ENDED_READ: std::time::Duration = std::time::Duration::from_millis(700);
+/// A session that ends this soon after something was typed in it was ended by the user.
+const ENDED_BY_USER: std::time::Duration = std::time::Duration::from_secs(3);
+
 impl EventEmitter<TerminalEvent> for TerminalView {}
 
 /// Whether a pane announces new output (issue #322).
@@ -1228,6 +1251,13 @@ impl TerminalView {
             session,
             focus: cx.focus_handle(),
             typed_at: None,
+            left_at: None,
+            leaving: false,
+            typed_openly: false,
+            ended_at: None,
+            typed_after_end: String::new(),
+            word_ended: false,
+            stays: false,
             palette: crate::theme::terminal_palette(),
             palette_key: None,
             palette_plain: crate::theme::terminal_palette(),
@@ -1394,6 +1424,7 @@ impl TerminalView {
                 cx.notify();
             }
             AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+            AuthEvent::Left => cx.emit(TerminalEvent::LeftAfterEnd),
             AuthEvent::Remembered {
                 session,
                 credential,
@@ -1697,6 +1728,25 @@ impl TerminalView {
         self.was_up
     }
 
+    /// Tests: a line has just gone to the program.
+    #[cfg(test)]
+    pub(crate) fn typed_for_test(&mut self) {
+        self.typed_at = Some(std::time::Instant::now());
+        self.left_at = self.typed_at;
+    }
+
+    /// Tests: the note in the strip.
+    #[cfg(test)]
+    pub(crate) fn note_text(&self) -> Option<String> {
+        self.break_note.as_ref().map(|n| n.text.clone())
+    }
+
+    /// Tests: what the find bar looks for, if it is open.
+    #[cfg(test)]
+    pub(crate) fn find_text(&self, cx: &App) -> Option<String> {
+        self.find.as_ref().map(|f| f.read(cx).query().to_string())
+    }
+
     /// How the pane's session ended (Fable M8), once it has.
     pub fn end_kind(&self) -> Option<myxterm_terminal::end::EndKind> {
         #[cfg(test)]
@@ -1722,6 +1772,7 @@ impl TerminalView {
         self.unattended = true;
         self.auto_aborted = false;
         self.exited = false;
+        (self.typed_at, self.left_at, self.ended_at) = (None, None, None);
         cx.notify();
     }
 
@@ -1811,7 +1862,7 @@ impl TerminalView {
             {
                 self._system = None;
             }
-            self.exited = true;
+            self.ends();
             self.unattended = false;
             self.held_since = None;
             self.link.dropped(Some(
@@ -1900,6 +1951,10 @@ impl TerminalView {
             return;
         };
         let k = &ev.keystroke;
+        if crate::held_keys::ctrl_d(k) {
+            self.leaves_after_end(cx);
+            return;
+        }
         if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
             return;
         }
@@ -2064,6 +2119,7 @@ impl TerminalView {
         self.tint_inputs = self.tint_inputs.wrapping_add(1);
         self.relevel_command_note();
         self.exited = false;
+        (self.typed_at, self.left_at, self.ended_at) = (None, None, None);
         self.cwd = None;
         self.break_note = None;
         self.key_replaced = self.key_replaced.take().filter(|(_, up)| !up);
@@ -2218,7 +2274,7 @@ impl TerminalView {
         {
             self._system = None;
         }
-        self.exited = true;
+        self.ends();
         self.link.disconnected_by_user();
         cx.emit(TerminalEvent::Exited);
         cx.emit(TerminalEvent::Attention);
@@ -2414,7 +2470,7 @@ impl TerminalView {
     /// Tests: the connection drops as it does when the transport fails ("Connection lost"), without a real one.
     #[cfg(test)]
     pub(crate) fn drop_for_test(&mut self, cx: &mut Context<Self>) {
-        self.exited = true;
+        self.ends();
         self.auto_session_ended(cx);
         self.link.dropped(Some("connection lost".into()));
         cx.emit(TerminalEvent::Exited);
@@ -2812,16 +2868,38 @@ impl TerminalView {
         }
         self.typed_at = Some(std::time::Instant::now());
         let submitted = bytes.contains(&b'\r');
+        // An Enter alone, for example to make a gap in what a job prints, isn't meant to end anything.
+        let blank = submitted && bytes.len() == 1 && self.line_buf.is_blank();
         // TERM-125: follow the line; at Enter, record it only if the terminal shows it (the echo check), read before
         // the write so the Enter itself can't change the row.
         let session = &self.session;
         let finished = self.line_buf.feed(&bytes, || session.cursor_point());
-        let command = finished.and_then(|f| {
-            let screen = self
-                .session
-                .line_before_cursor(crate::cmd_history::MAX_LINE)?;
-            crate::cmd_history::decide(&f, &screen)
-        });
+        let screen = (submitted && !blank)
+            .then(|| session.line_before_cursor(crate::cmd_history::MAX_LINE))
+            .flatten();
+        let ctrl_d = bytes == [4];
+        if submitted && !blank {
+            use crate::cmd_history::leaves;
+            // By the keys, because the echo can be late; by the screen, because a line can come from the history.
+            let shown = screen
+                .as_ref()
+                .and_then(|s| s.text.split_whitespace().last());
+            let typed = finished.as_ref().map(|f| f.text.trim());
+            // One letter answers a question.
+            let answer = typed.is_some_and(|t| t.chars().count() == 1);
+            self.leaving = typed.is_some_and(leaves)
+                || (typed.is_none() && shown.is_some_and(leaves))
+                || (self.leaving && answer);
+        }
+        if ctrl_d || (submitted && !blank) || self.leaving {
+            self.left_at = self.typed_at;
+        }
+        let command = finished
+            .zip(screen)
+            .and_then(|(f, screen)| crate::cmd_history::decide(&f, &screen));
+        if !blank {
+            self.typed_openly = ctrl_d || command.is_some();
+        }
         #[cfg(test)]
         self.written.extend_from_slice(&bytes);
         self.session.write(bytes);
@@ -2905,7 +2983,7 @@ impl TerminalView {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(req.text));
         }
         if got.contains(Notice::Exited) {
-            self.exited = true;
+            self.ends();
             self.auto_session_ended(cx);
             // The connection ended before its shell opened: what was typed meanwhile is never sent (BUG-083).
             self.drop_type_ahead(cx);
@@ -3140,6 +3218,150 @@ impl TerminalView {
         (x as u16, y.max(0.0) as u16, CellSide::at(x.fract()))
     }
 
+    /// The session has ended.
+    fn ends(&mut self) {
+        self.exited = true;
+        self.stays = false;
+        self.ended_at = Some(std::time::Instant::now());
+        self.typed_after_end.clear();
+        self.word_ended = false;
+    }
+
+    /// The session ended a moment ago: what the server said last can be read first, and a key pressed now may have been
+    /// meant for the program.
+    fn has_just_ended(&self) -> bool {
+        self.ended_at.is_some_and(|at| at.elapsed() < ENDED_READ)
+    }
+
+    /// Ctrl+D or a typed `exit` goes on in a pane that has ended: it left the shell, then the connection ended, now the
+    /// pane closes.
+    fn leaves_after_end(&mut self, cx: &mut Context<Self>) {
+        if !self.has_just_ended() {
+            cx.emit(TerminalEvent::LeftAfterEnd);
+        }
+        cx.stop_propagation();
+    }
+
+    /// Follows what is typed in an ended pane. True: Enter, and before it a word that leaves a shell.
+    fn typed_exit(&mut self, key: &str) -> bool {
+        /// Enough for such a word and its status.
+        const LONG: usize = 16;
+        if key == "enter" {
+            let left = crate::cmd_history::leaves(&self.typed_after_end);
+            self.word_ended = left && self.has_just_ended();
+            if !self.word_ended {
+                self.typed_after_end.clear();
+            }
+            return left;
+        }
+        if std::mem::take(&mut self.word_ended) {
+            self.typed_after_end.clear();
+        }
+        let more = self.typed_after_end.chars().count() < LONG;
+        match key {
+            "backspace" => drop(self.typed_after_end.pop()),
+            "space" if more => self.typed_after_end.push(' '),
+            k if k.chars().count() == 1 && more => self.typed_after_end.push_str(k),
+            k if k.chars().count() == 1 || k == "space" => {}
+            _ => self.typed_after_end.clear(),
+        }
+        false
+    }
+
+    /// The user has just ended the session here (Ctrl+D, `exit`, `logout`), and in an orderly way: not a lost connection, a
+    /// timeout, a program that was killed or cut off, or a sign-in that failed.
+    pub fn ended_by_user(&self) -> bool {
+        use myxterm_terminal::end::EndKind;
+        let typed = |at: std::time::Instant| at.elapsed() < ENDED_BY_USER;
+        // A full-screen program doesn't end the session it is in.
+        if !self.left_at.is_some_and(typed) || self.session.alt_screen() {
+            return false;
+        }
+        let reason = self.link.reason().unwrap_or_default();
+        let killed = reason.contains("killed by "); // l10n: not-ui part of an end reason
+        // ssh reports a failure of its own with 255, mosh with anything but 0. A shell passes on the status of its last
+        // command.
+        let failed = match &self.identity {
+            Identity::Ssh(_) if !self.identity.is_stream() => reason.ends_with(" 255"),
+            Identity::Mosh { .. } => !reason.ends_with(" 0"),
+            _ => false,
+        };
+        let openly = self.typed_openly || self.leaving;
+        match self.end_kind() {
+            Some(EndKind::Exited) => !killed && !failed,
+            // No status: a device. Right after a password it refused the sign-in.
+            Some(EndKind::ClosedByPeer) => openly,
+            // Telnet doesn't classify its ends.
+            Some(EndKind::Unknown) => {
+                matches!(self.identity, Identity::Telnet { .. })
+                    && reason == myxterm_terminal::CLOSED_BY_REMOTE
+                    && openly
+            }
+            Some(EndKind::Lost | EndKind::ByUser | EndKind::Failed) | None => false,
+        }
+    }
+
+    /// The user is typing here: not in the find bar, on a card, in another tab or in another window.
+    pub fn has_keyboard(&self, window: &Window) -> bool {
+        self.focus.is_focused(window) && window.is_window_active()
+    }
+
+    /// The user ended the session, but the pane stays: says why. (With MyXterm's own SSH engine a copy ends with the session.)
+    pub fn stays_open(&mut self, cx: &mut Context<Self>) {
+        self.stays = true;
+        self.break_note = Some(StripNote::new(
+            myxterm_l10n::tr!("Still open: its files were being copied or edited"),
+            false,
+        ));
+        cx.notify();
+    }
+
+    /// Tests: the last key is a while ago.
+    #[cfg(test)]
+    pub(crate) fn long_since_typed_for_test(&mut self) {
+        self.left_at = self.left_at.map(|at| at - ENDED_BY_USER);
+    }
+
+    /// Tests: the program ends like this.
+    #[cfg(test)]
+    pub(crate) fn end_for_test(
+        &mut self,
+        kind: myxterm_terminal::end::EndKind,
+        reason: &str,
+        cx: &mut Context<Self>,
+    ) {
+        self.end_for_test = Some(kind);
+        self.ends();
+        self.link.dropped(Some(reason.into()));
+        cx.emit(TerminalEvent::Exited);
+    }
+
+    /// Tests: the end is a while ago, and so is the last key.
+    #[cfg(test)]
+    pub(crate) fn ended_before_for_test(&mut self) {
+        self.ended_at = self.ended_at.map(|at| at - ENDED_READ);
+        self.bar_guard.age_for_test();
+    }
+
+    /// What a key means here (held_keys.rs).
+    fn keys_context(&self) -> Option<&'static str> {
+        match self.exited {
+            true => Some(crate::held_keys::ENDED),
+            false => self.passes_keys().then_some(crate::held_keys::TYPING),
+        }
+    }
+
+    /// The program in the terminal gets the keys: the session runs, and no card is open over it. Only then a held key
+    /// repeats (held_keys.rs).
+    fn passes_keys(&self) -> bool {
+        !self.exited
+            && self.pending_paste.is_none()
+            && self.link_card.is_none()
+            && self.link_focus.is_none()
+            && !self.zmodem_takes_keys()
+            && !self.auto.holds_input()
+    }
+
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         self.bar_key_taken = false;
@@ -3280,6 +3502,10 @@ impl TerminalView {
             cx.notify();
             return;
         }
+        if self.exited && crate::held_keys::ctrl_d(k) {
+            self.leaves_after_end(cx);
+            return;
+        }
         if self.exited {
             // Reconnect bar keys (SSH-012). Nothing runs in the pane, so no key is taken from a shell. Tab and
             // Shift+Tab reach the bar's buttons (RC1 S7.04).
@@ -3305,7 +3531,12 @@ impl TerminalView {
                 cx.stop_propagation();
                 return;
             }
-            if !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function {
+            let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.function;
+            if plain && self.typed_exit(&k.key) {
+                self.leaves_after_end(cx);
+                return;
+            }
+            if plain {
                 let p = self.bar_press_key(
                     &k.key.to_ascii_lowercase(),
                     k.modifiers.shift,
@@ -3348,6 +3579,8 @@ impl TerminalView {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
                 self.session.selection_clear();
+                // Held a moment longer, it would interrupt the program.
+                HeldKeys::used_up(cx);
                 cx.stop_propagation();
                 cx.notify();
                 return;
@@ -4731,6 +4964,9 @@ impl TerminalView {
     }
 
     fn paste(&mut self, _: &Paste, _window: &mut Window, cx: &mut Context<Self>) {
+        if HeldKeys::repeats(cx) {
+            return;
+        }
         let text = cx.read_from_clipboard().and_then(|i| i.text());
         self.paste_text(text, cx);
     }
@@ -5329,8 +5565,8 @@ impl TerminalView {
         let note = self
             .break_note
             .clone()
-            .or_else(|| self.key_replaced_note())
-            .filter(|_| !self.exited);
+            .filter(|_| !self.exited || self.stays)
+            .or_else(|| self.key_replaced_note().filter(|_| !self.exited));
         // What gives way, in the order of `strip_fit` (APP_REVIEW_R1 #5, BUG-087, APP-111 review M6), from the widths
         // of the strings shown, shaped: the plates, who and where and the note are never cut.
         let note_display = note.as_ref().map(StripNote::display);
@@ -6463,7 +6699,11 @@ impl Render for TerminalView {
                     .overflow_hidden()
                     .bg(lit(palette.background))
                     .track_focus(&self.focus)
-                    .key_context(terminal_key_context(ctrl_page_tabs(), alt_digit_tabs()))
+                    .key_context(terminal_key_context(
+                        ctrl_page_tabs(),
+                        alt_digit_tabs(),
+                        self.keys_context(),
+                    ))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .on_mouse_move(cx.listener(Self::mouse_move))
@@ -6981,7 +7221,7 @@ impl TerminalView {
             .child(button(
                 "rc-close",
                 myxterm_l10n::tr!(button, ctx = "reconnect bar", "Close"),
-                crate::platform::key("⌘W", "Ctrl+Shift+W"),
+                crate::platform::key("⌃D", "Ctrl+D"),
                 Ask::Close,
                 &self.bar_focus[2],
                 cx,
@@ -7122,10 +7362,17 @@ fn alt_digit_tabs() -> bool {
 }
 
 /// The terminal's key context: `Terminal`, plus [`CTRL_PAGE_TO_PROGRAM`] and [`ALT_DIGITS_TO_PROGRAM`] while those tab
-/// keys are turned off.
-fn terminal_key_context(ctrl_page_tabs: bool, alt_digit_tabs: bool) -> gpui::KeyContext {
+/// keys are turned off, and what a key means in it now ([`TerminalView::keys_context`]).
+fn terminal_key_context(
+    ctrl_page_tabs: bool,
+    alt_digit_tabs: bool,
+    keys: Option<&'static str>,
+) -> gpui::KeyContext {
     let mut kc = gpui::KeyContext::default();
     kc.add("Terminal"); // l10n: not-ui key context name
+    if let Some(keys) = keys {
+        kc.add(keys);
+    }
     if !ctrl_page_tabs {
         kc.add(CTRL_PAGE_TO_PROGRAM);
     }
@@ -12275,12 +12522,12 @@ mod ctrl_page_tests {
 
     #[test]
     fn the_flag_joins_the_terminal_context_only_when_turned_off() {
-        let on = terminal_key_context(true, true);
-        let off = terminal_key_context(false, true);
+        let on = terminal_key_context(true, true, None);
+        let off = terminal_key_context(false, true, None);
         assert!(on.contains("Terminal") && !on.contains(CTRL_PAGE_TO_PROGRAM));
         assert!(off.contains("Terminal") && off.contains(CTRL_PAGE_TO_PROGRAM));
         assert!(!off.contains(ALT_DIGITS_TO_PROGRAM));
-        assert!(terminal_key_context(true, false).contains(ALT_DIGITS_TO_PROGRAM));
+        assert!(terminal_key_context(true, false, None).contains(ALT_DIGITS_TO_PROGRAM));
     }
 }
 
@@ -12595,6 +12842,113 @@ mod ctrl_clip_tests {
 
     fn note(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> Option<StripNote> {
         term.read_with(cx, |t, _| t.break_note.clone())
+    }
+
+    /// Telnet doesn't say how it ended, only why, and hangs up after a wrong password, too. System OpenSSH reports its own
+    /// failures with 255, Mosh with anything but 0.
+    #[gpui::test]
+    fn what_counts_as_an_end_by_the_user(cx: &mut TestAppContext) {
+        use myxterm_sessions::Engine;
+        use myxterm_terminal::CLOSED_BY_REMOTE as CLOSED;
+        use myxterm_terminal::end::EndKind::{self, *};
+        let telnet = || Identity::Telnet {
+            host: "127.0.0.1".into(),
+            port: 23,
+        };
+        let ssh = |engine| {
+            let mut target = SshTarget {
+                host: "127.0.0.1".into(),
+                ..Default::default()
+            };
+            target.options.engine = engine;
+            Identity::Ssh(target)
+        };
+        let mosh = || Identity::Mosh {
+            label: "ops@127.0.0.1".into(),
+            launch: Command::default(),
+        };
+        let mut ended = |id: Identity, output: &[u8], typed: &str, kind: EndKind, reason: &str| {
+            let (spec, _wire, _feed) = test_stream();
+            let (host, cx) = cx.add_window_view(|_, cx| {
+                Host(TerminalView::open_stream_seeded(spec, id, output, cx).expect("view"))
+            });
+            cx.run_until_parked();
+            let term = host.read_with(cx, |h, _| h.0.clone());
+            term.update(cx, |t, cx| {
+                for key in typed.bytes() {
+                    t.typed(vec![key], cx);
+                }
+                t.end_for_test(kind, reason, cx);
+                t.ended_by_user()
+            })
+        };
+        const CTRL_D: &str = "\u{4}";
+        assert!(ended(telnet(), b"", CTRL_D, Unknown, CLOSED));
+        let reset = "Connection reset by peer";
+        assert!(!ended(telnet(), b"", CTRL_D, Unknown, reset));
+        // What was typed isn't on the screen: a password.
+        for device in [telnet(), ssh(Engine::Builtin)] {
+            let kind = if device.is_stream() && matches!(device, Identity::Telnet { .. }) {
+                Unknown
+            } else {
+                ClosedByPeer
+            };
+            assert!(!ended(device, b"Password: ", "secret\r", kind, CLOSED));
+        }
+        // A device says nothing about the end. A word that leaves it counts by its keys, because the echo can be late, or by
+        // the screen, if it came from the history; also with the answer to a question after it.
+        for (typed, left) in [
+            ("exit\r", true),
+            ("q\r", true),
+            ("exit\r\r", true),
+            ("exit\ry", true),
+            ("exit\ry\r", true),
+            ("exit\rshow version\r", false),
+            ("y\r", false),
+        ] {
+            let is = ended(telnet(), b"", typed, Unknown, CLOSED);
+            assert_eq!(is, left, "{typed:?}");
+        }
+        assert!(ended(telnet(), b"sw> exit", "\x1b[A\r", Unknown, CLOSED));
+        let done = "exit code 0";
+        assert!(ended(ssh(Engine::Builtin), b"", "exit\r", Exited, done));
+        assert!(
+            !ended(ssh(Engine::Builtin), b"", "\r", Exited, done),
+            "a job was over"
+        );
+        assert!(
+            !ended(ssh(Engine::Builtin), b"", "", Exited, done),
+            "a timeout"
+        );
+        let vim: &[u8] = b"\x1b[?1049h";
+        assert!(!ended(ssh(Engine::Builtin), vim, ":", Exited, done));
+        for (id, status, left) in [
+            (ssh(Engine::System), "exit code 255", false),
+            (ssh(Engine::System), "exit code 1", true),
+            (ssh(Engine::Builtin), "exit code 255", true),
+            (mosh(), "exit code 0", true),
+            (mosh(), "exit code 10", false),
+        ] {
+            let is = ended(id, b"", CTRL_D, Exited, status);
+            assert_eq!(is, left, "{status}");
+        }
+    }
+
+    /// Held a moment too long, it is still the press that copied (held_keys.rs).
+    #[gpui::test]
+    fn a_long_ctrl_c_copies_and_interrupts_nothing(cx: &mut TestAppContext) {
+        cx.update(HeldKeys::watch);
+        let (term, wire, cx) = pane(cx);
+        let _keys = PcKeys::on(true, false);
+        settle(cx);
+        take(&wire);
+        let text = select(&term, cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("ctrl-c");
+        }
+        settle(cx);
+        assert_eq!(clipboard(cx), Some(text));
+        assert_eq!(take(&wire), "", "nothing sent");
     }
 
     /// Issue #302: with the setting on, Ctrl+C with a selection copies it, clears it and sends nothing, so the second

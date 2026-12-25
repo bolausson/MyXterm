@@ -180,6 +180,8 @@ pub enum AuthEvent {
     Changed,
     /// Disconnect on a hard stop: close this pane.
     CloseRequested,
+    /// The same by a key: what is pressed right after it is still about this tab.
+    Left,
     /// "Remember this password" stored the hop's password as `credential` (already in the OS store): assign it to
     /// saved session `session` (one write of the sessions file).
     Remembered {
@@ -940,10 +942,13 @@ impl AuthPane {
 
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
-        if k.modifiers.platform || k.modifiers.control {
+        let stopped = self.active.is_none() && self.shows_hard_stop();
+        // Ctrl+D closes an ended pane, also while this card has the keyboard.
+        let ctrl_d = stopped && crate::held_keys::ctrl_d(k);
+        if (k.modifiers.platform || k.modifiers.control) && !ctrl_d {
             return;
         }
-        if self.active.is_none() && self.shows_hard_stop() {
+        if stopped {
             return self.stop_key_down(ev, window, cx);
         }
         let Some(a) = &self.active else { return };
@@ -1832,7 +1837,10 @@ impl AuthPane {
                         ),
                     )
                 })
-                .child(hint(tr!("Enter: close this tab").into())),
+                .child(hint(tr!(
+                    "{key}: close this tab",
+                    key = crate::platform::key("⌃D", "Ctrl+D")
+                ))),
         )
     }
 

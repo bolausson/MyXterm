@@ -2170,6 +2170,10 @@ impl VncView {
         if self.marked.is_some() {
             return false;
         }
+        // The rest of a hold that began elsewhere, or that gave this desktop the keyboard.
+        if crate::held_keys::HeldKeys::gone(cx) {
+            return true;
+        }
         self.keyboard.note_down(&k.key);
         if is_release_chord(k) {
             self.release_keyboard(cx);
@@ -3649,7 +3653,11 @@ impl Render for VncView {
                     .overflow_hidden()
                     .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
                     .track_focus(&self.focus)
-                    .key_context("RemoteDesktop")
+                    .key_context(if self.captured {
+                        "RemoteDesktop Typing"
+                    } else {
+                        "RemoteDesktop"
+                    })
                     .aria_label(tr!(
                         "Remote desktop, {address}, {security}",
                         address = self.address(),
@@ -4195,6 +4203,23 @@ mod tests {
         );
         let h = lab.helper(0);
         assert!(h.sent(|c| matches!(c, Command::Pointer { buttons: 1, .. })) > 0);
+    }
+
+    /// Enter gives the desktop the keyboard; held a moment longer, it isn't typed there (held_keys.rs).
+    #[gpui::test]
+    fn the_rest_of_the_enter_that_captures_is_not_sent(cx: &mut TestAppContext) {
+        cx.update(crate::held_keys::HeldKeys::watch);
+        let lab = Lab::new("long-enter");
+        let (vnc, cx) = connected(cx, &lab, false);
+        sent(&vnc, cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("enter");
+        }
+        assert!(cx.update(|_, cx| vnc.read(cx).captured));
+        assert!(sent(&vnc, cx).is_empty(), "one press only captures");
+        crate::held_keys::HeldKeys::hands_off(cx);
+        cx.simulate_keystrokes("enter");
+        assert!(!sent(&vnc, cx).is_empty(), "a press of its own");
     }
 
     /// The two presses go through the strip's own button (review VNC-VIEW-R1 M7); View only is there for every tab.

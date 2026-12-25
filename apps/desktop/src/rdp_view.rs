@@ -1532,6 +1532,10 @@ impl RdpView {
         if self.marked.is_some() {
             return false; // An IME composition is in progress: every key belongs to the input method.
         }
+        // The rest of a hold that began elsewhere, or that gave this desktop the keyboard.
+        if crate::held_keys::HeldKeys::gone(cx) {
+            return true;
+        }
         self.send_win_keys();
         self.keyboard.note_down(&k.key);
         if is_release_chord(k) {
@@ -1611,6 +1615,9 @@ impl RdpView {
                 let confirmed = self
                     .prod_paste
                     .is_some_and(|(ph, at)| ph == h && at.elapsed() <= PROD_CONFIRM_WINDOW);
+                if confirmed && crate::held_keys::HeldKeys::repeats(cx) {
+                    return false;
+                }
                 if !confirmed {
                     let lines = t.trim_end().lines().count();
                     self.prod_paste = Some((h, Instant::now()));
@@ -4570,7 +4577,11 @@ impl Render for RdpView {
                     .overflow_hidden()
                     .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
                     .track_focus(&self.focus)
-                    .key_context("RemoteDesktop")
+                    .key_context(if self.captured {
+                        "RemoteDesktop Typing"
+                    } else {
+                        "RemoteDesktop"
+                    })
                     .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                         this.offer_paths(paths.paths().to_vec(), cx);
                     }))
@@ -6507,6 +6518,49 @@ mod pane_ui_tests {
         cx.simulate_keystrokes("enter");
         assert!(captured(&rdp, cx));
         assert!(sent(&rdp, cx).is_empty());
+    }
+
+    /// Enter gives the desktop the keyboard; held a moment longer, it isn't typed there (held_keys.rs).
+    #[gpui::test]
+    fn the_rest_of_the_enter_that_captures_is_not_sent(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let (rdp, _, cx) = connected(cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("enter");
+        }
+        assert!(captured(&rdp, cx));
+        assert!(sent(&rdp, cx).is_empty(), "one press only captures");
+        HeldKeys::hands_off(cx);
+        for _ in 0..3 {
+            cx.simulate_keystrokes("enter");
+        }
+        let down = |s: &String| s.contains("scancode: 28") && s.contains("down: true");
+        assert_eq!(sent(&rdp, cx).iter().filter(|s| down(s)).count(), 3);
+    }
+
+    /// Several lines for a PROD host wait for a second press of the paste keys. A long one isn't one (held_keys.rs).
+    #[gpui::test]
+    fn a_long_paste_confirms_nothing_on_a_prod_host(cx: &mut TestAppContext) {
+        use crate::held_keys::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let (rdp, _, cx) = connected(cx);
+        click_desktop(&rdp, cx);
+        cx.update(|_, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("one\ntwo".into()));
+            rdp.update(cx, |v, _| (v.prod, v.clip_ready) = (true, true));
+        });
+        sent(&rdp, cx);
+        let paste = |cx: &mut VisualTestContext| {
+            cx.simulate_keystrokes("ctrl-v");
+            let down = |s: &String| s.contains("scancode: 47") && s.contains("down: true");
+            sent(&rdp, cx).iter().any(down)
+        };
+        for _ in 0..4 {
+            assert!(!paste(cx), "the first press only asks");
+        }
+        HeldKeys::hands_off(cx);
+        assert!(paste(cx), "a second press");
     }
 
     #[gpui::test]

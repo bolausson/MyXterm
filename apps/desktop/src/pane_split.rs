@@ -8,6 +8,7 @@
 //! a live pane still gets the close sheet, and a PROD pane never joins multi-input without being included.
 
 use super::*;
+use crate::held_keys::HeldKeys;
 use crate::splits::{self, Axis, Dir};
 use gpui::{CursorStyle, DragMoveEvent, MouseUpEvent, canvas};
 use myxterm_l10n::tr;
@@ -510,6 +511,20 @@ impl Workspace {
             })
     }
 
+    /// The user leaves the pane holding `view`: they have just ended the session there (`live`), or pressed Ctrl+D after its
+    /// end.
+    pub(super) fn close_left(
+        &mut self,
+        view: &Entity<TerminalView>,
+        live: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // First, because the next tab gets the keyboard, or a question does.
+        HeldKeys::closes(live, cx);
+        self.request_close_pane(view.clone(), window, cx);
+    }
+
     /// Closes the pane holding `view`, asking first while its session is live (the same close sheet as a tab:
     /// it names the host, and a PROD pane has no keyboard default). The only pane of a tab closes the tab.
     pub(super) fn request_close_pane(
@@ -534,15 +549,20 @@ impl Workspace {
                 .local_shell_pid()
                 .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid))
         };
+        let work = self.closing_work(&[ti], Some(&view), cx);
+        let works = !work.is_empty() && (self.confirm_close || work.prod);
         if !split {
             self.request_close(vec![ti], window, cx);
-        } else if view.read(cx).exited() || idle_shell() || self.pane_closes_unasked(&view) {
+        } else if !works
+            && (self.pane_closes_unasked(&view) || view.read(cx).exited() || idle_shell())
+        {
             self.close_pane_of(&view, window, cx);
         } else if !self.sheet_taken_elsewhere(window, cx) {
             self.claim_sheet(window);
             self.menu = None;
             self.pending_pane = Some(view);
             self.pending_disconnect = false;
+            self.pending_quit = false;
             self.pending_close = Some(Vec::new());
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);

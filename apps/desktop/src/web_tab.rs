@@ -304,6 +304,17 @@ impl Focusable for WebTab {
     }
 }
 
+impl WebTab {
+    /// What gets the keyboard when the tab comes to the front. Not the page right after Ctrl+D or `exit` closed a tab: a
+    /// page on macOS gets its keys from the system, so a second, impatient press would reach it.
+    pub fn next_focus(&self, cx: &App) -> FocusHandle {
+        match crate::held_keys::HeldKeys::rests(cx) {
+            true => self.focus.clone(),
+            false => self.focus_handle(cx),
+        }
+    }
+}
+
 /// The class of `e` as the strip's plate shows it, if any.
 fn env_of(e: &Entry) -> Option<String> {
     e.environment

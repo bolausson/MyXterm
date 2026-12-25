@@ -99,6 +99,11 @@ impl LineBuffer {
         self.unsure = true;
     }
 
+    /// Nothing was typed on this line, or only spaces.
+    pub fn is_blank(&self) -> bool {
+        !self.unsure && self.text.trim().is_empty()
+    }
+
     fn push(&mut self, ch: char, at: &mut impl FnMut() -> Option<CellPoint>) {
         if self.unsure {
             return;
@@ -130,6 +135,13 @@ impl LineBuffer {
             _ => None,
         }
     }
+}
+
+/// Whether `line` leaves a shell or a device, whatever status it passes on (`exit 3`).
+pub fn leaves(line: &str) -> bool {
+    let word = line.split_whitespace().next().unwrap_or_default();
+    let words = ["exit", "logout", "logoff", "quit", "q", "bye"];
+    words.iter().any(|w| word.eq_ignore_ascii_case(w))
 }
 
 /// The record decision for a finished line against the text before the cursor at Enter. `Some(command)` to record.

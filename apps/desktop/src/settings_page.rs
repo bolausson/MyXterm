@@ -190,7 +190,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 68] = [
+pub(crate) const SETTINGS: [SettingDef; 69] = [
     SettingDef {
         id: "theme",
         section: "Appearance", // l10n: not-ui section key; shown through section_title()
@@ -682,12 +682,27 @@ pub(crate) const SETTINGS: [SettingDef; 68] = [
         section: "Terminal", // l10n: not-ui section key; shown through section_title()
         label: Msg(|| tr!("Confirm closing live sessions").into()),
         help: Msg(|| {
-            tr!("On: closing a tab or split pane with a connected session or a running program asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask.").into()
+            tr!("On: closing a tab or split pane with a connected session, a running program or files being copied asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask.").into()
         }),
         synonyms: Syns(|| {
             tr!(
                 ctx = "setting search words",
                 "close, close tab, confirm, confirmation, ask, don't ask, warning, disconnect, prompt"
+            )
+        }),
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "close_on_exit",
+        section: "Terminal", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Close the tab when you end the session").into()),
+        help: Msg(|| {
+            tr!("Ctrl+D, exit or logout in the last shell closes the tab (in a split, the pane) at once. It stays open when the connection is lost, when the session ends without you, and if its files were being copied or edited. Off: the tab stays open with its output. Ctrl+D again, or exit, closes it.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "ctrl+d, exit, logout, disconnect, ended, close, tab, shell, powershell"
             )
         }),
         needs: Needs::Now,
@@ -1341,6 +1356,7 @@ pub(super) fn apply_prod_right_paste(setting: bool) {
 
 impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pwsh_line_copied = false;
         self.menu = None;
         self.prod_right_paste_ask = None;
         self.settings_section = None;
@@ -1408,6 +1424,7 @@ impl Workspace {
         if let Some(s) = &self.settings_search {
             window.focus(&s.focus_handle(cx), cx);
         }
+        self.question_keeps_keyboard(window, cx);
     }
 
     /// Whether a setting differs from its default (shows the Reset button).
@@ -1439,6 +1456,7 @@ impl Workspace {
             "shift_arrows" => self.shift_arrows != d.shift_arrows,
             "confirm_close" => self.confirm_close != d.confirm_close_live,
             "click_goes_to_tab" => self.click_goes_to_tab != d.click_goes_to_tab,
+            "close_on_exit" => self.close_on_exit != d.close_tab_on_exit,
             "ctrl_c_copies" => self.ctrl_c_copies != d.ctrl_c_copies,
             "ctrl_v_pastes" => self.ctrl_v_pastes != d.ctrl_v_pastes,
             "recent" => !self.recent.is_empty(),
@@ -1541,6 +1559,7 @@ impl Workspace {
             }
             "confirm_close" => self.confirm_close = d.confirm_close_live,
             "click_goes_to_tab" => self.click_goes_to_tab = d.click_goes_to_tab,
+            "close_on_exit" => self.close_on_exit = d.close_tab_on_exit,
             "ctrl_c_copies" => {
                 self.ctrl_c_copies = d.ctrl_c_copies;
                 crate::terminal_view::set_ctrl_c_copies(self.ctrl_c_copies);
@@ -2065,6 +2084,28 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "close_on_exit" => {
+                let note = pwsh_ctrl_d_note(self.pwsh_line_copied, cx);
+                let switch = self.switch(
+                    "set-close-on-exit",
+                    self.close_on_exit,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.close_on_exit = !ws.close_on_exit;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                );
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .gap_1()
+                    .child(switch)
+                    .when(cfg!(any(windows, test)), |d| d.child(note))
+                    .into_any_element()
+            }
             "confirm_close" => self
                 .switch(
                     "set-confirm-close",
@@ -3402,8 +3443,49 @@ fn agents_switch_works(demo: bool) -> bool {
     }
 }
 
+/// What makes Ctrl+D end PowerShell on Windows; it does nothing there unless the profile says so.
+/// Makes the profile first if there is none; pasted twice it does no harm. Not in Windows PowerShell 5: that runs no scripts by
+/// default, so with a profile it would show an error in every new tab.
+const PWSH_CTRL_D: &str = "if ($PSVersionTable.PSVersion.Major -lt 7) { 'Only for PowerShell 7' } else { if (!(Test-Path $PROFILE)) { New-Item $PROFILE -Force | Out-Null }; Add-Content $PROFILE \"`nSet-PSReadLineKeyHandler -Key Ctrl+d -Function DeleteCharOrExit\" }"; // l10n: not-ui a PowerShell command
+
+/// Under "Close the tab when you end the session", on Windows.
+fn pwsh_ctrl_d_note(copied: bool, cx: &mut Context<Workspace>) -> gpui::Div {
+    div()
+        .debug_selector(|| "pwsh-ctrl-d-note".into())
+        .max_w(px(crate::list_picker::WIDTH - 40.0))
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(px(2.0))
+        .text_size(px(size::UI_SECONDARY))
+        .text_color(c(color::TEXT_SECONDARY))
+        // Blocks of their own, so they wrap inside the card.
+        .child(div().w_full().child(tr!(
+            "Windows' own shells don't end with Ctrl+D. In PowerShell 7 (pwsh) you can change that: paste this line there once (it adds the setting to your profile) and open a new tab. In Windows PowerShell 5 and cmd, use exit."
+        )))
+        .child(div().w_full().font_family(theme::MONO_FONT).child(PWSH_CTRL_D))
+        .child(
+            focusable(div().id("copy-pwsh-ctrl-d"))
+                .debug_selector(|| "copy-pwsh-ctrl-d".into())
+                .role(gpui::Role::Link)
+                .text_color(c(color::ACCENT))
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .child(if copied {
+                    tr!("Copied the line.")
+                } else {
+                    tr!("Copy the line")
+                })
+                .on_click(cx.listener(|ws, _, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(PWSH_CTRL_D.into()));
+                    ws.pwsh_line_copied = true;
+                    cx.notify();
+                })),
+        )
+}
+
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 68] = [
+const SETTING_RESET_IDS: [&str; 69] = [
     "reset-theme",
     "reset-ui-scale",
     "reset-ui-language",
@@ -3437,6 +3519,7 @@ const SETTING_RESET_IDS: [&str; 68] = [
     "reset-alt-digit-tabs",
     "reset-shift-arrows",
     "reset-confirm-close",
+    "reset-close-on-exit",
     "reset-ctrl-c-copies",
     "reset-ctrl-v-pastes",
     "reset-option-meta",

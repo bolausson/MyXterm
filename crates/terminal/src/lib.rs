@@ -43,7 +43,9 @@ pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
     SearchResults, build_pattern,
 };
-pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec};
+pub use stream::{
+    CLOSED_BY_REMOTE, INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec,
+};
 pub use tee::{InputLock, OutputSink};
 pub use times::{LineTimes, RowTime};
 

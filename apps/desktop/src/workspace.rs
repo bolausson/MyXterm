@@ -1035,6 +1035,10 @@ pub struct Workspace {
     confirm_close: bool,
     /// A single click on an open session in the sidebar goes to its tab (issue #466).
     click_goes_to_tab: bool,
+    /// "Close the tab when you end the session", off by default.
+    close_on_exit: bool,
+    /// Settings: "Copy the line" for PowerShell was pressed.
+    pwsh_line_copied: bool,
     /// "Ctrl+C copies the selection" and "Ctrl+V pastes" (TERM-127), app-wide, both off by default.
     ctrl_c_copies: bool,
     ctrl_v_pastes: bool,
@@ -1237,6 +1241,7 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
         crate::select_text::init(cx);
+        crate::held_keys::HeldKeys::watch(cx);
         let side_filter = cx.new(|cx| {
             TextInput::new(tr!("Filter this tree"), "", cx)
                 .bare()
@@ -1528,6 +1533,8 @@ impl Workspace {
             },
             confirm_close: settings.confirm_close_live,
             click_goes_to_tab: settings.click_goes_to_tab,
+            close_on_exit: settings.close_tab_on_exit,
+            pwsh_line_copied: false,
             ctrl_c_copies: {
                 crate::terminal_view::set_ctrl_c_copies(settings.ctrl_c_copies);
                 settings.ctrl_c_copies
@@ -1590,6 +1597,7 @@ impl Workspace {
             // Leaving the window (or sleep) ends a two-step include: the second press must follow the first.
             if !active {
                 ws.disarm(cx);
+                crate::held_keys::HeldKeys::let_go(cx);
             }
             // SFTP-006: coming back from the editor is when a save is noticed (no polling, no file watcher).
             if active {
@@ -3033,10 +3041,26 @@ impl Workspace {
                     }
                     ws.refresh_members_of(view, cx);
                     ws.queue_event(window, cx);
-                    cx.notify()
+                    cx.notify();
+                    // Only the pane the user is in: an end in the background moves neither tabs nor the keyboard.
+                    if matches!(ev, TerminalEvent::Exited)
+                        && ws.close_on_exit
+                        && view.read(cx).ended_by_user()
+                        && view.read(cx).has_keyboard(window)
+                    {
+                        if ws.files_in_use(view, cx) {
+                            view.clone().update(cx, |v, cx| v.stays_open(cx));
+                        } else {
+                            ws.close_left(view, true, window, cx);
+                        }
+                    }
                 }
                 // The pane's Files panel subscribes to this itself (ensure_files).
                 TerminalEvent::CwdChanged | TerminalEvent::Submitted => {}
+                // The bar of an ended pane closes it like the close shortcut; a sign-in card just gives up.
+                TerminalEvent::CloseRequested if view.read(cx).exited() => {
+                    ws.request_close_pane(view.clone(), window, cx)
+                }
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted { text, mouse } => {
@@ -3058,6 +3082,14 @@ impl Workspace {
                     if let Some(id) = id {
                         ws.open_editor(Some(id), Vec::new(), window, cx);
                     }
+                }
+                TerminalEvent::LeftAfterEnd if view.read(cx).exited() => {
+                    ws.close_left(view, false, window, cx)
+                }
+                // From the card of a sign-in that failed, before its end has arrived here.
+                TerminalEvent::LeftAfterEnd => {
+                    crate::held_keys::HeldKeys::closes(false, cx);
+                    ws.close_pane_of(view, window, cx)
                 }
                 TerminalEvent::ContextMenu { at, keyboard } => {
                     ws.follow_pane_focus(view, window, cx);
@@ -3846,6 +3878,7 @@ impl Workspace {
                 self.insert_pane(ti, at, pane, Some(layout), cx);
                 self.tabs_changed(cx);
                 window.focus(&focus, cx);
+                self.question_keeps_keyboard(window, cx);
                 cx.notify();
             }
             Err(e) => {
@@ -3864,6 +3897,7 @@ impl Workspace {
             t.focused = ((t.focused as isize + delta).rem_euclid(n)) as usize;
             let focus = t.pane().view.focus_handle(cx);
             window.focus(&focus, cx);
+            self.question_keeps_keyboard(window, cx);
             self.settle_dock(s, cx);
             cx.notify();
         }
@@ -4010,7 +4044,7 @@ impl Workspace {
                 Scope::Pane,
                 (0..self.tabs.len())
                     .flat_map(|i| panes(&i).iter())
-                    .filter(|p| &p.view == v)
+                    .filter(|p| &p.view == v && !p.view.read(cx).exited())
                     .map(|p| self.closing_pane(p, cx))
                     .collect(),
             ),
@@ -4086,7 +4120,10 @@ impl Workspace {
         if self.pending_quit {
             return crate::close_sheet::quit_sheet(&live, runs, &self.quit_work(cx));
         }
-        crate::close_sheet::sheet_with_runs(&scope, &live, runs)
+        let pane = self.pending_pane.as_ref();
+        let tab = pane.and_then(|v| self.tab_of_view(v)).map(|i| vec![i]);
+        let work = self.closing_work(tab.as_deref().unwrap_or(tabs), pane, cx);
+        crate::close_sheet::sheet_with_work(&scope, &live, runs, &work)
     }
 
     /// "Close anyway?" for tabs that still hold live sessions. PROD: no keyboard default, a click is required.
@@ -4743,11 +4780,12 @@ impl Workspace {
             Some(Tab::Vnc(v)) => window.focus(&v.focus_handle(cx), cx),
             #[cfg(feature = "agents")]
             Some(Tab::Agent(v)) => window.focus(&v.focus_handle(cx), cx),
-            Some(Tab::Web(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Web(v)) => window.focus(&v.read(cx).next_focus(cx), cx),
             Some(Tab::Cold(t)) => t.take_keyboard(window, cx),
             Some(Tab::Workspaces) => window.focus(&self.wsp.page_focus, cx),
             _ => window.focus(&self.root_focus(window), cx),
         }
+        self.question_keeps_keyboard(window, cx);
     }
 
     /// Where `window`'s keyboard rests when no tab content has it: the main window's root, or a detached window's.
@@ -4861,7 +4899,7 @@ impl Workspace {
             Tab::Web(v) => {
                 // The page shown is the most recent (W14).
                 self.web_live.touch(v.entity_id().as_u64());
-                window.focus(&v.focus_handle(cx), cx)
+                window.focus(&v.read(cx).next_focus(cx), cx)
             }
             Tab::Updates => window.focus(&self.focus, cx),
             Tab::Workspaces => window.focus(&self.wsp.page_focus, cx),
@@ -4873,6 +4911,7 @@ impl Workspace {
         if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
             self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
         }
+        self.question_keeps_keyboard(window, cx);
         self.tabs_changed(cx);
         cx.notify();
     }
@@ -5275,6 +5314,11 @@ impl Workspace {
     /// that isn't idle at its prompt (S3.01). Asked once per close request, never while drawing; the local shells are
     /// checked together (one `ps` on macOS) and only when nothing else already decided it.
     fn close_asks(&self, tabs: &[usize], cx: &App) -> bool {
+        // A transfer goes on after the shell has ended (system OpenSSH) or on a connection of its own.
+        let work = self.closing_work(tabs, None, cx);
+        if !work.is_empty() && (self.confirm_close || work.prod) {
+            return true;
+        }
         if !self.confirm_close {
             // "Confirm closing live sessions" off (issue #227): only a live PROD session or a running Run on hosts
             // still asks (UI_SPEC §5); other live sessions close at once.
@@ -5326,6 +5370,8 @@ impl Workspace {
             self.claim_sheet(window);
             self.menu = None;
             self.pending_disconnect = false;
+            self.pending_quit = false;
+            self.pending_pane = None;
             self.pending_close = Some(self.keys_of(&tabs));
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);
@@ -5388,14 +5434,6 @@ impl Workspace {
     }
 
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(view) = self.pending_pane.take() {
-            self.close_pane_of(&view, window, cx);
-            return;
-        }
-        if std::mem::take(&mut self.pending_quit) {
-            quit_app(cx);
-            return;
-        }
         tabs.sort_unstable();
         tabs.dedup();
         for &i in tabs.iter().rev() {
@@ -7408,6 +7446,11 @@ impl Workspace {
             }))
             // Escape cancels a tree drag wherever focus is; nothing changes (R1 §2.2).
             .capture_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                // The rest of a hold that began on something else, often on what this very key closed.
+                if crate::held_keys::HeldKeys::stops(ev, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 // Any key press clears a two-step multi-input include, including keys a terminal takes and stops
                 // (they never reach keystroke observers), except Enter / Space on a pane's own control.
                 if ws.armed.is_some() && !ws.multi_input_key_claimed(&ev.keystroke, window, cx) {
@@ -7437,8 +7480,20 @@ impl Workspace {
                 }
                 cx.stop_propagation();
             }))
+            .capture_key_up(cx.listener(|_, ev: &gpui::KeyUpEvent, _, cx| {
+                crate::held_keys::HeldKeys::released(&ev.keystroke, cx)
+            }))
+            .on_modifiers_changed(
+                cx.listener(|_, ev, _, cx| crate::held_keys::HeldKeys::modifiers(ev, cx)),
+            )
             .on_action(cx.listener(|ws, _: &NewTab, window, cx| ws.open_local(window, cx)))
             .on_action(cx.listener(|ws, _: &CloseTab, window, cx| {
+                // The question that is open here is answered first.
+                let here = ws.strips[ws.strip_in(window)].win;
+                if let Some(asks) = ws.question_focus(here) {
+                    window.focus(&asks, cx);
+                    return;
+                }
                 // Split tab: close the focused pane; otherwise the tab.
                 let ti = ws.active_in(window);
                 match ws.tabs.get(ti) {
@@ -10364,8 +10419,14 @@ impl Workspace {
             }
             seen.push(conn.entity_id());
             let c = conn.read(cx);
-            w.transfers += c.transfers.active.len();
-            w.operations += c.ops_in_flight();
+            // An upload that waits for "replace it in place?" is not among the active ones.
+            let (transfers, operations) = (
+                c.transfers.active.len() + c.in_place.len(),
+                c.ops_in_flight(),
+            );
+            w.transfers += transfers;
+            w.operations += operations;
+            w.prod |= c.is_prod() && transfers + operations > 0;
         }
         // MCP-001 step 3e: quitting cancels every agent request still open; the guard says so.
         #[cfg(feature = "agents")]
@@ -10486,6 +10547,7 @@ impl Workspace {
             shift_arrows: self.shift_arrows,
             confirm_close_live: self.confirm_close,
             click_goes_to_tab: self.click_goes_to_tab,
+            close_tab_on_exit: self.close_on_exit,
             ctrl_c_copies: self.ctrl_c_copies,
             ctrl_v_pastes: self.ctrl_v_pastes,
             recent: self.recent.clone(),
@@ -17481,6 +17543,7 @@ mod settings_scroll_ui_tests {
                 window.focus(&i.focus_handle(cx), cx);
             });
             cx.run_until_parked();
+            crate::held_keys::HeldKeys::hands_off(cx);
             cx.simulate_keystrokes("enter");
             cx.run_until_parked();
         };
@@ -19721,6 +19784,7 @@ mod multi_input_ui_tests {
             !armed(&ws, cx),
             "a held Enter (from the palette) is no press"
         );
+        crate::held_keys::HeldKeys::hands_off(cx);
         key("enter", cx);
         assert!(
             armed(&ws, cx),
@@ -20523,6 +20587,7 @@ mod open_split_ui_tests {
         assert!(alt.is_some(), "the choice is offered");
         assert_eq!(at, Stop::Cancel, "with PROD the choice is deliberate");
         let tabs_now = ws.read_with(cx, |ws, _| ws.tabs.len());
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert_eq!(
@@ -20853,6 +20918,35 @@ mod ui_scale_ui_tests {
         assert_eq!(factor.get(), 1.0, "reset");
         assert_eq!(crate::app_settings::load().0.ui_scale, 100);
         assert!(!ws.read_with(cx, |ws, _| ws.setting_changed("ui_scale")));
+    }
+
+    #[test]
+    fn the_line_for_ctrl_d_in_powershell_can_be_copied() {
+        in_profile("workspace::ui_scale_ui_tests::copies_the_powershell_line");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_line_for_ctrl_d_in_powershell_can_be_copied"]
+    fn copies_the_powershell_line(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_settings(window, cx);
+            let search = ws.settings_search.clone().expect("the search field");
+            search.update(cx, |s, cx| s.set_text("when you end the session", cx));
+        });
+        cx.run_until_parked();
+        // The line takes several rows; what is below them has to be in the window.
+        cx.simulate_resize(gpui::size(px(1280.0), px(1000.0)));
+        cx.run_until_parked();
+        let link = cx.debug_bounds("copy-pwsh-ctrl-d").expect("drawn");
+        cx.simulate_click(link.center(), gpui::Modifiers::none());
+        let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+        let copied = copied.expect("something");
+        assert!(
+            copied.ends_with("Set-PSReadLineKeyHandler -Key Ctrl+d -Function DeleteCharOrExit\" }")
+        );
+        assert!(!copied.contains('\n'), "one line, run by one Enter");
+        assert!(ws.read_with(cx, |ws, _| ws.pwsh_line_copied));
     }
 
     #[test]
@@ -21317,6 +21411,7 @@ mod pane_menu_ui_tests {
                 .iter()
                 .position(|r| matches!(r, Some(("a-clear", _))))
         });
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         ws.read_with(cx, |ws, _| assert!(ws.menu.is_none()));

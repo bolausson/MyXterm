@@ -1421,6 +1421,7 @@ mod ui_tests {
         let note = cx.debug_bounds("agent-note").expect("note field");
         cx.simulate_click(note.center(), Modifiers::none());
         cx.run_until_parked();
+        crate::held_keys::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes(CHORD);
         cx.run_until_parked();
         assert_eq!(decisions(&fake).len(), 1, "not from the note");
@@ -1466,6 +1467,9 @@ mod ui_tests {
             cx.run_until_parked();
         };
         let let_go = |cx: &mut VisualTestContext| {
+            cx.simulate_event(gpui::KeyUpEvent {
+                keystroke: chord.clone(),
+            });
             cx.simulate_event(gpui::ModifiersChangedEvent {
                 modifiers: Modifiers::none(),
                 capslock: gpui::Capslock::default(),

@@ -592,7 +592,7 @@ impl TunnelsView {
                     window.focus(&target, cx);
                 }
             }
-            AuthEvent::CloseRequested => {
+            AuthEvent::CloseRequested | AuthEvent::Left => {
                 self.panes.retain(|(i, ..)| i != id);
                 self.asked.retain(|i| i != id);
             }

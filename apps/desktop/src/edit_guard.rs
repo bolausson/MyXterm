@@ -164,8 +164,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if std::mem::take(&mut self.edits_guard_passed) || self.edits_guard.is_some() {
-            return self.edits_guard.is_some();
+        if std::mem::take(&mut self.edits_guard_passed) {
+            return false;
         }
         let conns = match &then {
             GuardThen::Quit { .. } => self.all_file_conns(cx),
@@ -207,6 +207,17 @@ impl Workspace {
         }
         if count == 0 {
             return false;
+        }
+        // One card at a time: the window with the open one comes forward, and this waits.
+        if let Some(g) = &self.edits_guard {
+            if let Some(other) = self.strip_ix(g.win).and_then(|s| self.strips[s].handle)
+                && other != window.window_handle()
+            {
+                App::defer(cx, move |cx| {
+                    let _ = other.update(cx, |_, window, _| window.activate_window());
+                });
+            }
+            return true;
         }
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -682,6 +693,52 @@ impl Workspace {
                 },
             )
             .into_any_element()
+    }
+
+    /// What has the keyboard while window `win` asks something: the close sheet, the restart sheet or the card.
+    pub(super) fn question_focus(&self, win: super::strips::WinId) -> Option<FocusHandle> {
+        if let Some(g) = self.edits_guard.as_ref().filter(|g| g.win == win) {
+            return Some(g.focus.clone());
+        }
+        let closes = self.sheet_win == win && self.pending_tabs().is_some();
+        let restarts = self.strips[MAIN_STRIP].win == win && self.upd_sheet.is_some();
+        (closes || restarts).then(|| self.close_focus.clone())
+    }
+
+    /// Something behind an open question took the keyboard: the question gets it back.
+    pub(super) fn question_keeps_keyboard(&self, window: &mut Window, cx: &mut App) {
+        let here = self.strips[self.strip_in(window)].win;
+        if let Some(asks) = self.question_focus(here) {
+            window.focus(&asks, cx);
+        }
+    }
+
+    /// Transfers and file operations that closing `tabs` (only the pane `pane` of one) would cut off.
+    pub(super) fn closing_work(
+        &self,
+        tabs: &[usize],
+        pane: Option<&Entity<TerminalView>>,
+        cx: &App,
+    ) -> crate::close_sheet::Sharing {
+        let mut work = crate::close_sheet::Sharing::default();
+        for c in self.file_conns_closing(tabs, pane, cx) {
+            let c = c.read(cx);
+            // An upload that waits for "replace it in place?" is not among the active ones.
+            work.transfers += c.transfers.active.len() + c.in_place.len();
+            work.operations += c.ops_in_flight();
+            work.prod |= c.is_prod();
+        }
+        work
+    }
+
+    /// The files of `view`'s host are still copied, or one of them is open in a local editor.
+    pub(super) fn files_in_use(&self, view: &Entity<TerminalView>, cx: &App) -> bool {
+        let Some(ti) = self.tab_of_view(view) else {
+            return false;
+        };
+        let conns = self.file_conns_closing(&[ti], Some(view), cx);
+        !self.closing_work(&[ti], Some(view), cx).is_empty()
+            || conns.iter().any(|c| !c.read(cx).edits.items.is_empty())
     }
 
     /// Whether the open card was asked in window `win`.

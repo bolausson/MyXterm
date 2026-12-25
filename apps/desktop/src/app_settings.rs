@@ -384,6 +384,9 @@ pub struct Settings {
     /// never connects; off: it only selects.
     #[serde(default = "yes")]
     pub click_goes_to_tab: bool,
+    /// The tab (or pane) closes when the user ends its session (Ctrl+D, exit, logout). Off by default: Ctrl+D then closes it.
+    #[serde(default)]
+    pub close_tab_on_exit: bool,
     /// "Ctrl+C copies the selection" (TERM-127, Windows Terminal style; Windows and Linux). Off by default. On: Ctrl+C
     /// with a selection copies it and sends nothing, so the next Ctrl+C interrupts; never in a PROD pane.
     #[serde(default)]
@@ -767,6 +770,7 @@ impl Default for Settings {
             shift_arrows: false,
             confirm_close_live: true,
             click_goes_to_tab: true,
+            close_tab_on_exit: false,
             ctrl_c_copies: false,
             ctrl_v_pastes: false,
             rdp_clipboard: true,

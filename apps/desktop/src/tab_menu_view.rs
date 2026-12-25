@@ -1319,6 +1319,16 @@ impl Workspace {
             self.activate(self.active_in(window), window, cx);
             return;
         }
+        // Here and not in `close_now`, which also closes tabs that need no question while this one is open, maybe in
+        // another window (BUG-211).
+        if let Some(view) = self.pending_pane.take() {
+            self.close_pane_of(&view, window, cx);
+            return;
+        }
+        if std::mem::take(&mut self.pending_quit) {
+            quit_app(cx);
+            return;
+        }
         self.close_now(tabs, window, cx);
     }
 

@@ -2171,7 +2171,7 @@ impl CommanderView {
                     .pt(px(2.0))
                     .track_focus(&p.focus)
                     // Tab is a key of the list here (switch panel), not "next control" (main.rs bindings).
-                    .key_context("FilesList")
+                    .key_context("FilesList CommanderList")
                     .on_key_down(cx.listener(move |v, ev: &KeyDownEvent, window, cx| {
                         v.list_key(side, ev, window, cx)
                     }))

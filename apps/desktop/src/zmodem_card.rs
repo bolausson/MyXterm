@@ -153,6 +153,16 @@ impl TerminalView {
             .is_some_and(|z| matches!(z.pane.status(), Status::Offered { .. }))
     }
 
+    /// An offer or a transfer: Esc and Ctrl+C mean something else then, and other keys go nowhere.
+    pub(super) fn zmodem_takes_keys(&self) -> bool {
+        self.zm.as_ref().is_some_and(|z| {
+            matches!(
+                z.pane.status(),
+                Status::Offered { .. } | Status::Running(_) | Status::Stopping(_)
+            )
+        })
+    }
+
     /// While a transfer runs, plain Ctrl+C cancels it (other keys go their usual way; the session drops what they
     /// would send, and app shortcuts such as Ctrl+Shift+C keep working). Esc declines a shown offer. Returns whether
     /// the key was taken. The summary card never takes a key: it closes with its button (R2 N4).
