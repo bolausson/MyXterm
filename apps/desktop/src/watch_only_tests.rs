@@ -279,3 +279,29 @@ fn the_lock_outlives_the_connection_and_prod_asks_twice(cx: &mut TestAppContext)
     assert_eq!(locked(cx), (false, false));
     assert!(!plate(cx));
 }
+
+/// The lock closes the compose box, whose text waits for the next time, as after Esc.
+#[gpui::test]
+fn locking_keeps_what_was_composed(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (term, wire, _feed, cx) = pane_fed(cx, b"");
+    cx.update(|_, cx| crate::text_input::bind_keys(cx));
+    let compose = |cx: &mut VisualTestContext| {
+        let opened = term.update_in(cx, |t, window, cx| t.compose(window, cx));
+        opened.expect("opens");
+        settle(cx);
+    };
+    compose(cx);
+    cx.simulate_input("interface vlan 7");
+    on(&term, cx, |t, cx| t.press_watch(cx));
+    settle(cx);
+    assert!(term.read_with(cx, |t, _| t.watch_only() && t.pending_paste.is_none()));
+    on(&term, cx, |t, cx| t.press_watch(cx));
+    compose(cx);
+    let text = term.read_with(cx, |t, cx| {
+        let edit = t.pending_paste.as_ref().and_then(|p| p.edit.as_ref());
+        edit.map(|e| e.rows.iter().map(|r| r.read(cx).text()).collect::<Vec<_>>())
+    });
+    assert_eq!(text, Some(vec!["interface vlan 7".to_string()]));
+    assert_eq!(sent(&wire), "");
+}

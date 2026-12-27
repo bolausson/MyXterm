@@ -70,6 +70,7 @@ impl TerminalView {
         if !self.watch.on {
             // What was on its way ends here instead of coming out at the unlock.
             self.stop_slow(cx);
+            self.keep_compose_draft(cx);
             self.pending_paste = None;
             self.drop_type_ahead(cx);
             self.end_mouse_press(cx);
