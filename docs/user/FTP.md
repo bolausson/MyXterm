@@ -19,7 +19,7 @@ New session > **FTP**: host, user name, port (21 if left empty) and, if you like
 
 The tab asks for the password on the server's side. It is sent only after the certificate was checked. **Remember**
 puts it into your system's keychain after a successful sign-in; for plain FTP you also have to tick that it may be sent
-unencrypted. No password is ever written to the sessions file. A saved password with "Confirm before use", or an imported
+unencrypted. For FTPS you can also type it in the session window, under "Sign in with": Save stores it for this server. No password is ever written to the sessions file. A saved password with "Confirm before use", or an imported
 one that no server has accepted yet, is sent only after you agree on a card, at every connection.
 
 **Untrusted certificate**: the card shows whose it is, how long it is valid and its SHA-256. Compare that with what the

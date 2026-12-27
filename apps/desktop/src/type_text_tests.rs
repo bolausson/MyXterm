@@ -67,6 +67,7 @@ fn typing_child(cx: &mut TestAppContext) {
     open("ab\n\u{44f}\n", cx);
     assert_eq!(sent(cx), 0, "nothing before the button");
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     for _ in 0..10 {
         cx.executor().advance_clock(NORMAL);
         cx.run_until_parked();
@@ -77,15 +78,18 @@ fn typing_child(cx: &mut TestAppContext) {
 
     open(&"a".repeat(100), cx);
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.executor().advance_clock(NORMAL);
     // A key in between goes nowhere; Esc stops.
     cx.simulate_keystrokes("z escape");
+    crate::held_key::HeldKeys::hands_off(cx);
     let n = sent(cx);
     assert!((1..5).contains(&n), "{n}");
     cx.executor().advance_clock(NORMAL * 50);
     cx.run_until_parked();
     assert_eq!(sent(cx), 0);
     cx.simulate_keystrokes("escape");
+    crate::held_key::HeldKeys::hands_off(cx);
     assert!(ws.read_with(cx, |ws, _| ws.sheet.is_none()));
 }
 
@@ -103,6 +107,7 @@ fn prod_child(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|_, cx| rdp.update(cx, |v, _| v.take_sent_for_test()));
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.executor().advance_clock(NORMAL * 5);
     cx.run_until_parked();
     let sent = |cx: &mut VisualTestContext| {
@@ -117,6 +122,7 @@ fn prod_child(cx: &mut TestAppContext) {
 
     // BUG-254: started with the button, which is gone while it types; Esc still stops.
     cx.simulate_keystrokes("escape");
+    crate::held_key::HeldKeys::hands_off(cx);
     sent(cx);
     cx.executor().advance_clock(NORMAL * 50);
     cx.run_until_parked();

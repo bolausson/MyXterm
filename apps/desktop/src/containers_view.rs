@@ -1022,7 +1022,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<OpenList> {
         let p = self.containers.take()?;
-        window.focus(&p.view.focus_handle(cx), cx);
+        if self.gives_keyboard_back(&p.panel.read(cx).focus, window, cx) {
+            self.refocus_active(window, cx);
+        }
         cx.notify();
         Some(p)
     }

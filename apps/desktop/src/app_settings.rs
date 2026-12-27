@@ -22,6 +22,7 @@ pub enum ThemeChoice {
     Dark,
     Light,
     HighContrast,
+    Graphite,
 }
 
 /// Which program opens RDP sessions left on "As in Settings".
@@ -76,6 +77,21 @@ pub enum TabWidth {
 
 impl TabWidth {
     pub const ALL: [TabWidth; 3] = [TabWidth::Compact, TabWidth::Normal, TabWidth::Wide];
+}
+
+/// How close the rows of the session list in the sidebar are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum SessionList {
+    /// 28 px a row.
+    #[default]
+    Roomy,
+    /// 18 px a row: half as many sessions again in the same height.
+    Compact,
+}
+
+impl SessionList {
+    pub const ALL: [SessionList; 2] = [SessionList::Roomy, SessionList::Compact];
 }
 
 fn is_default<T: Default + PartialEq>(v: &T) -> bool {
@@ -219,14 +235,22 @@ pub enum TerminalScheme {
     NightHc,
     Slate,
     Sand,
+    Graphite,
+    GraphiteBlack,
+    /// Not "x-term", what kebab-case makes of it.
+    #[serde(rename = "xterm")]
+    XTerm,
 }
 
 impl TerminalScheme {
-    pub const ALL: [TerminalScheme; 6] = [
+    pub const ALL: [TerminalScheme; 9] = [
         TerminalScheme::Auto,
         TerminalScheme::Night,
         TerminalScheme::Day,
         TerminalScheme::NightHc,
+        TerminalScheme::Graphite,
+        TerminalScheme::GraphiteBlack,
+        TerminalScheme::XTerm,
         TerminalScheme::Slate,
         TerminalScheme::Sand,
     ];
@@ -241,6 +265,9 @@ impl TerminalScheme {
             TerminalScheme::NightHc => Some(S::NightHc),
             TerminalScheme::Slate => Some(S::Slate),
             TerminalScheme::Sand => Some(S::Sand),
+            TerminalScheme::Graphite => Some(S::Graphite),
+            TerminalScheme::GraphiteBlack => Some(S::GraphiteBlack),
+            TerminalScheme::XTerm => Some(S::XTerm),
         }
     }
 }
@@ -320,6 +347,19 @@ pub struct Settings {
     /// window.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sidebar_width: Option<u16>,
+    /// The Files panel's width in px, dragged by the user (SESS-136). Not set: the default, which follows the window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_width: Option<u16>,
+    /// The height in px of the transfers in the Files panel, dragged by the user (SFTP-110), and whether they are folded
+    /// to their title. Not set: as high as they need, up to a limit. The Commander has its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transfers_height: Option<u16>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub transfers_folded: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commander_transfers_height: Option<u16>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub commander_transfers_folded: bool,
     /// The saved workspace that opens at start, instead of the last session's tabs (discussion #464). Its id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_workspace: Option<String>,
@@ -343,6 +383,16 @@ pub struct Settings {
     /// The Sessions sidebar is on the right of the window (issue #448).
     #[serde(default)]
     pub sidebar_right: bool,
+    /// AUTO-001: View > Quick commands, and the set whose buttons are shown.
+    #[serde(default)]
+    pub quick_commands: bool,
+    #[serde(default)]
+    pub quick_set: String,
+    /// AUTO-109: View > Send text, and where the line goes.
+    #[serde(default)]
+    pub send_text: bool,
+    #[serde(default)]
+    pub send_to: myxterm_sessions::quick::To,
     /// Keyword highlighting of terminal output (TERM-015): errors, warnings, state changes, quiet timestamps.
     #[serde(default = "yes")]
     pub highlight_output: bool,
@@ -362,6 +412,9 @@ pub struct Settings {
     /// `sessions.toml` (SESSION_TREE_R1 §1.1). `None` until the user first collapses or expands a folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collapsed_folders: Option<Vec<Vec<String>>>,
+    /// Groups of the Sessions tree whose rows are folded away ([`crate::session_tree::Group::fold_id`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub folded_groups: Vec<String>,
     /// Saved searches of the Sessions list (SESS-113), as typed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub saved_searches: Vec<String>,
@@ -412,6 +465,9 @@ pub struct Settings {
     /// the program (ESC 1 … ESC 9).
     #[serde(default = "yes")]
     pub alt_digits_switch_tabs: bool,
+    /// "Shift+arrow keys switch tabs and scroll", as in Xshell. Off by default: some programs use these keys.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub shift_arrows: bool,
     /// "Confirm closing live sessions" (TERM-105, issue #227). On by default. Off: a tab or split pane whose live
     /// sessions are all non-PROD closes without the close sheet. PROD sessions, a running Run on hosts and quitting
     /// still ask (UI_SPEC §5).
@@ -421,6 +477,9 @@ pub struct Settings {
     /// never connects; off: it only selects.
     #[serde(default = "yes")]
     pub click_goes_to_tab: bool,
+    /// The tab (or pane) closes when the user ends its session (Ctrl+D, exit, logout). Off by default: Ctrl+D then closes it.
+    #[serde(default)]
+    pub close_tab_on_exit: bool,
     /// "Ctrl+C copies the selection" (TERM-127, Windows Terminal style; Windows and Linux). Off by default. On: Ctrl+C
     /// with a selection copies it and sends nothing, so the next Ctrl+C interrupts; never in a PROD pane.
     #[serde(default)]
@@ -559,6 +618,9 @@ pub struct Settings {
     /// "Tab width" (issue #358). Normal by default.
     #[serde(default, skip_serializing_if = "is_default")]
     pub tab_width: TabWidth,
+    /// "Session list": roomy by default.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub session_list: SessionList,
     /// "Tab title" (TERM-110). The session's name by default.
     #[serde(default, skip_serializing_if = "is_default")]
     pub tab_title: myxterm_sessions::terminal::TabTitle,
@@ -838,6 +900,11 @@ impl Default for Settings {
             home_list: None,
             sidebar_hidden: false,
             sidebar_width: None,
+            files_width: None,
+            transfers_height: None,
+            transfers_folded: false,
+            commander_transfers_height: None,
+            commander_transfers_folded: false,
             start_workspace: None,
             history_panel: false,
             history_panel_height: None,
@@ -846,6 +913,10 @@ impl Default for Settings {
             monitor_prod: true,
             monitor_bar: true,
             sidebar_right: false,
+            quick_commands: false,
+            quick_set: String::new(),
+            send_text: false,
+            send_to: Default::default(),
             highlight_output: true,
             highlight_rich: false,
             highlight_rules: Vec::new(),
@@ -854,6 +925,7 @@ impl Default for Settings {
             home_recent: home_recent(),
             logging: LogSettings::default(),
             collapsed_folders: None,
+            folded_groups: Vec::new(),
             saved_searches: Vec::new(),
             prod_clusters: Vec::new(),
             lock_arrangement: false,
@@ -868,8 +940,10 @@ impl Default for Settings {
             prod_right_paste: false,
             ctrl_page_switches_tabs: true,
             alt_digits_switch_tabs: true,
+            shift_arrows: false,
             confirm_close_live: true,
             click_goes_to_tab: true,
+            close_tab_on_exit: false,
             ctrl_c_copies: false,
             ctrl_v_pastes: false,
             rdp_clipboard: true,
@@ -911,6 +985,7 @@ impl Default for Settings {
             plus_session: None,
             vnc_viewer: String::new(),
             tab_width: TabWidth::Normal,
+            session_list: SessionList::Roomy,
             tab_title: Default::default(),
             elevated_note_shown: false,
             agents_enabled: false,
@@ -1366,6 +1441,15 @@ mod tests {
         assert_eq!(back.terminal_colors, s.terminal_colors);
     }
 
+    #[test]
+    fn shift_arrows_act_only_when_chosen_and_round_trip() {
+        let s: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(!s.shift_arrows && !Settings::default().shift_arrows);
+        let s: Settings = toml::from_str("shift_arrows = true").expect("on");
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert!(back.shift_arrows);
+    }
+
     /// Issue #201: Ctrl+PgUp / Ctrl+PgDn switch tabs unless turned off; an older file keeps them on.
     #[test]
     fn ctrl_page_tab_keys_are_on_by_default_and_round_trip() {
@@ -1451,6 +1535,17 @@ mod tests {
             assert_eq!(read.theme, ThemeChoice::Light);
             assert_eq!(keys, vec!["ui_scale".to_string()], "{bad}");
         }
+    }
+
+    #[test]
+    fn the_session_list_is_roomy_by_default_and_round_trips() {
+        let d = Settings::default();
+        assert_eq!(d.session_list, SessionList::Roomy);
+        assert!(!toml::to_string(&d).expect("write").contains("session_list"));
+        let s: Settings = toml::from_str("session_list = \"compact\"").expect("compact");
+        assert_eq!(s.session_list, SessionList::Compact);
+        let back = toml::to_string(&s).expect("write");
+        assert!(back.contains("session_list = \"compact\""), "{back}");
     }
 
     /// Issue #358: tabs are Normal width unless chosen, the choice round-trips, and an unknown value falls back alone.
@@ -1753,6 +1848,43 @@ mod tests {
         };
         let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
         assert!(back.sidebar_hidden);
+    }
+
+    /// SESS-136: files from before the Files panel's width was the user's.
+    #[test]
+    fn the_files_width_round_trips() {
+        let old: Settings = toml::from_str("sidebar_width = 300").expect("old file");
+        assert_eq!((old.files_width, old.sidebar_width), (None, Some(300)));
+        assert!(!toml::to_string(&old).expect("ser").contains("files_width"));
+        let s = Settings {
+            files_width: Some(512),
+            ..Settings::default()
+        };
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert_eq!(back.files_width, Some(512));
+    }
+
+    /// SFTP-110: files from before the transfers had a height of the user's.
+    #[test]
+    fn the_transfers_heights_round_trip() {
+        let old: Settings = toml::from_str("files_width = 512").expect("old file");
+        assert_eq!((old.transfers_height, old.transfers_folded), (None, false));
+        assert!(!toml::to_string(&old).expect("ser").contains("transfers"));
+        let s = Settings {
+            transfers_height: Some(200),
+            commander_transfers_folded: true,
+            ..Settings::default()
+        };
+        let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
+        assert_eq!(
+            (back.transfers_height, back.transfers_folded),
+            (Some(200), false)
+        );
+        let commander = (
+            back.commander_transfers_height,
+            back.commander_transfers_folded,
+        );
+        assert_eq!(commander, (None, true));
     }
 
     #[test]

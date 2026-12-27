@@ -2,8 +2,9 @@
 //!
 //! `Workspace::tabs` stays the one list of every open tab, so a tab index means the same thing everywhere and a tab
 //! moves between windows without any entity changing owner. The tabs are kept grouped by window: strip 0 (the main
-//! window, with Hosts, Settings, Updates and Workspaces) first, then each detached window's strip. A strip is the run
-//! of `len` tabs after the strips before it, and it has its own active tab.
+//! window, with Hosts, Settings, Updates and Workspaces) first, then the main window's other tab groups (TERM-129,
+//! `tab_group_view.rs`), then each detached window's strip. A strip is the run of `len` tabs after the strips before it,
+//! and it has its own active tab.
 //!
 //! There is no implicit strip: "the active tab" is always asked of a strip ([`Workspace::active_of`]), found from the
 //! window the user acts in ([`Workspace::strip_in`]) or from the tab an event is about ([`Workspace::strip_of`]).
@@ -24,7 +25,7 @@ impl WinId {
     pub(crate) const MAIN: WinId = WinId(0);
 }
 
-/// The strip of the main window.
+/// The first strip of the main window: Hosts and the pages. With tab groups the main window has more, right after it.
 pub(super) const MAIN_STRIP: usize = 0;
 
 /// Every open tab, grouped by window (see the module comment). Read access, and each tab's own state, everywhere;
@@ -79,6 +80,8 @@ impl<'a> IntoIterator for &'a Tabs {
 /// One window's tabs (see the module comment).
 pub(super) struct Strip {
     pub(super) win: WinId,
+    /// Which of the main window's groups it is (TERM-129, `tab_group_view.rs`); nothing in a detached window.
+    pub(super) group: u64,
     /// The window that draws this strip; `None` for a moment while a new window is being opened for it.
     pub(super) handle: Option<AnyWindowHandle>,
     /// How many of `Workspace::tabs` belong to this strip.
@@ -88,6 +91,10 @@ pub(super) struct Strip {
     /// A detached window's root focus (the main window's is `Workspace::focus`): where its keyboard rests when no
     /// tab content has it, so the window's actions still reach the workspace.
     pub(super) focus: Option<FocusHandle>,
+    /// The tab a group of the main window showed when its dock and remote desktops last followed it (TERM-129).
+    pub(super) shown: Option<u64>,
+    /// What holds everything a tab group draws (TERM-129): the keyboard is in the group while it is in here.
+    pub(super) area: Option<FocusHandle>,
     /// The OS title last given to a detached window (set again only when it changes).
     pub(super) title: String,
     /// What had the detached window's keyboard when it last drew (Fable M-2, `watch_focus`).
@@ -98,10 +105,13 @@ impl Strip {
     pub(super) fn new(win: WinId, handle: Option<AnyWindowHandle>) -> Self {
         Self {
             win,
+            group: crate::tab_groups::FIRST,
             handle,
             len: 0,
             active: 0,
             focus: None,
+            shown: None,
+            area: None,
             title: String::new(),
             seen_focus: None,
         }
@@ -109,7 +119,7 @@ impl Strip {
 }
 
 impl Workspace {
-    /// The strip drawn by `window`. A window that draws none (none exists in the app; a test's helper window) acts
+    /// The strip `window` draws; with tab groups the one in front. A window that draws none (none exists in the app; a test's helper window) acts
     /// on the main window's.
     pub(super) fn strip_in(&self, window: &Window) -> usize {
         self.strip_of_handle(window.window_handle())
@@ -118,12 +128,23 @@ impl Workspace {
 
     /// The strip drawn by the window `handle`, if any.
     pub(super) fn strip_of_handle(&self, handle: AnyWindowHandle) -> Option<usize> {
-        self.strips.iter().position(|s| s.handle == Some(handle))
+        let s = self.strips.iter().position(|s| s.handle == Some(handle))?;
+        Some(self.in_front(s))
     }
 
-    /// The strip of the window `win`, while it is open.
+    /// The strip of the window `win`, while it is open; with tab groups the one in front.
     pub(super) fn strip_ix(&self, win: WinId) -> Option<usize> {
-        self.strips.iter().position(|s| s.win == win)
+        let s = self.strips.iter().position(|s| s.win == win)?;
+        Some(self.in_front(s))
+    }
+
+    /// For the main window's strips the one in front, else `s`.
+    fn in_front(&self, s: usize) -> usize {
+        if self.is_detached(s) {
+            s
+        } else {
+            self.front_strip()
+        }
     }
 
     /// Where strip `s` starts in `tabs`.
@@ -151,6 +172,12 @@ impl Workspace {
             }
         }
         MAIN_STRIP
+    }
+
+    /// Whether tabs `a` and `b` are in the same window, whatever tab groups they are in.
+    pub(super) fn same_window(&self, a: usize, b: usize) -> bool {
+        let win = |i| self.strips[self.strip_of(i)].win;
+        win(a) == win(b)
     }
 
     /// The active tab of strip `s`, as an index into `tabs`; `usize::MAX` (no tab) when the strip is empty.

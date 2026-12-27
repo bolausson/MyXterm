@@ -629,6 +629,10 @@ impl VncView {
         });
         let weak = cx.weak_entity();
         let intercept = cx.intercept_keystrokes(move |ev, window, cx| {
+            // Ctrl+C for a selected message, or a key for its menu.
+            if window.default_prevented() {
+                return;
+            }
             let took = weak
                 .update(cx, |v, cx| v.intercept(&ev.keystroke, window, cx))
                 .unwrap_or(false);
@@ -855,6 +859,12 @@ impl VncView {
             }
         }
         cx.notify();
+    }
+
+    /// Tests: whether this tab is one that is on screen.
+    #[cfg(test)]
+    pub(crate) fn visible_for_test(&self) -> bool {
+        self.visible
     }
 
     /// The tab was shown or hidden. Hidden tabs draw nothing and tell the server to stop sending; the first show of
@@ -2313,6 +2323,10 @@ impl VncView {
         }
         if self.marked.is_some() {
             return false;
+        }
+        // The rest of a hold that began elsewhere, or that gave this desktop the keyboard.
+        if crate::held_key::HeldKeys::gone(cx) {
+            return true;
         }
         if self.capture_key_repeats(k) {
             return true;
@@ -3877,8 +3891,13 @@ impl Render for VncView {
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
             Phase::Ended { card, detail } => Some(self.policy_card(card, detail.as_deref(), cx)),
         };
-        // A hidden tab keeps the request until it is shown.
-        if overlay.is_some() && self.visible && std::mem::take(&mut self.focus_card) {
+        // A hidden tab keeps the request until it is shown, and one that is on screen while the user types in another
+        // tab group until the keyboard comes to it (TERM-129).
+        if overlay.is_some()
+            && self.visible
+            && self.focus.contains_focused(window, cx)
+            && std::mem::take(&mut self.focus_card)
+        {
             self.focus_first_stop(window, cx);
         }
         let menu = self.menu.filter(|_| connected).map(|m| self.menu(m, cx));
@@ -3901,7 +3920,11 @@ impl Render for VncView {
                     .overflow_hidden()
                     .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
                     .track_focus(&self.focus)
-                    .key_context("RemoteDesktop")
+                    .key_context(if self.captured {
+                        "RemoteDesktop Typing"
+                    } else {
+                        "RemoteDesktop"
+                    })
                     .aria_label(tr!(
                         "Remote desktop, {address}, {security}",
                         address = self.address(),
@@ -4446,6 +4469,27 @@ mod tests {
         );
         let h = lab.helper(0);
         assert!(h.sent(|c| matches!(c, Command::Pointer { buttons: 1, .. })) > 0);
+    }
+
+    /// Enter gives the desktop the keyboard; held a moment longer, it isn't typed there (held_key.rs).
+    #[gpui::test]
+    fn the_rest_of_the_enter_that_captures_is_not_sent(cx: &mut TestAppContext) {
+        cx.update(crate::held_key::HeldKeys::watch);
+        let lab = Lab::new("long-enter");
+        let (vnc, cx) = connected(cx, &lab, false);
+        sent(&vnc, cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("enter");
+        }
+        assert!(cx.update(|_, cx| vnc.read(cx).captured));
+        assert!(sent(&vnc, cx).is_empty(), "one press only captures");
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("enter").expect("key"),
+        });
+        sent(&vnc, cx);
+        crate::held_key::HeldKeys::hands_off(cx);
+        cx.simulate_keystrokes("enter");
+        assert!(!sent(&vnc, cx).is_empty(), "a press of its own");
     }
 
     /// BUG-241: the Enter that gives the desktop the keyboard, held a moment longer, isn't typed there.

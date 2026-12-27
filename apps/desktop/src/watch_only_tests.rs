@@ -26,7 +26,7 @@ fn on(
 }
 
 /// Every way from the app to a pane's program. A new one belongs here (`the_ways_are_all_listed` finds it).
-const WAYS: [Way; 12] = [
+const WAYS: [Way; 14] = [
     ("a key", true, |_, cx| cx.simulate_keystrokes("enter")),
     ("a letter", true, |_, cx| cx.simulate_input("q")),
     ("a paste", true, |t, cx| {
@@ -47,6 +47,16 @@ const WAYS: [Way; 12] = [
     }),
     ("a paste from another pane", false, |t, cx| {
         on(t, cx, |t, cx| t.send_paste("ls", false, cx))
+    }),
+    ("a quick command or the send line", false, |t, cx| {
+        on(t, cx, |t, cx| {
+            let _ = t.type_text("uptime\r", cx);
+        })
+    }),
+    ("the text file of a quick command", false, |t, cx| {
+        on(t, cx, |t, cx| {
+            let _ = t.put_text("uptime\n", cx);
+        })
     }),
     ("the path of an uploaded file", false, |t, cx| {
         on(t, cx, |t, cx| t.insert_path("'/tmp/a b'", cx))
@@ -170,6 +180,7 @@ fn the_ways_are_all_listed() {
         "terminal_view.rs send_mouse write(",
         "terminal_view.rs send_saved_password write(",
         "terminal_view.rs settle_type_ahead write(",
+        "terminal_view.rs type_text write(",
         "terminal_view.rs typed write(",
         // Built for tests only. A paste into a tmux pane goes past the session and asks `input_dropped` itself.
         "tmux_pane.rs write_for_test write(",

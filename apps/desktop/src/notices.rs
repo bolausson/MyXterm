@@ -473,72 +473,59 @@ impl Workspace {
     /// Whether something in `window` waits for an answer over its tabs: a sheet, a question, an editor or a list. The
     /// search doesn't open over it, and the keys that change the tab or the pane do nothing: what is typed next would
     /// reach the host behind it (BUG-276). An agent's card isn't one, it comes unasked.
-    pub(super) fn asks_in(&self, window: &Window) -> bool {
+    pub(super) fn asks_in(&self, window: &Window, cx: &App) -> bool {
         let win = self.strips[self.strip_in(window)].win;
-        self.sheet.as_ref().is_some_and(|s| s.win == win)
-            || (self.history_sheet.is_some() && self.history_win == win)
-            || (self.snip.sheet.is_some() && self.snip.win == win)
-            || (self.pending_close.is_some() && self.sheet_win == win)
-            || self.edits_guard.as_ref().is_some_and(|g| g.win == win)
-            || self.tmux_pick.as_ref().is_some_and(|p| p.win == win)
-            || self.teams.ask.as_ref().is_some_and(|p| p.win == win)
-            || self.paste_pick.as_ref().is_some_and(|p| p.win == win)
-            || self.containers.as_ref().is_some_and(|p| p.win == win)
-            || self.conn_details.as_ref().is_some_and(|p| p.win == win)
-            || self.term_ui.float.as_ref().is_some_and(|f| f.0 == win)
-            || (win == WinId::MAIN
-                && (self.editor.is_some()
-                    || self.pw_sheet.is_some()
-                    || self.moba_sheet.is_some()
-                    || self.upd_sheet.is_some()
-                    || self.wsp.sheet.is_some()
-                    || self.tree.confirm.is_some()
-                    || self.tree.picker.is_some()
-                    || self.tree.icon_pick.is_some()))
+        self.question_focus(win).is_some() || self.open_box(win, cx).is_some()
     }
 
     /// What is typed goes to the sheet that `window` shows, never to a tab behind it (BUG-276), also when a tab
-    /// comes to the front by itself or a menu closes. `moved`: another tab is in front, so the keyboard doesn't
-    /// return to the old one when the sheet closes.
+    /// comes to the front by itself or a menu closes: to the field where the keyboard was (`held`), if it was in the
+    /// sheet. `moved`: another tab is in front, so the keyboard doesn't return to the old one when the sheet closes.
     pub(super) fn keep_sheet(
         &mut self,
         moved: bool,
+        held: Option<FocusHandle>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         let win = self.strips[self.strip_in(window)].win;
         let main = win == WinId::MAIN;
-        let mut none = None;
-        let (focus, back) = if let Some(s) = self.sheet.as_mut().filter(|s| s.win == win) {
-            ((s.focus)(cx), &mut s.back)
-        } else if let Some((s, back)) =
-            (self.history_sheet.as_mut()).filter(|_| self.history_win == win)
-        {
-            (s.focus_handle(cx), back)
-        } else if let Some((s, back)) = (self.snip.sheet.as_mut()).filter(|_| self.snip.win == win)
-        {
-            (s.focus_handle(cx), back)
-        } else if let Some(o) = self.teams.ask.as_mut().filter(|o| o.win == win) {
-            (o.sheet.focus_handle(cx), &mut o.back)
-        } else if let Some((s, back)) = self.pw_sheet.as_mut().filter(|_| main) {
-            (s.focus_handle(cx), back)
-        } else if let Some((s, back)) = self.moba_sheet.as_mut().filter(|_| main) {
-            (s.focus_handle(cx), back)
-        } else if let Some(e) = self.editor.as_ref().filter(|_| main) {
-            // It gives the keyboard to the tab in front when it closes.
-            (e.focus_handle(cx), &mut none)
-        } else if main && self.tree.confirm.is_some() {
-            (self.tree.confirm_focus.clone(), &mut none)
-        } else {
+        if moved {
+            if let Some(s) = self.sheet.as_mut().filter(|s| s.win == win) {
+                s.back = None;
+            }
+            if let Some(o) = self.teams.ask.as_mut().filter(|o| o.win == win) {
+                o.back = None;
+            }
+            if let Some((_, back, ..)) =
+                (self.history_sheet.as_mut()).filter(|_| self.history_win == win)
+            {
+                *back = None;
+            }
+            if let Some((_, back, ..)) = self.snip.sheet.as_mut().filter(|_| self.snip.win == win) {
+                *back = None;
+            }
+            if let Some((_, back, ..)) = self.pw_sheet.as_mut().filter(|_| main) {
+                *back = None;
+            }
+            if let Some((_, back, ..)) = self.moba_sheet.as_mut().filter(|_| main) {
+                *back = None;
+            }
+        }
+        let asks = self.question_focus(win).or_else(|| self.open_box(win, cx));
+        let Some(focus) = asks else {
             return false;
         };
-        if moved {
-            *back = None;
-        }
         if !focus.contains_focused(window, cx) {
-            window.focus(&focus, cx);
+            let held = held.filter(|h| focus.contains(h, window));
+            window.focus(&held.unwrap_or(focus), cx);
         }
         true
+    }
+
+    pub(super) fn sheet_focus_in(&self, win: WinId, cx: &App) -> Option<FocusHandle> {
+        let sheet = self.sheet.as_ref().filter(|s| s.win == win)?;
+        Some((sheet.focus)(cx))
     }
 
     pub(super) fn sheet_in(&self, win: WinId) -> Option<gpui::AnyView> {

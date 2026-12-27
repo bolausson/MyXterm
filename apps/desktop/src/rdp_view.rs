@@ -1083,8 +1083,6 @@ pub struct RdpView {
     /// "Update the saved password": shown instead of Remember while the saved credential is marked refused (the
     /// password was changed on the server). Ticked by default, except on PROD.
     update_saved: bool,
-    /// Saved sessions that use the session's credential (said on the card when more than one).
-    credential_users: usize,
     pending_remember: Option<PendingRemember>,
     /// When this connection's password may be read (see [`PasswordGate`]).
     gate: PasswordGate,
@@ -1301,7 +1299,6 @@ struct Login {
     use_credential: bool,
     unproven: bool,
     new_place: bool,
-    users: usize,
     blank: bool,
     update_saved: bool,
 }
@@ -1324,7 +1321,6 @@ impl Login {
             new_place,
             unproven: (credential.as_ref())
                 .is_some_and(|c| crate::credentials_view::is_unproven(&c.0)),
-            users,
             // Only for a session of this user's own list: in someone else's file nobody here said it.
             blank: saved && entry.has_no_password(),
             update_saved: refused && update_default(prod, users),
@@ -1334,6 +1330,12 @@ impl Login {
 }
 
 impl RdpView {
+    /// Saved sessions that use this one's credential now.
+    fn sessions_using_it(&self) -> usize {
+        let id = self.credential.as_ref().map(|c| c.0.as_str());
+        id.map_or(0, crate::vault_io::sessions_using)
+    }
+
     pub fn new(entry: &Entry, saved: bool, window: &mut Window, cx: &mut Context<Self>) -> RdpView {
         let host = entry.host.trim().to_string();
         let port = entry.port.unwrap_or(RDP_PORT);
@@ -1394,6 +1396,10 @@ impl RdpView {
         });
         let weak = cx.weak_entity();
         let intercept = cx.intercept_keystrokes(move |ev, window, cx| {
+            // Ctrl+C for a selected message, or a key for its menu.
+            if window.default_prevented() {
+                return;
+            }
             let took = weak
                 .update(cx, |v, cx| v.intercept(&ev.keystroke, window, cx))
                 .unwrap_or(false);
@@ -1435,7 +1441,6 @@ impl RdpView {
             saved,
             remember: false,
             update_saved: login.update_saved,
-            credential_users: login.users,
             pending_remember: None,
             gate: PasswordGate::new(Source::Typed),
             connect_user: String::new(),
@@ -1631,7 +1636,6 @@ impl RdpView {
         self.credential_unproven = login.unproven;
         self.credential_new_place = login.new_place;
         self.gateway.set(&entry, cx);
-        self.credential_users = login.users;
         self.still = still_of(&entry, &login.credential);
         self.credential = login.credential;
         self.entry = *entry;
@@ -1907,6 +1911,10 @@ impl RdpView {
         if self.marked.is_some() {
             return false; // An IME composition is in progress: every key belongs to the input method.
         }
+        // The rest of a hold that began elsewhere, or that gave this desktop the keyboard.
+        if crate::held_key::HeldKeys::gone(cx) {
+            return true;
+        }
         if self.capture_key_repeats(k) {
             return true;
         }
@@ -1974,9 +1982,7 @@ impl RdpView {
 
     /// The saved password was refused: how its "Update" box starts, with the sessions that use it counted now.
     fn offer_update(&mut self) {
-        self.credential_users =
-            (self.credential.as_ref()).map_or(0, |c| crate::vault_io::sessions_using(&c.0));
-        self.update_saved = update_default(self.prod, self.credential_users);
+        self.update_saved = update_default(self.prod, self.sessions_using_it());
     }
 
     fn paste_keys_released(&mut self) {
@@ -3019,6 +3025,12 @@ impl RdpView {
     pub(crate) fn add_tile_for_test(&mut self, fb: &myxterm_rdp::Framebuffer, rect: Rect) {
         let image = tile_image(fb, rect).expect("tile");
         self.tiles.push(Tile { rect, image });
+    }
+
+    /// Tests: the server asked for a password that wasn't typed (`password_requested`).
+    #[cfg(test)]
+    pub(crate) fn back_to_card_for_test(&mut self, cx: &mut Context<Self>) {
+        self.back_to_card(Some(nla_needs_credentials().into()), cx);
     }
 
     #[cfg(test)]
@@ -4198,7 +4210,11 @@ impl RdpView {
             .overflow_hidden()
             .bg(c(if connected { 0x000000 } else { color::TERMINAL }))
             .track_focus(&self.focus)
-            .key_context("RemoteDesktop")
+            .key_context(if self.captured {
+                "RemoteDesktop Typing"
+            } else {
+                "RemoteDesktop"
+            })
             .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
                 this.offer_paths(paths.paths().to_vec(), cx);
             }))
@@ -4650,7 +4666,7 @@ impl RdpView {
                     |this, _| this.update_saved = !this.update_saved,
                     cx,
                 ));
-                if let Some(n) = myxterm_vault::remember::shared_text(self.credential_users) {
+                if let Some(n) = myxterm_vault::remember::shared_text(self.sessions_using_it()) {
                     body = body.child(Self::note(
                         tr!(
                             "It is {n}: all of them sign in with the new password.",
@@ -5236,7 +5252,11 @@ impl RdpView {
 impl Render for RdpView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if std::mem::take(&mut self.focus_field) {
-            self.focus_card_field(window, cx);
+            // Only while this tab has the keyboard: with tab groups it is on screen also while the user types in
+            // another one (TERM-129). Coming to it later focuses the field, too (`to_field`).
+            if self.focus.contains_focused(window, cx) {
+                self.focus_card_field(window, cx);
+            }
         }
         let connected = matches!(self.phase, Phase::Connected);
         let elsewhere = self.monitors.on();
@@ -7519,6 +7539,56 @@ mod pane_ui_tests {
         cx.simulate_keystrokes("enter");
         assert!(captured(&rdp, cx));
         assert!(sent(&rdp, cx).is_empty());
+    }
+
+    /// Enter gives the desktop the keyboard; held a moment longer, it isn't typed there (held_key.rs).
+    #[gpui::test]
+    fn the_rest_of_the_enter_that_captures_is_not_sent(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let (rdp, _, cx) = connected(cx);
+        for _ in 0..4 {
+            cx.simulate_keystrokes("enter");
+        }
+        assert!(captured(&rdp, cx));
+        assert!(sent(&rdp, cx).is_empty(), "one press only captures");
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("enter").expect("key"),
+        });
+        sent(&rdp, cx);
+        HeldKeys::hands_off(cx);
+        for _ in 0..3 {
+            cx.simulate_keystrokes("enter");
+        }
+        let down = |s: &String| s.contains("scancode: 28") && s.contains("down: true");
+        assert_eq!(sent(&rdp, cx).iter().filter(|s| down(s)).count(), 3);
+    }
+
+    /// Several lines for a PROD host wait for a second press of the paste keys. A long one isn't one (held_key.rs).
+    #[gpui::test]
+    fn a_long_paste_confirms_nothing_on_a_prod_host(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let (rdp, _, cx) = connected(cx);
+        click_desktop(&rdp, cx);
+        cx.update(|_, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("one\ntwo".into()));
+            rdp.update(cx, |v, _| (v.prod, v.clip_ready) = (true, true));
+        });
+        sent(&rdp, cx);
+        let paste = |cx: &mut VisualTestContext| {
+            cx.simulate_keystrokes("ctrl-v");
+            let down = |s: &String| s.contains("scancode: 47") && s.contains("down: true");
+            sent(&rdp, cx).iter().any(down)
+        };
+        for _ in 0..4 {
+            assert!(!paste(cx), "the first press only asks");
+        }
+        cx.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse("v").expect("key"),
+        });
+        HeldKeys::hands_off(cx);
+        assert!(paste(cx), "a second press");
     }
 
     #[gpui::test]

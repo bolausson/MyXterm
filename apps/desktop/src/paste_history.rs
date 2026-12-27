@@ -40,7 +40,12 @@ fn rows(texts: &[Arc<str>]) -> Vec<PickItem> {
         .collect();
     if !texts.is_empty() {
         let forget = tr!("Forget these texts").to_string();
-        out.push(row(FORGET.into(), forget, None, Some("trash")));
+        out.push(row(
+            FORGET.into(),
+            forget,
+            None,
+            Some(crate::session_icons::Glyph::Asset("trash")),
+        ));
     }
     out
 }
@@ -97,7 +102,8 @@ impl Workspace {
             let Some(p) = ws.paste_pick.take() else {
                 return;
             };
-            window.focus(&p.view.focus_handle(cx), cx);
+            // To the terminal it was opened from, or to the one in front if another came there meanwhile.
+            ws.focus_back(Some(p.view.focus_handle(cx)), window, cx);
             cx.notify();
             let PickerEvent::Picked(id) = ev else {
                 return;

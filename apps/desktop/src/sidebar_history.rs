@@ -11,19 +11,25 @@ use myxterm_l10n::tr;
 use std::sync::Arc;
 
 const DEFAULT_H: f32 = 200.0;
-/// The host monitor's figures need more.
-const MONITOR_H: f32 = 300.0;
-const MIN_H: f32 = 120.0;
+/// The host monitor's figures need more, and what it says before Start with the names of the pages in two lines.
+const MONITOR_H: f32 = 344.0;
+/// Two rows below the names of the pages (in two lines, if need be), the terminal's name and the filter.
+const MIN_H: f32 = 192.0;
+/// The same for the snippets, whose buttons can need two lines, too.
+const SNIPPETS_MIN_H: f32 = 216.0;
 /// The tree above keeps at least the rest of the window.
 const MAX_SHARE: f32 = 0.6;
 const LIST_ROW: f32 = 24.0;
 
-/// What the panel shows: the commands of the terminal in front, or how its host is doing (MON-001).
+/// What the panel shows: the commands of the terminal in front, how its host is doing (MON-001), the snippets, or the
+/// details of the session that is highlighted in the list.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
     Commands,
     Monitor,
     Snippets,
+    /// The highlighted session (SESS-128, `session_details`).
+    Details,
 }
 
 impl Side {
@@ -32,6 +38,7 @@ impl Side {
         match s {
             "monitor" => Side::Monitor,
             "snippets" => Side::Snippets,
+            "details" => Side::Details,
             _ => Side::Commands,
         }
     }
@@ -42,6 +49,7 @@ impl Side {
             Side::Commands => "",
             Side::Monitor => "monitor",
             Side::Snippets => "snippets",
+            Side::Details => "details",
         }
     }
 
@@ -50,6 +58,7 @@ impl Side {
             Side::Commands => tr!(ctx = "panel title", "Commands"),
             Side::Monitor => tr!(ctx = "panel title", "Monitor"),
             Side::Snippets => tr!(ctx = "panel title", "Snippets"),
+            Side::Details => tr!(ctx = "panel title", "Details"),
         }
     }
 }
@@ -57,11 +66,14 @@ impl Side {
 /// The panel's height in a window `vh` px high for the height the user `set` (kept when the window is too low).
 fn height_in(vh: f32, set: Option<f32>, side: Side) -> f32 {
     let default = match side {
-        Side::Commands | Side::Snippets => DEFAULT_H,
+        Side::Commands | Side::Snippets | Side::Details => DEFAULT_H,
         Side::Monitor => MONITOR_H,
     };
-    set.unwrap_or(default)
-        .clamp(MIN_H, (vh * MAX_SHARE).max(MIN_H))
+    let least = match side {
+        Side::Snippets => SNIPPETS_MIN_H,
+        Side::Commands | Side::Monitor | Side::Details => MIN_H,
+    };
+    set.unwrap_or(default).max(least).min(vh * MAX_SHARE)
 }
 
 /// What a drag of the panel's upper edge carries.
@@ -78,6 +90,8 @@ impl Render for NoPreview {
 pub(super) struct HistoryPanel {
     pub on: bool,
     pub side: Side,
+    /// The last one that was not the session's details: what "Commands, monitor, snippets" shows.
+    tool: Side,
     pub height: Option<f32>,
     filter: Entity<TextInput>,
     /// The chosen command. The text, not a row: a new command moves the rows.
@@ -111,6 +125,10 @@ impl HistoryPanel {
         HistoryPanel {
             on,
             side,
+            tool: match side {
+                Side::Details => Side::Commands,
+                tool => tool,
+            },
             height: height.map(f32::from),
             filter,
             selected: None,
@@ -132,9 +150,9 @@ struct Front {
 }
 
 impl Workspace {
-    /// The pane with the keyboard in the main window's tab in front.
+    /// The pane with the keyboard in the main window's tab in front; with tab groups, in that of the marked one.
     fn history_front(&self, cx: &App) -> Option<Front> {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(0)) else {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(self.front_strip())) else {
             return None;
         };
         let view = t.panes.get(t.focused)?.view.clone();
@@ -157,7 +175,7 @@ impl Workspace {
     }
 
     pub(super) fn toggle_history_panel(&mut self, cx: &mut Context<Self>) {
-        self.toggle_side_panel(self.history.side, cx);
+        self.toggle_side_panel(self.history.tool, cx);
     }
 
     pub(super) fn side_shown(&self, side: Side) -> bool {
@@ -176,6 +194,9 @@ impl Workspace {
         // With the sidebar hidden the panel can't be seen: turning it on shows both.
         self.history.on = !self.side_shown(side);
         self.history.side = side;
+        if side != Side::Details {
+            self.history.tool = side;
+        }
         if self.history.on {
             self.sidebar_open = true;
             if side == Side::Snippets {
@@ -200,10 +221,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(view) = view.upgrade() else { return };
-        self.history.note = view.update(cx, |v, cx| v.insert_command(text, cx)).err();
-        if self.history.note.is_none() {
-            window.focus(&view.focus_handle(cx), cx);
+        let sent = view.update(cx, |v, cx| v.insert_command(text, cx));
+        let sent = sent.unwrap_or(Err(tr!("The terminal it was opened from is closed.")));
+        self.history.note = sent.err();
+        if let Some(view) = view.upgrade().filter(|_| self.history.note.is_none()) {
+            self.show_pane(&view, window, cx);
         }
         cx.notify();
     }
@@ -299,6 +321,7 @@ impl Workspace {
                 (label, prod, vec![body])
             }
             Side::Snippets => self.snippets_body(cx),
+            Side::Details => (String::new(), false, vec![self.details_body(cx)]),
         };
         let edge = div()
             .id("side-history-edge")
@@ -338,7 +361,10 @@ impl Workspace {
                     d.capture_key_down(cx.listener(Self::snippets_key))
                 })
                 .relative()
-                .flex_none()
+                // Too low a window for both: the session list keeps its three rows, and this gives way.
+                .flex_shrink(1.0)
+                .min_h_0()
+                .max_h(gpui::relative(MAX_SHARE))
                 .h(px(height_in(
                     f32::from(window.viewport_size().height),
                     self.history.height,
@@ -356,25 +382,12 @@ impl Workspace {
                     div()
                         .flex_none()
                         .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_1()
+                        .items_start()
                         .child(self.side_switch(cx))
                         .child(
                             div()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(px(size::UI_SECONDARY))
-                                .text_color(c(color::TEXT_TERTIARY))
-                                .child(label),
-                        )
-                        .when(prod, |d| d.child(plate("PROD".into(), color::PROD, true)))
-                        .child(
-                            div()
                                 .id("side-history-close")
+                                .debug_selector(|| "side-history-close".into())
                                 .size(px(20.0))
                                 .flex_none()
                                 .flex()
@@ -390,6 +403,33 @@ impl Workspace {
                                 .child(icon("close", 12.0, color::TEXT_TERTIARY)),
                         ),
                 )
+                // Beside the pages there is no room for it in a narrow sidebar.
+                .when(!label.is_empty() || prod, |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .px_1()
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child(label),
+                            )
+                            .when(prod, |d| {
+                                d.child(
+                                    plate("PROD".into(), color::PROD, true)
+                                        .debug_selector(|| "side-prod".into()),
+                                )
+                            }),
+                    )
+                })
                 .children(body)
                 .child(edge),
         )
@@ -478,7 +518,7 @@ impl Workspace {
         (label, prod, body)
     }
 
-    /// "Commands | Monitor | Snippets": what the panel shows.
+    /// "Commands | Monitor | Snippets | Details": what the panel shows. In two lines where one is too short.
     fn side_switch(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let item = |side: Side, id: &'static str, cx: &mut Context<Self>| {
             let on = self.history.side == side;
@@ -488,7 +528,7 @@ impl Workspace {
                 .role(gpui::Role::Tab)
                 .aria_label(text)
                 .aria_selected(on)
-                .px_1()
+                .px(px(2.0))
                 // A narrow sidebar at a large interface size shortens the names instead of cutting the last one off.
                 .min_w_0()
                 .whitespace_nowrap()
@@ -520,12 +560,15 @@ impl Workspace {
         div()
             .id("side-switch")
             .role(gpui::Role::TabList)
+            .flex_1()
             .min_w_0()
             .flex()
-            .gap_1()
+            .flex_wrap()
+            .text_size(px(size::UI_SECONDARY))
             .child(item(Side::Commands, "side-commands", cx))
             .child(item(Side::Monitor, "side-monitor", cx))
             .child(item(Side::Snippets, "side-snippets", cx))
+            .child(item(Side::Details, "side-details", cx))
     }
 
     fn history_list_rows(
@@ -604,8 +647,8 @@ mod tests {
     #[test]
     fn the_height_stays_usable_and_leaves_the_tree_room() {
         assert_eq!(height_in(900.0, None, Side::Commands), 200.0);
-        assert_eq!(height_in(900.0, Some(40.0), Side::Commands), 120.0);
+        assert_eq!(height_in(900.0, Some(40.0), Side::Commands), MIN_H);
         assert_eq!(height_in(900.0, Some(800.0), Side::Commands), 540.0);
-        assert_eq!(height_in(150.0, Some(800.0), Side::Commands), 120.0);
+        assert_eq!(height_in(150.0, Some(800.0), Side::Commands), 90.0);
     }
 }

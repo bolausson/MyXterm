@@ -150,6 +150,14 @@ fn contents_text(c: &Contents) -> String {
             other = "{n} snippets"
         ));
     }
+    if let Some(n) = c.quick_commands {
+        out.push(trn!(
+            ctx = "backup contents",
+            n = n,
+            one = "{n} quick command",
+            other = "{n} quick commands"
+        ));
+    }
     if let Some(n) = c.workspaces {
         out.push(trn!(
             ctx = "backup contents",
@@ -750,8 +758,11 @@ impl Workspace {
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(secondary))
                     .child(tr!(
-                        "An exported file has no passwords in it, but host names, user names, notes and snippets can be read."
-                    )),
+                        "An exported file has none of the saved passwords, but host names, user names, notes, snippets and quick commands can be read. A quick command holds what you typed into it, also a password."
+                    ))
+                    .child(div().debug_selector(|| "backups-icons".into()).child(tr!(
+                        "The pictures of your own icons are not in a backup: copy the folder \u{201c}icons\u{201d} beside your settings yourself."
+                    ))),
             )
             .children(b.notice.as_ref().map(|(text, err)| {
                 div()

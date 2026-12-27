@@ -579,3 +579,314 @@ fn wayland_child(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(windows(cx), 2);
 }
+
+/// "Send text to: Visible sessions", while the drop-down terminal is hidden. Its shell runs on this
+/// computer and nobody sees it: it must not get the line.
+#[test]
+fn a_hidden_drop_down_terminal_gets_no_sent_text() {
+    in_profile("workspace::drop_terminal::tests::sent_text_child");
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn sent_text_child(cx: &mut TestAppContext) {
+    use super::super::tab_window::ui_tests::{in_main_window, scripted_tab};
+    use myxterm_sessions::quick::To;
+    let desk = Fake::new(Support::Key, true);
+    let (ws, cx) = on(&desk, cx);
+    let main = scripted_tab(&ws, cx);
+    let dropped = scripted_tab(&ws, cx);
+    desk.press(cx);
+    // The second one is the tab that the drop-down window shows.
+    in_main_window(&ws, cx, |ws, window, cx| {
+        let i = ws.tab_of_view(&dropped.view).expect("open");
+        let tab = ws.take_tab(i);
+        let s = ws.drop_strip().expect("a strip");
+        let at = ws.push_tab(s, tab);
+        ws.set_active(s, at);
+        let i = ws.tab_of_view(&main.view).expect("open");
+        ws.activate(i, window, cx);
+    });
+    cx.run_until_parked();
+    let mut got = Vec::new();
+    for shown in [true, false] {
+        if !shown {
+            desk.press(cx);
+        }
+        let hidden = ws.read_with(cx, |ws, _| {
+            let i = ws.tab_of_view(&dropped.view).expect("open");
+            assert!(ws.is_shown(ws.tab_of_view(&main.view).expect("open")));
+            !ws.is_shown(i)
+        });
+        assert_eq!(hidden, !shown);
+        in_main_window(&ws, cx, |ws, window, cx| {
+            ws.send_to(
+                super::super::quick_bar::Payload::Line("sudo reboot".into()),
+                To::Visible,
+                window,
+                cx,
+            )
+        });
+        for _ in 0..15 {
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let take = |t: &super::super::tab_window::ui_tests::Scripted| {
+            let bytes = std::mem::take(&mut *t.written.lock().expect("written"));
+            String::from_utf8_lossy(&bytes).into_owned()
+        };
+        got.push((shown, take(&main), take(&dropped)));
+    }
+    assert_eq!(
+        got,
+        [
+            (
+                true,
+                "sudo reboot\r".to_string(),
+                "sudo reboot\r".to_string()
+            ),
+            (false, "sudo reboot\r".to_string(), String::new()),
+        ],
+        "(the drop-down terminal is on the screen, what the main window's session got, what its shell got)"
+    );
+    // Nor by the wider names: nothing tells the user that it is meant.
+    for to in [To::Window, To::AllWindows, To::Connected] {
+        in_main_window(&ws, cx, |ws, window, cx| {
+            ws.send_to(
+                super::super::quick_bar::Payload::Line("date".into()),
+                to,
+                window,
+                cx,
+            )
+        });
+        for _ in 0..15 {
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(dropped.written.lock().expect("written").len(), 0, "{to:?}");
+    }
+}
+
+/// The drop-down terminal among tab groups and windows, anything in any order.
+#[test]
+fn tab_groups_and_the_drop_down_terminal_in_any_order() {
+    in_profile("workspace::drop_terminal::tests::any_order_child");
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn any_order_child(cx: &mut TestAppContext) {
+    use super::super::tab_window::ui_tests::{Scripted, in_main_window, scripted_tab};
+    use crate::tab_groups::Side;
+    let env = |name: &str, or: u64| -> u64 {
+        (std::env::var(name).ok())
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(or)
+    };
+    let (first, seeds, steps) = (
+        env("WALK_SEED", 1),
+        env("WALK_SEEDS", 4),
+        env("WALK_STEPS", 60),
+    );
+    cx.update(crate::bindings);
+    cx.update(crate::text_input::bind_keys);
+    for seed in first..first + seeds {
+        let hides = seed % 2 == 0;
+        let desk = Fake::new(Support::Key, hides);
+        let (ws, cx) = on(&desk, cx);
+        cx.simulate_resize(gpui::size(px(1800.0), px(900.0)));
+        cx.update(|window, _| window.activate_window());
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        let mut roll = move |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) as usize % n.max(1)
+        };
+        let mut terms: Vec<Scripted> = Vec::new();
+        let mut log = vec![format!("seed {seed}, hides {hides}")];
+        for step in 0..steps {
+            let n = ws.read_with(cx, |ws, _| ws.tabs.len());
+            let i = roll(n);
+            let what = roll(13);
+            log.push(format!("{step}: op {what}, tab {i} of {n}"));
+            match what {
+                0 | 1 if n < 12 => terms.push(scripted_tab(&ws, cx)),
+                2 => {
+                    let side = [Side::Right, Side::Left, Side::Above, Side::Below][roll(4)];
+                    in_main_window(&ws, cx, |ws, window, cx| {
+                        ws.tab_to_new_group(i, side, window, cx)
+                    });
+                }
+                3 => {
+                    let g = ws.read_with(cx, |ws, _| ws.groups.ids());
+                    let g = g[roll(g.len())];
+                    in_main_window(&ws, cx, |ws, window, cx| {
+                        ws.tab_to_group(i, g, None, window, cx)
+                    });
+                }
+                4 | 5 => {
+                    if desk.holds().is_some() {
+                        desk.press(cx)
+                    }
+                }
+                6 => in_main_window(&ws, cx, |ws, window, cx| {
+                    if !ws.is_detached(ws.strip_of(i)) && matches!(ws.tabs[i], Tab::Terminal(_)) {
+                        ws.move_tab_to_new_window(i, window, cx)
+                    }
+                }),
+                7 => {
+                    let w = ws.read_with(cx, |ws, _| {
+                        let s = ws.strip_of(i);
+                        (ws.is_detached(s)).then(|| ws.strips[s].handle).flatten()
+                    });
+                    if let Some(h) = w {
+                        cx.cx.update(|app| {
+                            let _ = h.update(app, |_, window, app| {
+                                ws.update(app, |ws, cx| ws.move_tab_to_main(i, window, cx))
+                            });
+                        });
+                    }
+                }
+                8 => {
+                    let h = ws.read_with(cx, |ws, _| {
+                        (!matches!(ws.tabs[i], Tab::Home)).then(|| ws.strips[ws.strip_of(i)].handle)
+                    });
+                    if let Some(Some(h)) = h {
+                        cx.cx.update(|app| {
+                            let _ = h.update(app, |_, window, app| {
+                                ws.update(app, |ws, cx| ws.close_now(vec![i], window, cx))
+                            });
+                        });
+                    }
+                }
+                9 => {
+                    ws.update(cx, |ws, cx| {
+                        ws.drop.on = !ws.drop.on;
+                        ws.sync_drop(cx);
+                    });
+                }
+                10 => in_main_window(&ws, cx, |ws, window, cx| ws.activate(i, window, cx)),
+                11 => in_main_window(&ws, cx, |ws, window, cx| ws.step_group(false, window, cx)),
+                _ => ws.update(cx, |ws, cx| ws.toggle_quick_commands(cx)),
+            }
+            cx.run_until_parked();
+            let tail = &log[log.len().saturating_sub(14)..];
+            // The strips are sound.
+            ws.read_with(cx, |ws, _| {
+                let lens: Vec<usize> = (0..ws.strips.len())
+                    .map(|s| ws.strip_range(s).len())
+                    .collect();
+                assert_eq!(
+                    lens.iter().sum::<usize>(),
+                    ws.tabs.len(),
+                    "{lens:?} {tail:#?}"
+                );
+                assert!(matches!(ws.tabs[0], Tab::Home), "{tail:#?}");
+                let mains = ws.main_strips();
+                assert_eq!(mains.len(), ws.groups.ids().len(), "{tail:#?}");
+                for s in 0..ws.strips.len() {
+                    assert_eq!(ws.is_detached(s), !mains.contains(&s), "{tail:#?}");
+                    let empty = lens[s] == 0;
+                    assert!(!empty, "strip {s} is empty: {lens:?} {tail:#?}");
+                    assert!(ws.strip_range(s).contains(&ws.active_of(s)), "{tail:#?}");
+                }
+                if let Some(s) = ws.drop_strip() {
+                    assert!(ws.is_detached(s), "{tail:#?}");
+                    assert_eq!(ws.strip_hidden(s), !ws.drop.shown, "{tail:#?}");
+                }
+            });
+            // What is typed in the main window goes to the terminal in front of the marked group, and nowhere else.
+            crate::held_key::HeldKeys::hands_off(cx);
+            cx.update(|window, _| window.activate_window());
+            cx.run_until_parked();
+            for t in &terms {
+                t.written.lock().expect("w").clear();
+            }
+            let front = ws.read_with(cx, |ws, _| match &ws.tabs[ws.active_of(ws.front_strip())] {
+                Tab::Terminal(t) => Some(t.pane().view.clone()),
+                _ => None,
+            });
+            cx.simulate_input("k");
+            crate::held_key::HeldKeys::hands_off(cx);
+            for _ in 0..4 {
+                cx.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            for t in &terms {
+                let got = String::from_utf8_lossy(&t.written.lock().expect("w")).into_owned();
+                let open = ws.read_with(cx, |ws, _| ws.tab_of_view(&t.view));
+                let want = if Some(&t.view) == front.as_ref() {
+                    "k"
+                } else {
+                    ""
+                };
+                assert_eq!(got, want, "tab {open:?} {tail:#?}");
+            }
+        }
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+}
+
+/// The row "Send text" in the drop-down window goes on after the window was closed and opened again
+/// (where a window can't hide), and a small menu of the rows isn't left open without the keyboard (where it can).
+#[test]
+fn send_text_goes_on_in_the_drop_down_window_after_hiding_it() {
+    in_profile("workspace::drop_terminal::tests::rows_child");
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn rows_child(cx: &mut TestAppContext) {
+    use super::super::tab_window::ui_tests::{in_main_window, scripted_tab};
+    cx.update(crate::bindings);
+    cx.update(crate::text_input::bind_keys);
+    for hides in [false, true] {
+        let desk = Fake::new(Support::Key, hides);
+        let (ws, cx) = on(&desk, cx);
+        let t = scripted_tab(&ws, cx);
+        desk.press(cx);
+        in_main_window(&ws, cx, |ws, _, cx| {
+            let i = ws.tab_of_view(&t.view).expect("open");
+            let tab = ws.take_tab(i);
+            let s = ws.drop_strip().expect("a strip");
+            let at = ws.push_tab(s, tab);
+            ws.set_active(s, at);
+            cx.notify();
+        });
+        in_drop(&ws, cx, |ws, window, cx| ws.toggle_send_text(window, cx));
+        cx.run_until_parked();
+        let send = |line: &str, cx: &mut VisualTestContext| {
+            let h = handle(&ws, cx);
+            let mut d = VisualTestContext::from_window(h, &cx.cx);
+            d.simulate_input(line);
+            d.simulate_keystrokes("enter");
+            for _ in 0..15 {
+                d.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            crate::held_key::HeldKeys::hands_off(&mut d);
+            let got = std::mem::take(&mut *t.written.lock().expect("written"));
+            String::from_utf8_lossy(&got).into_owned()
+        };
+        assert_eq!(send("one", cx), "one\r", "hides {hides}");
+        desk.press(cx);
+        desk.press(cx);
+        in_drop(&ws, cx, |ws, window, cx| {
+            assert!(ws.drop_shown());
+            assert!(t.view.focus_handle(cx).is_focused(window), "hides {hides}");
+            // Off and on: the line gets the keyboard.
+            ws.toggle_send_text(window, cx);
+            ws.toggle_send_text(window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            send("two", cx),
+            "two\r",
+            "after it was hidden, hides {hides}"
+        );
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+}

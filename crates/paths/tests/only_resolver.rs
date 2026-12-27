@@ -56,6 +56,16 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "tests only: the throw-away home folder the test process was started with, for sample files",
     ),
     (
+        "apps/desktop/src/keyboard_tests.rs",
+        "var_os(\"HOME\")",
+        "tests only: the throw-away home folder the test process was started with, for sample files",
+    ),
+    (
+        "apps/desktop/src/tab_group_joined_tests.rs",
+        "var_os(\"HOME\")",
+        "tests only: the throw-away home folder the test process was started with, for sample files",
+    ),
+    (
         "crates/x-launch/src/win.rs",
         "\"LOCALAPPDATA\"",
         "a variable the caged X server gets, whose own folder Windows derives from it; MyXterm writes nothing there",

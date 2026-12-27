@@ -261,6 +261,8 @@ pub struct TextInput {
     mono: bool,
     max_len: usize,
     first_line_paste: bool,
+    /// A paste is written with escapes (`\n`), as a quick command has it.
+    escaped_paste: bool,
     /// See [`TextInput::names`].
     names: bool,
     /// No box of its own: the caller draws the field (search fields with an icon and a clear button).
@@ -441,6 +443,8 @@ impl TextInput {
             let text = if self.first_line_paste {
                 // A paste can never smuggle a second line (UI_SPEC §15 paste-to-connect).
                 text.lines().next().unwrap_or("").trim().to_string()
+            } else if self.escaped_paste {
+                myxterm_sessions::quick::escaped(&text)
             } else if self.names {
                 // Spaces can be meant: " (copy)" goes into the middle of a name.
                 text.lines().next().unwrap_or("").to_string()
@@ -1221,6 +1225,7 @@ impl TextInput {
             mono: false,
             max_len: 1024,
             first_line_paste: false,
+            escaped_paste: false,
             names: false,
             bare: false,
             text_px: size::UI_TEXT,
@@ -1291,6 +1296,11 @@ impl TextInput {
     pub fn first_line_paste(mut self) -> Self {
         self.first_line_paste = true;
         self
+    }
+
+    /// Pasted lines stay lines, written with escapes.
+    pub fn set_escaped_paste(&mut self) {
+        self.escaped_paste = true;
     }
 
     /// A name or path of the Files panel and the Commander: word-wise keys, a paste keeps its first line as it is, the

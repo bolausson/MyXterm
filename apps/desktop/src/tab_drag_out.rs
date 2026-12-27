@@ -162,7 +162,12 @@ impl Workspace {
     }
 
     /// The other MyXterm window at `p` of the screen.
-    fn other_window_at(&self, p: Point<Pixels>, window: &Window, cx: &mut App) -> Option<WinId> {
+    pub(super) fn other_window_at(
+        &self,
+        p: Point<Pixels>,
+        window: &Window,
+        cx: &mut App,
+    ) -> Option<WinId> {
         let here = window.window_handle();
         let mut wins: Vec<(AnyWindowHandle, Bounds<Pixels>)> = Vec::new();
         for s in 0..self.strips.len() {
@@ -171,7 +176,9 @@ impl Workspace {
             } else {
                 self.strips[s].handle
             };
-            let Some(h) = handle.filter(|h| *h != here) else {
+            // The main window has a strip for each tab group.
+            let listed = |h: &AnyWindowHandle| wins.iter().any(|(w, _)| w == h);
+            let Some(h) = handle.filter(|h| *h != here && !listed(h)) else {
                 continue;
             };
             let place = h.update(cx, |_, w, cx| {

@@ -59,6 +59,8 @@ mod host_index;
 #[cfg(test)]
 mod host_index_reference;
 mod host_key_rule;
+mod import_keys;
+mod import_passwords;
 mod interface_size;
 mod keybinds;
 mod keys;
@@ -66,6 +68,7 @@ mod keys_view;
 mod lang;
 mod line_times;
 mod list_picker;
+mod login_picker;
 mod moba_passwords;
 mod monitor;
 mod multi_input;
@@ -79,6 +82,7 @@ mod offline;
 mod one_time_codes;
 mod open_split;
 mod openssh_changed;
+mod own_icons;
 mod own_x;
 mod page_scroll;
 mod palette;
@@ -87,6 +91,7 @@ mod paste_guard;
 mod place;
 mod platform;
 mod preview_view;
+mod quick_editor;
 mod rdp_files;
 mod rdp_shares;
 mod rdp_view;
@@ -97,6 +102,7 @@ mod reveal;
 mod run_on;
 mod run_on_view;
 mod secure_input;
+mod select_text;
 mod self_check;
 mod session_editor;
 mod session_forwards;
@@ -104,6 +110,7 @@ mod session_icons;
 mod session_log;
 mod session_tree;
 mod setting_help;
+mod sheet_move;
 mod shell_idle;
 mod shells;
 mod snippet_sheet;
@@ -113,6 +120,7 @@ mod strip_fit;
 mod strip_trust;
 mod sync_disk;
 mod tab_fit;
+mod tab_groups;
 mod tab_look;
 mod tab_menu;
 mod tab_overflow;
@@ -125,6 +133,7 @@ mod term_picture;
 mod terminal_view;
 mod text_input;
 mod theme;
+mod transfers_pane;
 mod tunnels_view;
 mod updates;
 mod vault_io;
@@ -170,9 +179,21 @@ actions!(
         Minimize,
         ToggleFullScreen,
         ToggleSidebar,
+        ToggleSshConfigHosts,
+        FoldLocal,
+        FoldFavorites,
+        FoldSshConfig,
         WidenSidebar,
         NarrowSidebar,
+        WidenFiles,
+        NarrowFiles,
+        TallerTransfers,
+        ShorterTransfers,
+        FoldTransfers,
         SortTopLevel,
+        ToggleSessionDetails,
+        ToggleQuickCommands,
+        ToggleSendText,
         ToggleFiles,
         ToggleFilesAuto,
         ToggleHistoryPanel,
@@ -207,6 +228,16 @@ actions!(
         SplitWithTab,
         MoveTabToNewWindow,
         MoveTabToMainWindow,
+        NewGroupRight,
+        NewGroupLeft,
+        NewGroupAbove,
+        NewGroupBelow,
+        NextTabGroup,
+        PrevTabGroup,
+        GroupsSideBySide,
+        GroupsStacked,
+        EqualTabGroups,
+        CloseTabGroup,
         ToggleDropTerminal,
         NextPane,
         PrevPane,
@@ -259,6 +290,7 @@ actions!(
         FocusWebControls,
         ThemeSystem,
         ThemeDark,
+        ThemeGraphite,
         ThemeLight,
         ThemeHighContrast,
         ToggleCommandBar,
@@ -381,18 +413,32 @@ pub(crate) fn set_menu_checks(on: Vec<&'static str>, cx: &mut App) {
 
 /// One menu of the macOS menu bar, in the same groups as the menu drawn in the window.
 fn menu_items(name: &str, on: &[&str]) -> Vec<MenuItem> {
+    let row = |label: gpui::SharedString, c: &palette::Cmd| MenuItem::Action {
+        name: label,
+        action: (c.action)(),
+        os_action: None,
+        checked: on.contains(&c.id),
+        disabled: false,
+    };
     let mut rows = palette::menu_rows(name);
     // These two are in the app menu on macOS.
     rows.retain(|c| !["a-about", "a-check-updates"].contains(&c.id));
     let lines = palette::group_lines(&rows);
     (rows.iter().zip(lines))
         .flat_map(|(c, line)| {
-            let item = MenuItem::Action {
-                name: c.label.into(),
-                action: (c.action)(),
-                os_action: None,
-                checked: on.contains(&c.id),
-                disabled: false,
+            let item = if c.side.is_some() {
+                // An import asks for a file next.
+                let dots = if name == palette::SESSION {
+                    "\u{2026}"
+                } else {
+                    ""
+                };
+                let side = palette::side_rows(name).into_iter();
+                let side =
+                    side.map(|c| row(format!("{}{dots}", c.side.unwrap_or(c.label)).into(), &c));
+                MenuItem::submenu(Menu::new(palette::side_title(name)).items(side))
+            } else {
+                row(c.label.into(), c)
             };
             line.then(MenuItem::separator).into_iter().chain([item])
         })
@@ -704,6 +750,7 @@ fn main() {
                 }
                 assets::USER_FONTS_LOADED.store(loaded, std::sync::atomic::Ordering::Relaxed);
             }
+            own_icons::load();
             // Said by the first window: a file that can't be used isn't quietly ignored.
             keybinds::set_notice(keybinds::load());
             keybinds::bind(cx);

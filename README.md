@@ -74,7 +74,7 @@ More screenshots, for every system, are on [myxterm.org](https://myxterm.org/dow
 - **Files:** an SFTP panel bound to the tab's own connection, a two-panel Commander, verified transfers, SCP and
   ZMODEM for devices without SFTP.
 - **Sessions:** a store built for 10,000+ hosts with folders and environments (PROD / STG / LAB / your own); import
-  from MobaXterm, PuTTY, SecureCRT and `~/.ssh/config`.
+  from MobaXterm, PuTTY, SecureCRT, Xshell and `~/.ssh/config`.
 - **More:** serial, Telnet, mosh, RDP and VNC in MyXterm tabs, SSH tunnels, run a command on many hosts, a network
   toolbox, dark / light / high-contrast themes.
 - **AI agents:** a built-in [MCP server](#mcp-server-model-context-protocol) for coding agents, with your approval of

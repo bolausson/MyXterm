@@ -8,6 +8,7 @@
 //! a live pane still gets the close sheet, and a PROD pane never joins multi-input without being included.
 
 use super::*;
+use crate::held_key::HeldKeys;
 use crate::splits::{self, Axis, Dir};
 use gpui::{CursorStyle, DragMoveEvent, MouseUpEvent, canvas};
 use myxterm_l10n::tr;
@@ -67,7 +68,7 @@ fn resize_caps() -> &'static [&'static str] {
 }
 
 /// The drag preview: nothing (the divider itself moves).
-struct NoPreview;
+pub(super) struct NoPreview;
 
 impl Render for NoPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -210,6 +211,7 @@ pub(crate) fn handles<V: SplitHost>(
 /// The container of a split tab's rows. It follows a divider drag anywhere in the window and ends it on any mouse
 /// up; `area` gets its size every frame (a Cell write, no allocation).
 pub(crate) fn grid<V: SplitHost>(
+    tab: u64,
     area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
     cx: &mut Context<V>,
 ) -> gpui::Stateful<gpui::Div> {
@@ -219,9 +221,13 @@ pub(crate) fn grid<V: SplitHost>(
         .size_full()
         .flex()
         .flex_col()
+        // Every grid on screen hears every drag; another tab group's split is on screen, too (TERM-129). Only the
+        // dragged tab's own grid has the right origin and size.
         .on_drag_move(
-            cx.listener(|v: &mut V, ev: &DragMoveEvent<SplitHandle>, _, cx| {
-                v.split_drag_moved(ev, cx)
+            cx.listener(move |v: &mut V, ev: &DragMoveEvent<SplitHandle>, _, cx| {
+                if ev.drag(cx).tab == tab {
+                    v.split_drag_moved(ev, cx)
+                }
             }),
         )
         .capture_any_mouse_up(cx.listener(|v: &mut V, _: &MouseUpEvent, _, cx| {
@@ -287,7 +293,7 @@ pub(crate) fn pane_layout<V: SplitHost>(
     cx: &mut Context<V>,
 ) -> gpui::Stateful<gpui::Div> {
     let rows = splits::row_count(cols, n);
-    let mut g = grid(area, cx);
+    let mut g = grid(tab, area, cx);
     for r in 0..rows {
         if r > 0 {
             g = g.child(divider(tab, Axis::Rows, 0, r - 1, cx));
@@ -528,6 +534,20 @@ impl Workspace {
             })
     }
 
+    /// The user leaves the pane holding `view`: they have just ended the session there (`live`), or pressed Ctrl+D after its
+    /// end.
+    pub(super) fn close_left(
+        &mut self,
+        view: &Entity<TerminalView>,
+        live: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // First, because the next tab gets the keyboard, or a question does.
+        HeldKeys::closes(live, cx);
+        self.request_close_pane(view.clone(), window, cx);
+    }
+
     /// Closes the pane holding `view`, asking first while its session is live (the same close sheet as a tab:
     /// it names the host, and a PROD pane has no keyboard default). The only pane of a tab closes the tab.
     pub(super) fn request_close_pane(
@@ -552,15 +572,20 @@ impl Workspace {
                 .local_shell_pid()
                 .is_some_and(|pid| crate::shell_idle::idle_of(&[pid]).contains(&pid))
         };
+        let work = self.closing_work(&[ti], Some(&view), cx);
+        let works = !work.is_empty() && (self.confirm_close || work.prod);
         if !split {
             self.request_close(vec![ti], window, cx);
-        } else if view.read(cx).exited() || idle_shell() || self.pane_closes_unasked(&view, cx) {
+        } else if !works
+            && (self.pane_closes_unasked(&view, cx) || view.read(cx).exited() || idle_shell())
+        {
             self.close_pane_of(&view, window, cx);
         } else if !self.sheet_taken_elsewhere(window, cx) {
             self.claim_sheet(window);
             self.menu = None;
             self.pending_pane = Some(view);
             self.pending_disconnect = false;
+            self.pending_quit = false;
             self.pending_close = Some(Vec::new());
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);

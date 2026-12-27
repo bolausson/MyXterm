@@ -24,6 +24,13 @@ const CONTROLS: &str = "Workspace && !Terminal && !TextInput && !SecureInput && 
 /// binding Tab runs before every key handler and moved the focus out of the card.
 pub(crate) const CARD_KEYS: &str = "CardKeys"; // l10n: not-ui key context
 
+/// The root's key context while "Shift+arrow keys switch tabs and scroll" is on.
+pub(crate) const SHIFT_ARROWS: &str = "ShiftArrows"; // l10n: not-ui key context
+/// Where the keys work then: never in a field, also not in one that does nothing with them, nor in the session list,
+/// where they move long names.
+const SHIFT_ARROW_KEYS: &str =
+    "ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree"; // l10n: not-ui key context
+
 /// Keeps a command's chords out of some places. Not a [`Command::place`]: the command still counts as working
 /// everywhere, so nothing else gets its chord.
 #[derive(Clone, Copy)]
@@ -173,11 +180,23 @@ fn table(mac: bool) -> Vec<Def> {
         // (Windows Terminal, GNOME Terminal, MobaXterm, browsers): full-screen programs in a terminal don't use it.
         def!("full-screen", "a-fullscreen", ["ctrl-cmd-f"], ["f11"], ToggleFullScreen),
         def!("sessions-sidebar", "a-sidebar", ["cmd-b"], ["ctrl-shift-b"], ToggleSidebar),
+        def!("ssh-config-hosts", "a-ssh-config", [], [], ToggleSshConfigHosts),
+        def!("fold-local", "a-fold-local", [], [], FoldLocal),
+        def!("fold-favorites", "a-fold-favorites", [], [], FoldFavorites),
+        def!("fold-ssh-config", "a-fold-ssh-config", [], [], FoldSshConfig),
+        def!("session-details", "a-details", [], [], ToggleSessionDetails),
         def!("sidebar-wider", "a-sidebar-wider", [], [], WidenSidebar),
         def!("sidebar-narrower", "a-sidebar-narrower", [], [], NarrowSidebar),
         def!("sort-top-level", "a-sort-top", [], [], SortTopLevel),
         def!("files-panel", "a-files", ["cmd-shift-l"], ["ctrl-shift-l"], ToggleFiles),
+        def!("files-wider", "a-files-wider", [], [], WidenFiles),
+        def!("files-narrower", "a-files-narrower", [], [], NarrowFiles),
+        def!("transfers-taller", "a-transfers-taller", [], [], TallerTransfers),
+        def!("transfers-shorter", "a-transfers-shorter", [], [], ShorterTransfers),
+        def!("transfers-fold", "a-transfers-fold", [], [], FoldTransfers),
         def!("commands-panel", "a-history-panel", [], [], ToggleHistoryPanel),
+        def!("quick-commands", "a-quick", [], [], ToggleQuickCommands),
+        def!("send-text", "a-send-text", [], [], ToggleSendText),
         def!("files-automatically", "a-files-auto", [], [], ToggleFilesAuto),
         def!("edit-file", "a-files-edit", [], [], EditInLocalEditor),
         def!("files-as-root", "a-files-root", [], [], crate::FilesAsRoot),
@@ -190,6 +209,7 @@ fn table(mac: bool) -> Vec<Def> {
         def!("actual-size", "a-zoom-0", ["cmd-0"], ["ctrl-0"], ZoomReset),
         def!("theme-system", "a-theme-system", [], [], ThemeSystem),
         def!("theme-dark", "a-theme-dark", [], [], ThemeDark),
+        def!("theme-graphite", "a-theme-graphite", [], [], ThemeGraphite),
         def!("theme-light", "a-theme-light", [], [], ThemeLight),
         def!("theme-high-contrast", "a-theme-hc", [], [], ThemeHighContrast),
         // Pane menu. ⌘D / ⌘⇧D split like iTerm2. Off macOS Ctrl+Shift+D / Ctrl+Shift+S, a pair side by side: no
@@ -202,6 +222,17 @@ fn table(mac: bool) -> Vec<Def> {
         // free Ctrl+Shift letter there).
         def!("tab-to-new-window", "a-tab-new-window", ["cmd-alt-n"], [], MoveTabToNewWindow),
         def!("tab-to-main-window", "a-tab-main-window", [], [], MoveTabToMainWindow),
+        // Tab groups (TERM-129).
+        def!("tab-group-right", "a-group-right", [], [], NewGroupRight),
+        def!("tab-group-left", "a-group-left", [], [], NewGroupLeft),
+        def!("tab-group-above", "a-group-above", [], [], NewGroupAbove),
+        def!("tab-group-below", "a-group-below", [], [], NewGroupBelow),
+        def!("next-tab-group", "a-group-next", [], [], NextTabGroup),
+        def!("previous-tab-group", "a-group-prev", [], [], PrevTabGroup),
+        def!("tab-groups-side-by-side", "a-group-cols", [], [], GroupsSideBySide),
+        def!("tab-groups-below-each-other", "a-group-rows", [], [], GroupsStacked),
+        def!("equal-tab-groups", "a-group-equal", [], [], EqualTabGroups),
+        def!("close-tab-group", "a-group-close", [], [], CloseTabGroup),
         def!("drop-terminal", "a-drop-terminal", [], [], ToggleDropTerminal),
         def!("change-split-layout", "a-layout", [], [], CycleLayout),
         def!("equal-pane-sizes", "a-size-eq", [], [], EqualPaneSizes),
@@ -420,6 +451,18 @@ pub(crate) fn bindings_of(map: &Keymap, mac: bool) -> Vec<KeyBinding> {
         "shift-tab",
         FocusPrevControl,
         Some(CONTROLS),
+    ));
+    // Settings > "Shift+arrow keys switch tabs and scroll": beside the tab commands' own chords, whatever those are. No
+    // command can be given one of them: without the setting they are the program's.
+    b.push(KeyBinding::new(
+        "shift-right",
+        NextTab,
+        Some(SHIFT_ARROW_KEYS),
+    ));
+    b.push(KeyBinding::new(
+        "shift-left",
+        PrevTab,
+        Some(SHIFT_ARROW_KEYS),
     ));
     if !mac {
         // Issue #201: with "Ctrl+PgUp / Ctrl+PgDn switch tabs" off, a terminal's context carries the flag and these

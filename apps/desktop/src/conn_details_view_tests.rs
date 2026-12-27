@@ -327,3 +327,71 @@ fn system_child(cx: &mut TestAppContext) {
     });
     assert!(focused(&view, cx));
 }
+
+#[test]
+fn a_click_that_closes_the_panel_chooses_who_has_the_keyboard() {
+    in_profile(&format!("{CHILD}click_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by a_click_that_closes_the_panel_chooses_who_has_the_keyboard"]
+fn click_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 0);
+    cx.simulate_resize(gpui::size(px(1800.0), px(900.0)));
+    let (view, _tx) = engine_tab(&ws, None, cx);
+    // A second pane beside it.
+    let other = ws.update_in(cx, |ws, window, cx| {
+        let pane = super::super::admin_ui_tests::local_pane(ws, false, window, cx);
+        let other = pane.view.clone();
+        let i = ws.tabs.len() - 1;
+        let Some(Tab::Terminal(t)) = ws.tabs.get_mut(i) else {
+            panic!("a terminal tab")
+        };
+        t.panes.push(pane);
+        t.layout = Layout::Columns;
+        cx.notify();
+        other
+    });
+    cx.run_until_parked();
+    let edge = |v: &Entity<TerminalView>, left: bool, cx: &mut VisualTestContext| {
+        let b = v.read_with(cx, |v, _| v.test_bounds()).expect("laid out");
+        let x = if left {
+            b.left() + px(30.0)
+        } else {
+            b.right() - px(60.0)
+        };
+        gpui::point(x, b.center().y)
+    };
+    let start = |cx: &mut VisualTestContext| {
+        ws.update_in(cx, |ws, window, cx| {
+            window.focus(&view.focus_handle(cx), cx);
+            ws.open_conn_details_of(&view, window, cx);
+        });
+        cx.run_until_parked();
+        assert!(panel(&ws, cx).is_some());
+    };
+    for (to, at) in [
+        (&other, edge(&other, false, cx)),
+        (&view, edge(&view, true, cx)),
+    ] {
+        start(cx);
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+        assert!(panel(&ws, cx).is_none() && focused(to, cx));
+    }
+    // On nothing that takes the keyboard, and by key: back to where it came from.
+    ws.update_in(cx, |ws, window, cx| {
+        let i = ws.tabs.len() - 1;
+        ws.activate(i, window, cx);
+        if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(i) {
+            t.focused = 0;
+        }
+    });
+    start(cx);
+    cx.simulate_click(gpui::point(px(900.0), px(890.0)), Modifiers::none());
+    cx.run_until_parked();
+    assert!(panel(&ws, cx).is_none() && focused(&view, cx), "a click");
+    start(cx);
+    keys("escape", cx);
+    assert!(panel(&ws, cx).is_none() && focused(&view, cx), "Escape");
+}

@@ -92,13 +92,13 @@ fn new_name(taken: &[Session]) -> String {
 }
 
 fn rows(found: &[Session]) -> Vec<PickItem> {
-    let row = |id: String, label: String, detail: Option<String>, icon| PickItem {
+    let row = |id: String, label: String, detail: Option<String>, icon: &'static str| PickItem {
         id: id.into(),
         label: label.into(),
         detail: detail.map(Into::into),
         swatch: None,
         font: None,
-        icon: Some(icon),
+        icon: Some(icon.into()),
         words: None,
     };
     let as_tabs = |id: &str, name: &str| {
@@ -291,7 +291,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<TmuxPick> {
         let p = self.tmux_pick.take()?;
-        window.focus(&p.view.focus_handle(cx), cx);
+        if self.gives_keyboard_back(p.picker.read(cx).whole(), window, cx) {
+            self.refocus_active(window, cx);
+        }
         cx.notify();
         Some(p)
     }
@@ -458,5 +460,79 @@ mod tests {
         assert_eq!((r[2].id.as_ref(), r[3].id.as_ref()), ("1", "tabs 1"));
         assert_eq!(r[6].id.as_ref(), NEW);
         assert_eq!(r[7].id.strip_prefix(TABS), Some(NEW));
+    }
+
+    /// The list as [`Workspace::open_tmux_picker`] opens it, once the host has said that no session runs there.
+    fn open_answered(ws: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
+        let Some(Tab::Terminal(t)) = ws.tabs.get(ws.active_in(window)) else {
+            panic!("a terminal")
+        };
+        let view = t.pane().view.clone();
+        let win = ws.strips[ws.strip_in(window)].win;
+        let picker = cx.new(|cx| {
+            let mut p = ListPicker::new("tmux sessions", rows(&[]), "".into(), true, cx);
+            let none = tr!("No tmux session is running on this host.");
+            p.set_status(Some(none.into()), cx);
+            p
+        });
+        let sub = ws.hub_subscribe(&picker, cx, |ws, _, _: &PickerEvent, window, cx| {
+            ws.close_tmux_picker(window, cx);
+        });
+        window.focus(&picker.read(cx).focus_handle(cx), cx);
+        ws.tmux_pick = Some(TmuxPick {
+            win,
+            picker,
+            view,
+            found: Vec::new(),
+            _sub: sub,
+            _ask: gpui::Task::ready(()),
+        });
+        cx.notify();
+    }
+
+    #[test]
+    fn esc_gives_the_keyboard_back_after_a_press_beside_the_rows() {
+        super::super::hosts_ui_tests::in_profile("workspace::tmux_view::tests::beside_child");
+    }
+
+    /// A press on the list, but on none of its rows (its edge, what the host said), then Esc: the user types on in the
+    /// terminal, as without that press.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile"]
+    fn beside_child(cx: &mut TestAppContext) {
+        use super::super::close_guard_ui_tests::live_tab_in;
+        cx.update(crate::bindings);
+        cx.update(crate::text_input::bind_keys);
+        let (ws, cx) = super::super::hosts_ui_tests::open(cx, 0);
+        cx.simulate_resize(gpui::size(px(1200.0), px(800.0)));
+        let view = ws.update_in(cx, |ws, window, cx| {
+            let key = live_tab_in(ws, "web-1", None, None, cx);
+            let i = ws.tab_index(key).expect("tab");
+            ws.activate(i, window, cx);
+            match &ws.tabs[i] {
+                Tab::Terminal(t) => t.pane().view.clone(),
+                _ => panic!("a terminal"),
+            }
+        });
+        for press in [false, true] {
+            ws.update_in(cx, open_answered);
+            cx.run_until_parked();
+            if press {
+                // Its upper edge.
+                let at = gpui::point(px(600.0), px(99.0));
+                cx.simulate_click(at, gpui::Modifiers::none());
+                cx.run_until_parked();
+            }
+            assert!(
+                ws.read_with(cx, |ws, _| ws.tmux_pick.is_some()),
+                "still open"
+            );
+            cx.simulate_keystrokes("escape");
+            crate::held_key::HeldKeys::hands_off(cx);
+            cx.run_until_parked();
+            assert!(ws.read_with(cx, |ws, _| ws.tmux_pick.is_none()), "closed");
+            let back = cx.update(|window, cx| view.focus_handle(cx).is_focused(window));
+            assert!(back, "pressed on it first: {press}");
+        }
     }
 }

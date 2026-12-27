@@ -203,8 +203,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if std::mem::take(&mut self.edits_guard_passed) || self.edits_guard.is_some() {
-            return self.edits_guard.is_some();
+        if std::mem::take(&mut self.edits_guard_passed) {
+            return false;
         }
         let conns = match &then {
             GuardThen::Quit { .. } => self.all_file_conns(cx),
@@ -247,6 +247,17 @@ impl Workspace {
         }
         if count == 0 {
             return false;
+        }
+        // One card at a time: the window with the open one comes forward, and this waits.
+        if let Some(g) = &self.edits_guard {
+            if let Some(other) = self.strip_ix(g.win).and_then(|s| self.strips[s].handle)
+                && other != window.window_handle()
+            {
+                App::defer(cx, move |cx| {
+                    let _ = other.update(cx, |_, window, _| window.activate_window());
+                });
+            }
+            return true;
         }
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -398,14 +409,11 @@ impl Workspace {
     }
 
     /// The Files dock was hidden in strip `s`: Files as root ends in its pane and in every other pane that isn't on
-    /// screen in another window (R2 N3).
+    /// screen in another window or tab group (R2 N3).
     fn end_hidden_root(&mut self, s: usize, cx: &mut Context<Self>) {
         let on_screen: Vec<gpui::EntityId> = (0..self.strips.len())
             .filter(|o| *o != s)
-            .filter_map(|o| match self.tabs.get(self.active_of(o)) {
-                Some(Tab::Terminal(t)) => Some(t.pane().view.entity_id()),
-                _ => None,
-            })
+            .filter_map(|o| Some(self.dock_pane(o, cx)?.view.entity_id()))
             .collect();
         let hidden: Vec<Entity<FilesPanel>> = (self.tabs.iter())
             .filter_map(|t| match t {
@@ -433,7 +441,16 @@ impl Workspace {
         let open = !self.dock_visible(s, cx);
         let auto = self.active_files_auto(s);
         let ti = self.active_of(s);
+        let held = matches!(self.tabs.get(ti), Some(Tab::Terminal(t)) if t.held_dock.is_some());
+        self.release_dock(s);
+        if held {
+            // What was decided for this pane may be from before its SFTP answered.
+            self.settle_dock(s, cx);
+        }
+        let ruled = self.dock_ruled(s);
         match self.tabs.get_mut(ti) {
+            // It was only held (or shown for Files as root): the rule wants it so anyway, nothing has to be remembered.
+            _ if ruled == open => {}
             // Auto mode: the choice belongs to this pane, and it is remembered for the panes without a
             // choice of their own, in every tab and after a restart (issue #212 item 5): closed by hand,
             // the dock stops opening by itself until the user opens it again.
@@ -448,9 +465,17 @@ impl Workspace {
         }
         if open {
             self.ensure_files(s, cx);
+            // The other tab groups' docks may open with it.
+            for s in self.main_strips() {
+                if self.has_groups() && self.dock_visible(s, cx) && self.dock_ruled(s) {
+                    self.ensure_files(s, cx);
+                }
+            }
         }
         cx.notify();
         if !open {
+            // One switch can be for all windows.
+            self.side_closes(self.strips.iter().map(|x| x.win).collect());
             self.end_hidden_root(s, cx);
         }
     }
@@ -704,11 +729,14 @@ impl Workspace {
                 .max_w_full()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(if saved.is_empty() {
-                    tr!("Your Downloads folder").to_string()
-                } else {
-                    saved
-                })
+                .child(super::settings_page::setting_value(
+                    "download_folder",
+                    if saved.is_empty() {
+                        tr!("Your Downloads folder").to_string()
+                    } else {
+                        saved
+                    },
+                ))
                 .into_any_element();
         }
         let typed = self
@@ -769,7 +797,7 @@ impl Workspace {
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::ERROR))
-                        .child(e),
+                        .child(super::settings_page::setting_value("download_folder", e)),
                 )
             })
             .into_any_element()
@@ -835,7 +863,10 @@ impl Workspace {
                         .pt_1()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(tr!("Another editor for these file types:")),
+                        .child(super::settings_page::setting_value(
+                            "files_edit_with",
+                            tr!("Another editor for these file types:"),
+                        )),
                 )
             })
             .children(rules)
@@ -858,6 +889,83 @@ impl Workspace {
                 },
             )
             .into_any_element()
+    }
+
+    /// What has the keyboard while window `win` asks something: the close sheet, the restart sheet or the card.
+    pub(super) fn question_focus(&self, win: super::strips::WinId) -> Option<FocusHandle> {
+        if let Some(g) = self.edits_guard.as_ref().filter(|g| g.win == win) {
+            return Some(g.focus.clone());
+        }
+        let closes = self.sheet_win == win && self.pending_tabs().is_some();
+        let restarts = self.strips[MAIN_STRIP].win == win && self.upd_sheet.is_some();
+        (closes || restarts).then(|| self.close_focus.clone())
+    }
+
+    /// Transfers and file operations that closing `tabs` (only the pane `pane` of one) would cut off.
+    pub(super) fn closing_work(
+        &self,
+        tabs: &[usize],
+        pane: Option<&Entity<TerminalView>>,
+        cx: &App,
+    ) -> crate::close_sheet::Sharing {
+        let mut work = crate::close_sheet::Sharing::default();
+        // What a file server hands out right now (SRV-001).
+        for i in tabs.iter().filter(|_| pane.is_none()) {
+            if let Some(Tab::NetTools(v)) = self.tabs.get(*i) {
+                work.transfers += v.read(cx).handing_out(cx);
+            }
+        }
+        // The terminal panes on connection `c` that close, or that stay.
+        let on = |c: &Entity<FileConn>, closes: bool| -> Vec<&Pane> {
+            let mut out = Vec::new();
+            for (i, t) in self.tabs.iter().enumerate() {
+                let Tab::Terminal(t) = t else { continue };
+                let goes = |p: &Pane| tabs.contains(&i) && pane.is_none_or(|v| &p.view == v);
+                let here = t.panes.iter().filter(|p| conns_in(p, cx).contains(c));
+                out.extend(here.filter(|p| goes(p) == closes));
+            }
+            out
+        };
+        for c in self.file_conns_of(tabs, pane, cx) {
+            // A pane that stays keeps the connection; a Commander tab over it doesn't.
+            if !on(&c, false).is_empty() {
+                continue;
+            }
+            if on(&c, true).iter().any(|p| !p.view.read(cx).exited()) {
+                let stays = |i: &usize| pane.is_some() || !tabs.contains(i);
+                for (_, t) in self.tabs.iter().enumerate().filter(|(i, _)| stays(i)) {
+                    if let Tab::Commander(v) = t
+                        && v.read(cx).connection() == &c
+                    {
+                        work.commanders.push(v.read(cx).title());
+                    }
+                }
+            }
+            let c = c.read(cx);
+            // A files-only tab's own connection is counted by itself (`files_work_of`): other words say what becomes of it.
+            if c.login().is_some() {
+                continue;
+            }
+            // An upload that waits for "replace it in place?" is not among the active ones.
+            work.transfers += c.transfers.active.len() + c.in_place.len();
+            work.operations += c.ops_in_flight();
+            work.prod |= c.is_prod();
+        }
+        work
+    }
+
+    /// The files of `view`'s host are still copied, an interrupted download waits for Retry, or one of them is open in a
+    /// local editor.
+    pub(super) fn files_in_use(&self, view: &Entity<TerminalView>, cx: &App) -> bool {
+        let Some(ti) = self.tab_of_view(view) else {
+            return false;
+        };
+        let conns = self.file_conns_closing(&[ti], Some(view), cx);
+        !self.closing_work(&[ti], Some(view), cx).is_empty()
+            || conns.iter().any(|c| {
+                let c = c.read(cx);
+                !c.edits.items.is_empty() || c.keeps_downloads()
+            })
     }
 
     /// Whether the open card was asked in window `win`.
@@ -897,6 +1005,7 @@ impl Workspace {
             let ring = theme::focus_ring_for(&mut d);
             if on { d.shadow(ring) } else { d }
         };
+        let say = |at: usize, text: String| crate::select_text::select_text("edits", at, text);
         Some(
             div()
                 .absolute()
@@ -939,7 +1048,12 @@ impl Workspace {
                                     let i = g.selected;
                                     ws.edits_guard_press(i, window, cx);
                                 }
-                                _ => return,
+                                _ => {
+                                    let view = cx.entity_id();
+                                    if !crate::select_text::box_key(view, "edits", ev, window, cx) {
+                                        return;
+                                    }
+                                }
                             }
                             cx.stop_propagation();
                             cx.notify();
@@ -968,9 +1082,9 @@ impl Workspace {
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
                                 .when(g.prod, |d| d.child(env_plate("prod", true)))
-                                .child(title),
+                                .child(say(0, title)),
                         )
-                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(body))
+                        .child(div().text_color(c(color::TEXT_SECONDARY)).child(say(1, body)))
                         .child(
                             div()
                                 .flex()
@@ -979,7 +1093,13 @@ impl Workspace {
                                 .font_family(theme::MONO_FONT)
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::TEXT))
-                                .children(g.lines.iter().take(MAX_LINES).cloned())
+                                .children(
+                                    g.lines
+                                        .iter()
+                                        .take(MAX_LINES)
+                                        .enumerate()
+                                        .map(|(i, l)| say(2 + i, l.clone())),
+                                )
                                 .when(more > 0, |d| d.child(tr!("and {more} more", more = more))),
                         )
                         .child(
@@ -1112,17 +1232,21 @@ mod tests {
                 ("workspaces_view.rs", 1)
             ]
         );
-        // CloseRequested, close_now for the sheet's pane; request_close_pane.
+        // CloseRequested, a session that ended; the sheet's pane; request_close_pane.
         assert_eq!(
             calls(".close_pane_of("),
-            [("workspace.rs", 2), ("pane_split.rs", 1)]
+            [
+                ("workspace.rs", 2),
+                ("tab_menu_view.rs", 1),
+                ("pane_split.rs", 1)
+            ]
         );
         assert_eq!(calls("self.close("), [("workspace.rs", 1)], "close_pane_of");
         // The rest moves a pane or a tab: nothing ends.
         assert_eq!(
             calls("self.remove_tab("),
             [
-                ("workspace.rs", 2),
+                ("workspace.rs", 1),
                 ("tab_window.rs", 2),
                 ("pane_move.rs", 2),
                 ("workspaces_view.rs", 1)

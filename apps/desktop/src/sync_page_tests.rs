@@ -1003,3 +1003,68 @@ fn draw_child() {
         }),
     ]);
 }
+
+/// Another computer has sent the session elsewhere while its tab was open; then the user types the right address here. The
+/// open tab follows what was typed: "an edit made here is followed", in the session window and in the details under the list.
+#[test]
+fn an_address_typed_here_is_followed_by_the_open_tab() {
+    for how in ["window", "details"] {
+        super::super::hosts_ui_tests::in_profile_with(
+            "workspace::sync_page::tests::typed_here_child",
+            &[("MYXTERM_TEST_HOW", how)],
+        );
+    }
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn typed_here_child(cx: &mut TestAppContext) {
+    let how = std::env::var("MYXTERM_TEST_HOW").expect("run by in_profile_with");
+    let desktop = Entry {
+        kind: Kind::Rdp,
+        ..ssh("r1", "desk", "192.0.2.10")
+    };
+    let (mut pc, ws, cx) = joined(vec![desktop], cx);
+    let view = ws.update_in(cx, |ws, window, cx| {
+        let e = ws.entry_by_id("r1").cloned().expect("there");
+        ws.open_rdp_tab(&e, window, cx);
+        ws.tabs.iter().find_map(|t| match t {
+            Tab::Rdp(v) => Some(v.clone()),
+            _ => None,
+        })
+    });
+    let view = view.expect("the tab");
+    view.update(cx, |v, _| v.connected_for_test(800, 600));
+    page(&ws, cx);
+    pc.edit(|l| l.sessions[0].host = "203.0.113.66".into());
+    now(&ws, cx);
+    click("sync-take-0-0", cx);
+    assert_eq!(host(&ws, "desk", cx).as_deref(), Some("203.0.113.66"));
+
+    ws.update_in(cx, |ws, window, cx| {
+        let mut e = ws.entry_by_id("r1").cloned().expect("there");
+        e.host = "192.0.2.11".into();
+        if how == "window" {
+            ws.save_edited(e, false, None, window, cx);
+        } else {
+            let detail = crate::session_editor::Detail::Host;
+            ws.commit_detail("r1", detail, &e.host, false, window, cx)
+                .expect("saved");
+        }
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        host(&ws, "desk", cx).as_deref(),
+        Some("192.0.2.11"),
+        "saved"
+    );
+    ws.update(cx, |ws, cx| ws.rebind_open(cx));
+    view.update(cx, |v, cx| {
+        v.reconnect(cx);
+        assert_eq!(
+            v.host(),
+            "192.0.2.11",
+            "typed in the {how}: Reconnect goes there"
+        );
+    });
+}

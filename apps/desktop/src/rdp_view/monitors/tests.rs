@@ -375,3 +375,51 @@ fn a_handover_starts_the_wait_for_monitors_anew(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(windows(&rdp, cx).len(), 2);
 }
+
+/// A key goes down and up again in window `w`, as the system sends it.
+fn tap(key: &'static str, w: &mut VisualTestContext) {
+    let keystroke = Keystroke::parse(key).expect("a key");
+    w.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    w.run_until_parked();
+    w.simulate_event(gpui::KeyUpEvent { keystroke });
+    w.run_until_parked();
+}
+
+/// Enter gives the desktop the keyboard, on a monitor as in the tab. It was let go: the next Enter is the remote's.
+#[gpui::test]
+fn the_second_enter_on_a_monitor_is_sent(cx: &mut TestAppContext) {
+    cx.update(crate::held_key::HeldKeys::watch);
+    let mut got = Vec::new();
+    // Another key between the two is the control.
+    for between in [Some("left"), None] {
+        let (rdp, cx) = on_two(cx);
+        let first = windows(&rdp, cx)[0];
+        let mut first = of(first, cx);
+        first.update(|window, cx| {
+            window.activate_window();
+            window.focus(&rdp.focus_handle(cx), cx);
+        });
+        first.run_until_parked();
+        assert!(!with(&rdp, cx, |v, _| v.captured));
+        tap("enter", &mut first);
+        assert!(with(&rdp, cx, |v, _| v.captured), "by Enter");
+        if let Some(key) = between {
+            tap(key, &mut first);
+        }
+        sent(&rdp, cx);
+        tap("enter", &mut first);
+        let enter = |c: &String| c.contains("scancode: 28") && c.contains("down: true");
+        got.push((between, sent(&rdp, cx).iter().any(enter)));
+        with(&rdp, cx, |v, cx| v.leave_monitors(None, cx));
+        crate::held_key::HeldKeys::hands_off(cx);
+    }
+    assert_eq!(
+        got,
+        [(Some("left"), true), (None, true)],
+        "(key between, the second Enter was sent)"
+    );
+}

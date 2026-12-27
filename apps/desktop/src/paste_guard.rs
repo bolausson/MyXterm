@@ -499,8 +499,8 @@ mod tests {
         );
         assert_eq!(
             code.matches("self.paste_now(").count(),
-            3,
-            "send_paste, pasted, mirrored Enter"
+            4,
+            "send_paste, pasted, mirrored Enter, and a quick command's file (asked about in `send_to`)"
         );
         // At once or slowly (TERM-104): one place.
         assert_eq!(code.matches("session.paste(").count(), 0);

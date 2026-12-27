@@ -209,9 +209,14 @@ fn top_menus_child(cx: &mut TestAppContext) {
         let lines = crate::palette::group_lines(&rows);
         let mut above: Option<Bounds<Pixels>> = None;
         for (c, line) in rows.iter().zip(lines) {
-            let row = cx
-                .debug_bounds(sel(format!("menu-row-{}", c.id)))
-                .expect(c.id);
+            // The row of a submenu has a name of its own.
+            let id = match (c.side, *name) {
+                (None, _) => sel(format!("menu-row-{}", c.id)),
+                (_, crate::palette::SESSION) => "m-import",
+                (_, crate::palette::VIEW) => "m-theme",
+                _ => "m-groups",
+            };
+            let row = cx.debug_bounds(id).expect(c.id);
             assert_eq!(row.size.height, px(28.0), "{}", c.id);
             let drawn = cx.debug_bounds(sel(format!("menu-line-{}", c.id)));
             assert_eq!(drawn.is_some(), line, "{name}: {}", c.id);
@@ -220,7 +225,7 @@ fn top_menus_child(cx: &mut TestAppContext) {
                 assert!(if line { gap > px(1.0) } else { gap == px(0.0) }, "{gap}");
             }
             // The keys end at one edge in every row, well clear of the label.
-            if !c.shortcut.is_empty() {
+            if !c.shortcut.is_empty() && c.side.is_none() {
                 let keys = cx
                     .debug_bounds(sel(format!("menu-keys-{}", c.shortcut)))
                     .expect(c.shortcut);
@@ -249,7 +254,11 @@ fn system_checks_child(cx: &mut TestAppContext) {
     let (ws, cx) = open(cx, 0);
     let checked = |cx: &mut VisualTestContext| -> Vec<String> {
         let menus = cx.update(|_, cx| cx.get_menus()).unwrap_or_default();
-        (menus.iter().flat_map(|m| &m.items))
+        let within = |i| match i {
+            gpui::OwnedMenuItem::Submenu(m) => m.items,
+            i => vec![i],
+        };
+        (menus.into_iter().flat_map(|m| m.items).flat_map(within))
             .filter_map(|i| match i {
                 gpui::OwnedMenuItem::Action {
                     name,
@@ -277,14 +286,48 @@ fn system_checks_child(cx: &mut TestAppContext) {
         let mut own = ws.read_with(cx, |ws, cx| {
             let menus = crate::palette::MENUS.iter();
             menus
-                .flat_map(|m| crate::palette::menu_rows(m))
+                .flat_map(|m| {
+                    let rows = crate::palette::menu_rows(m).into_iter();
+                    let rows = rows.filter(|c| c.side.is_none());
+                    rows.chain(crate::palette::side_rows(m))
+                })
                 .filter(|c| ws.command_checked(MAIN_STRIP, c.id, cx))
-                .map(|c| c.label.to_string())
+                .map(|c| c.side.unwrap_or(c.label).to_string())
                 .collect::<Vec<_>>()
         });
         let mut bar = checked(cx);
         own.sort();
         bar.sort();
         assert_eq!(bar, own);
+    }
+}
+
+#[test]
+fn a_side_menu_shows_the_users_own_keys() {
+    in_profile(&format!("{CHILD}side_keys_child"));
+}
+
+#[gpui::test]
+#[ignore = "a child: run by the test above in a throw-away profile"]
+fn side_keys_child(cx: &mut TestAppContext) {
+    use crate::keybinds::{Edit, edit, label};
+    let (ws, cx) = open(cx, 0);
+    let menus = [
+        (crate::palette::VIEW, "theme-graphite"),
+        (crate::palette::SESSION, "import-putty"),
+        (crate::palette::PANE, "tab-group-right"),
+    ];
+    for (menu, id) in menus {
+        let key = crate::platform::key("ctrl-cmd-y", "ctrl-shift-y");
+        let chord = myxterm_keymap::Chord::parse(key).expect("a key");
+        let take = true;
+        edit(&Edit::Add { id, chord, take }).expect("a usable key");
+        let keys: &'static str = format!("menu-keys-{}", label(id)).leak();
+        let i = crate::palette::MENUS.iter().position(|m| *m == menu);
+        open_menu(&ws, MenuTarget::Menu(i.expect("a menu")), cx);
+        assert!(cx.debug_bounds(keys).is_none(), "{id}: not yet open");
+        ws.update(cx, |ws, cx| ws.open_side_menu(cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds(keys).is_some(), "{id}: {keys}");
     }
 }

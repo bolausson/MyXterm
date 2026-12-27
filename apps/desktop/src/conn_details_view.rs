@@ -8,7 +8,7 @@
 use super::*;
 use crate::conn_details::{self as words, Line};
 use crate::page_scroll::PageScroll;
-use gpui::{EventEmitter, WeakEntity};
+use gpui::EventEmitter;
 use myxterm_ssh::timeline::Attempt;
 
 const WIDTH: f32 = 720.0;
@@ -20,7 +20,6 @@ pub(super) struct OpenDetails {
     /// The window it is drawn in.
     pub(super) win: strips::WinId,
     pub(super) panel: Entity<Panel>,
-    view: WeakEntity<TerminalView>,
     _sub: Subscription,
 }
 
@@ -486,7 +485,6 @@ impl Workspace {
         self.conn_details = Some(OpenDetails {
             win,
             panel,
-            view: view.downgrade(),
             _sub: sub,
         });
         cx.notify();
@@ -496,11 +494,22 @@ impl Workspace {
         let Some(p) = self.conn_details.take() else {
             return;
         };
-        match p.view.upgrade() {
-            Some(v) => window.focus(&v.focus_handle(cx), cx),
-            None => self.refocus_active(window, cx),
+        if self.gives_keyboard_back(&p.panel.read(cx).focus, window, cx) {
+            self.refocus_active(window, cx);
         }
         cx.notify();
+    }
+
+    /// Whether a panel over the tabs that closes now gives the keyboard back: it still has it, or nothing else took it.
+    /// The click that closed it may have gone into another pane or a field.
+    pub(super) fn gives_keyboard_back(
+        &self,
+        panel: &FocusHandle,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        let root = self.root_focus(window);
+        panel.contains_focused(window, cx) || window.focused(cx).is_none_or(|h| h == root)
     }
 
     pub(super) fn conn_details_box(

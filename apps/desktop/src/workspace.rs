@@ -11,7 +11,9 @@ use crate::keys_view::KeysView;
 use crate::multi_input::{self, Broadcast, Guard, Member, Why};
 use crate::nettools_view::{NettoolsEvent, NettoolsView};
 use crate::run_on_view::RunOnView;
-use crate::session_editor::{EditorEvent, SessionEditor};
+use crate::select_text::page_text;
+use crate::session_editor::{EditorEvent, SessionEditor, Typed};
+use crate::session_icons::Glyph;
 use crate::splits::Splits;
 use crate::terminal_view::{Identity, Launch, PaneAction, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
@@ -74,6 +76,8 @@ mod pane_split;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "picture_tests.rs"]
 mod picture_tests;
+#[path = "quick_bar.rs"]
+pub(crate) mod quick_bar;
 #[path = "reach_view.rs"]
 mod reach_view;
 #[path = "removed_page.rs"]
@@ -81,12 +85,16 @@ mod removed_page;
 #[cfg(test)]
 #[path = "serving_ui_tests.rs"]
 mod serving_ui_tests;
+#[path = "session_details.rs"]
+mod session_details;
 #[path = "settings_nav.rs"]
 mod settings_nav;
 #[path = "settings_page.rs"]
 pub(crate) mod settings_page;
 #[path = "settings_restart.rs"]
 mod settings_restart;
+#[path = "side_handle.rs"]
+pub(crate) mod side_handle;
 #[path = "sidebar_history.rs"]
 mod sidebar_history;
 #[path = "sidebar_monitor.rs"]
@@ -102,12 +110,20 @@ pub(crate) use sidebar_tree::folders_n;
 #[path = "status_monitor.rs"]
 mod status_monitor;
 pub(crate) use drop_terminal::SWITCH as DROP_SWITCH;
+#[cfg(test)]
+#[path = "saved_login_tests.rs"]
+mod saved_login_tests;
 #[path = "strips.rs"]
 pub(crate) mod strips;
 #[path = "sync_page.rs"]
 mod sync_page;
 #[path = "sync_run.rs"]
 mod sync_run;
+#[cfg(test)]
+#[path = "tab_group_tests.rs"]
+mod tab_group_tests;
+#[path = "tab_group_view.rs"]
+pub(crate) mod tab_group_view;
 #[path = "tab_history.rs"]
 mod tab_history;
 #[path = "tab_menu_view.rs"]
@@ -485,6 +501,9 @@ struct TermTab {
     area: std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>,
     /// The "narrower than 80 columns" note was shown for this tab (UI_SPEC §1: warn once).
     narrow_warned: bool,
+    /// Whether the Files dock is there while a pane of this tab, on screen, signs in ([`Workspace::hold_dock`]). It
+    /// stays like that, whatever else says otherwise, until nobody signs in any more and the user acts.
+    held_dock: Option<bool>,
     /// The tmux window this tab shows (TERM-113): its panes are placed by tmux.
     tmux: Option<tmux_tabs::Shown>,
 }
@@ -522,6 +541,7 @@ impl TermTab {
             splits: Splits::default(),
             area: Default::default(),
             narrow_warned: false,
+            held_dock: None,
             tmux: None,
         };
         t.fit_splits();
@@ -759,11 +779,15 @@ enum MenuTarget {
 }
 
 /// The commands [`Workspace::command_checked`] can answer "on" for.
-const CHECKED_COMMANDS: [&str; 19] = [
+const CHECKED_COMMANDS: [&str; 24] = [
     "a-copy-mode",
     "a-lock-title",
     "a-watch",
     "a-sidebar",
+    "a-ssh-config",
+    "a-details",
+    "a-quick",
+    "a-send-text",
     "a-files",
     "a-files-auto",
     "a-history-panel",
@@ -777,6 +801,7 @@ const CHECKED_COMMANDS: [&str; 19] = [
     "a-log",
     "a-theme-system",
     "a-theme-dark",
+    "a-theme-graphite",
     "a-theme-light",
     "a-theme-hc",
 ];
@@ -841,7 +866,7 @@ impl ImportSource {
             ImportSource::SecureCrt => "SecureCRT",
             ImportSource::Xshell => "Xshell", // l10n: not-ui product name
             ImportSource::WindTerm => "WindTerm",
-            ImportSource::Csv => tr!("CSV table"),
+            ImportSource::Csv => tr!(ctx = "import source", "CSV table"),
             ImportSource::Other => tr!("another program"),
             ImportSource::Kitty => "KiTTY",
             ImportSource::SuperPutty => "SuperPuTTY",
@@ -864,7 +889,22 @@ struct ContextMenu {
     armed: Option<ProxyArm>,
     /// The window it is drawn in (Fable M6).
     win: strips::WinId,
+    /// The open side menu of its "Import from" or "Theme" row.
+    side: Option<SideMenu>,
 }
+
+/// The menu beside a menu's row. It stays open for a moment when the mouse is over another row: the way into it leads
+/// diagonally across them.
+#[derive(Clone, Default)]
+struct SideMenu {
+    /// Where it was drawn: a press there is not one outside the menu.
+    bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    /// Set while the mouse is over another row: it closes unless the mouse gets there first.
+    leaving: Option<std::time::Instant>,
+}
+
+/// How long a side menu waits for the mouse.
+const SIDE_MENU_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// A PROD "Open a SOCKS proxy" row pressed once (issue #335).
 #[derive(Clone, Copy, Debug)]
@@ -894,7 +934,11 @@ pub struct Workspace {
     arm_timer: Option<gpui::Task<()>>,
     /// Where the strip's "Include all PROD/ADMIN" control was last drawn (`None` when it isn't): a press there is its
     /// own, never "another press" that clears the arm it confirms.
-    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<Option<gpui::Hitbox>>>,
+    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<u64, gpui::Hitbox>>>,
+    /// The last click on a pane opened or closed the Files dock: what was under the pointer is elsewhere.
+    click_moved_dock: bool,
+    /// The pane under the last press was signing in then (the click may have answered its card since).
+    press_signing_in: bool,
     /// Tabs waiting for "close anyway?" because they hold live sessions, by key (TAB_MENU_R1 M1: resolved when the
     /// sheet is answered, so a tab opened or closed meanwhile never shifts the close onto another tab).
     pending_close: Option<Vec<u64>>,
@@ -1021,6 +1065,9 @@ pub struct Workspace {
     split_drag: Option<pane_split::SplitDrag>,
     /// A tab being dragged (issue #213: it can join the tab on screen).
     tab_drag: Option<tab_split_drag::TabDrag>,
+    /// The main window's tab groups (TERM-129, `tab_group_view.rs`), and the divider between two of them being dragged.
+    groups: crate::tab_groups::Groups,
+    group_drag: Option<crate::tab_groups::Divider>,
     menu: Option<ContextMenu>,
     /// The tab and strip menus own the keyboard while open (TAB_MENU_R1 M3): this is their focus, and
     /// `menu_return` is what had focus before, given back exactly on Esc, click-out or a row that stays here.
@@ -1028,6 +1075,10 @@ pub struct Workspace {
     menu_return: Option<FocusHandle>,
     /// Keyboard row of the tab / strip menu (Up/Down, Enter); `None` after a right-click until an arrow key.
     menu_cursor: Option<usize>,
+    /// The row of the open menu that has a side menu: the keyboard returns to it from there.
+    side_row: FocusHandle,
+    /// The first row of that side menu.
+    side_first: FocusHandle,
     /// Issue #391: which rows of the open pane menu do something, read when it opens (not per frame).
     pane_menu_on: [bool; PANE_MENU.len()],
     /// The tab menu shows its "Close other tabs" section (all others / left / right) instead of its rows.
@@ -1045,6 +1096,13 @@ pub struct Workspace {
         Entity<crate::password_change::PasswordSheet>,
         Option<FocusHandle>,
     )>,
+    /// The key step of an Xshell import, and the import waiting for it.
+    keys_sheet: Option<(
+        Entity<crate::import_keys::KeySheet>,
+        import_view::PendingImport,
+    )>,
+    /// The password step of an Xshell import, after its sessions were saved.
+    passwords_sheet: Option<Entity<crate::import_passwords::PasswordSheet>>,
     /// TERM-125: the Command history sheet, and what had focus before it.
     history_sheet: Option<(
         Entity<crate::cmd_history::HistorySheet>,
@@ -1163,8 +1221,21 @@ pub struct Workspace {
     monitor_prod: bool,
     /// Figures of the host in front in the status bar.
     monitor_bar: bool,
-    /// The sidebar's edge is being dragged: terminals keep their grid size until it ends.
-    sidebar_drag: bool,
+    /// The Files panel's width, set by the user (side_handle.rs).
+    files_width: Option<f32>,
+    /// The transfers of the Files panels and of the Commanders, as [`crate::transfers_pane`] keeps them.
+    transfers: [crate::transfers_pane::Kept; 2],
+    /// The handle of the session list or of a Files panel is being dragged: terminals keep their grid size until it ends.
+    side_drag: Option<side_handle::SideDrag>,
+    handles_at: side_handle::HandlesAt,
+    /// The session list or a Files panel closed in these windows since they drew last.
+    side_closed: Vec<strips::WinId>,
+    /// The arrow of a handle was pressed there, and the mouse hasn't gone far since.
+    arrow_press: Option<(side_handle::Panel, gpui::Point<gpui::Pixels>)>,
+    /// The open session window came from there: closed, the keyboard goes back to the list.
+    editor_from_details: bool,
+    /// Quick commands and the line that sends text (AUTO-001, AUTO-109).
+    quick: quick_bar::QuickBars,
     files_open: bool,
     /// "Open Files automatically" (files_auto).
     files_auto: bool,
@@ -1204,6 +1275,8 @@ pub struct Workspace {
     plus_session: Option<String>,
     /// Settings › Workspaces › Tab width (issue #358).
     tab_width: crate::app_settings::TabWidth,
+    /// "Session list": how high its rows are ([`Workspace::row_h`]).
+    session_list: crate::app_settings::SessionList,
     /// Settings > Workspaces: whose title the tabs show.
     title_from: myxterm_sessions::terminal::TabTitle,
     /// The one-time "running as administrator" note was shown (issue #360 M6).
@@ -1228,11 +1301,17 @@ pub struct Workspace {
     ctrl_page_tabs: bool,
     /// "Alt+1 to Alt+9 switch tabs" (issue #463), on by default.
     alt_digit_tabs: bool,
+    /// "Shift+arrow keys switch tabs and scroll".
+    shift_arrows: bool,
     /// "Confirm closing live sessions" (issue #227), on by default. Off: non-PROD live sessions close without the
     /// close sheet (see [`Self::close_asks`]).
     confirm_close: bool,
     /// A single click on an open session in the sidebar goes to its tab (issue #466).
     click_goes_to_tab: bool,
+    /// "Close the tab when you end the session", off by default.
+    close_on_exit: bool,
+    /// Settings: "Copy the line" for PowerShell was pressed.
+    pwsh_line_copied: bool,
     /// "Ctrl+C copies the selection" and "Ctrl+V pastes" (TERM-127), app-wide, both off by default.
     ctrl_c_copies: bool,
     ctrl_v_pastes: bool,
@@ -1303,6 +1382,7 @@ fn apply_theme(choice: crate::app_settings::ThemeChoice, window: &Window) {
         ThemeChoice::Dark => Theme::Dark,
         ThemeChoice::Light => Theme::Light,
         ThemeChoice::HighContrast => Theme::HighContrast,
+        ThemeChoice::Graphite => Theme::Graphite,
         ThemeChoice::System => match window.appearance() {
             gpui::WindowAppearance::Light | gpui::WindowAppearance::VibrantLight => Theme::Light,
             _ => Theme::Dark,
@@ -1386,6 +1466,23 @@ fn saved_password_of(e: &Entry) -> Option<crate::terminal_view::SavedPassword> {
             still: crate::place::still(e, &row.id),
         },
     )
+}
+
+/// Whom a password typed for session `e` is for: the user name and the server that a sign-in names. `by_ssh` is what
+/// system OpenSSH answers, which has ~/.ssh/config.
+fn signs_in_as(e: &Entry, by_ssh: Option<(String, String)>) -> (Option<String>, String) {
+    // The session's login so far gives its user name to a session without one, as in `target_of`.
+    let named = e.user.clone().or_else(|| {
+        let login = crate::vault_io::cached(e.credential.as_deref()?)?;
+        login.username
+    });
+    if let Some((user, host)) = by_ssh {
+        return (named.or(Some(user)), host);
+    }
+    // Without a name the built-in SSH engine signs in as the user of this computer.
+    let builtin = e.kind == Kind::Ssh && e.ssh.engine == myxterm_sessions::Engine::Builtin;
+    let me = || connect::local_user().filter(|_| builtin);
+    (named.or_else(me), e.host.trim().to_string())
 }
 
 /// Why a remembered password wasn't put under its session.
@@ -1526,6 +1623,8 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
 
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+        crate::select_text::init(cx);
+        crate::held_key::HeldKeys::watch(cx);
         let side_filter = cx.new(|cx| {
             TextInput::new(tr!("Filter this tree"), "", cx)
                 .bare()
@@ -1541,6 +1640,19 @@ impl Workspace {
         });
         let (settings, settings_notice) = crate::app_settings::load();
         crate::edit_copy::set_edit_with(&settings.files_edit_with);
+        let rows = |height: Option<u16>, folded| crate::transfers_pane::Kept {
+            height: height.map(f32::from),
+            folded,
+        };
+        let transfers = [
+            rows(settings.transfers_height, settings.transfers_folded),
+            rows(
+                settings.commander_transfers_height,
+                settings.commander_transfers_folded,
+            ),
+        ];
+        crate::transfers_pane::keep(crate::transfers_pane::Place::Dock, transfers[0], cx);
+        crate::transfers_pane::keep(crate::transfers_pane::Place::Commander, transfers[1], cx);
         crate::edit_copy::set_edit_rules(&settings.files_edit_rules);
         // Issue #337: a folder that no longer passes the check is kept as typed; downloads then say it is missing.
         crate::downloads::set_folder(&settings.download_folder);
@@ -1618,6 +1730,8 @@ impl Workspace {
             armed: None,
             arm_timer: None,
             mi_all_hitbox: Default::default(),
+            click_moved_dock: false,
+            press_signing_in: false,
             pending_close: None,
             sheet_win: strips::WinId::MAIN,
             pending_window: None,
@@ -1695,15 +1809,21 @@ impl Workspace {
             download_folder_input: None,
             split_drag: None,
             tab_drag: None,
+            groups: crate::tab_groups::Groups::default(),
+            group_drag: None,
             menu: None,
             menu_focus: cx.focus_handle(),
             menu_return: None,
             menu_cursor: None,
+            side_row: cx.focus_handle().tab_stop(true),
+            side_first: cx.focus_handle().tab_stop(true),
             pane_menu_on: [false; PANE_MENU.len()],
             menu_section: crate::tab_menu::Section::Main,
             menu_password: None,
             pw_sheet: None,
             moba_sheet: None,
+            keys_sheet: None,
+            passwords_sheet: None,
             history_sheet: None,
             banners_kept: Default::default(),
             sheet: None,
@@ -1784,7 +1904,14 @@ impl Workspace {
                 sidebar_history::Side::from_setting(&settings.side_panel),
                 cx,
             ),
-            sidebar_drag: false,
+            files_width: settings.files_width.map(f32::from),
+            transfers,
+            side_drag: None,
+            handles_at: Default::default(),
+            side_closed: Vec::new(),
+            arrow_press: None,
+            editor_from_details: false,
+            quick: quick_bar::QuickBars::new(&settings),
             files_open: false,
             files_auto: settings.files_auto_open,
             forward_owner: Default::default(),
@@ -1831,6 +1958,7 @@ impl Workspace {
             plus_opens: settings.plus_opens,
             plus_session: settings.plus_session.clone(),
             tab_width: settings.tab_width,
+            session_list: settings.session_list,
             title_from: settings.tab_title,
             elevated_note_shown: settings.elevated_note_shown,
             agents_enabled: settings.agents_enabled,
@@ -1853,6 +1981,10 @@ impl Workspace {
                 }
                 None
             },
+            shift_arrows: {
+                crate::terminal_view::set_shift_arrows(settings.shift_arrows);
+                settings.shift_arrows
+            },
             ctrl_page_tabs: {
                 crate::terminal_view::set_ctrl_page_tabs(settings.ctrl_page_switches_tabs);
                 settings.ctrl_page_switches_tabs
@@ -1863,6 +1995,8 @@ impl Workspace {
             },
             confirm_close: settings.confirm_close_live,
             click_goes_to_tab: settings.click_goes_to_tab,
+            close_on_exit: settings.close_tab_on_exit,
+            pwsh_line_copied: false,
             ctrl_c_copies: {
                 crate::terminal_view::set_ctrl_c_copies(settings.ctrl_c_copies);
                 settings.ctrl_c_copies
@@ -1907,6 +2041,13 @@ impl Workspace {
                 .changed(window, cx, |ws: &mut Workspace| &mut ws.geometry);
         });
         ws._subs.push(sub);
+        let sub = crate::transfers_pane::on_change(cx, |ws, cx| {
+            ws.transfers = crate::transfers_pane::all(cx);
+            ws.save_settings();
+            // Every Files panel and Commander has them.
+            cx.refresh_windows();
+        });
+        ws._subs.push(sub);
         // The update toast's time counts only while the window is active (minimised or in the background: paused).
         // A two-step multi-input include is cleared by any key press in this window, bound to an action or not:
         // keystroke observers run after the key was handled, whatever handled it (Fable A1 review M1).
@@ -1929,6 +2070,7 @@ impl Workspace {
             // Leaving the window (or sleep) ends a two-step include: the second press must follow the first.
             if !active {
                 ws.disarm(cx);
+                crate::held_key::HeldKeys::let_go(cx);
                 ws.keys_stop(cx);
             }
             // SFTP-006: coming back from the editor is when a save is noticed (no polling, no file watcher).
@@ -3495,7 +3637,19 @@ impl Workspace {
                     }
                     ws.refresh_members_of(view, cx);
                     ws.queue_event(window, cx);
-                    cx.notify()
+                    cx.notify();
+                    // Only the pane the user is in: an end in the background moves neither tabs nor the keyboard.
+                    if matches!(ev, TerminalEvent::Exited)
+                        && ws.close_on_exit
+                        && view.read(cx).ended_by_user()
+                        && view.read(cx).has_keyboard(window)
+                    {
+                        if ws.files_in_use(view, cx) {
+                            view.clone().update(cx, |v, cx| v.stays_open(cx));
+                        } else {
+                            ws.close_left(view, true, window, cx);
+                        }
+                    }
                 }
                 // The pane's Files panel subscribes to this itself (ensure_files), but a tmux tab's goes from pane to
                 // pane.
@@ -3507,7 +3661,11 @@ impl Workspace {
                         view.update(cx, |v, cx| v.upload_connection(fc, cx));
                     }
                 }
-                // The bar of an ended session, or a sign-in card: changed copies are asked about here as well.
+                // The bar of an ended pane closes it like the close shortcut; a sign-in card just gives up. Changed copies
+                // are asked about in both.
+                TerminalEvent::CloseRequested if view.read(cx).exited() => {
+                    ws.request_close_pane(view.clone(), window, cx)
+                }
                 TerminalEvent::CloseRequested => {
                     if !ws.edits_guard(edit_guard::GuardThen::Pane(view.clone()), window, cx) {
                         ws.close_pane_of(view, window, cx)
@@ -3537,6 +3695,14 @@ impl Workspace {
                     if let Some(id) = id {
                         ws.open_editor(Some(id), Vec::new(), window, cx);
                     }
+                }
+                TerminalEvent::LeftAfterEnd if view.read(cx).exited() => {
+                    ws.close_left(view, false, window, cx)
+                }
+                // From the card of a sign-in that failed, before its end has arrived here.
+                TerminalEvent::LeftAfterEnd => {
+                    crate::held_key::HeldKeys::closes(false, cx);
+                    ws.close_pane_of(view, window, cx)
                 }
                 TerminalEvent::ContextMenu { at, keyboard } => {
                     ws.follow_pane_focus(view, window, cx);
@@ -3658,10 +3824,19 @@ impl Workspace {
 
     /// The user acted on the active tab (came to it, moved to another pane of its split, switched the setting):
     /// the automatic Files rule is read for its focused pane now. Besides a pane's opening this is the only place
-    /// that writes it, so the dock never appears or disappears behind a running program (BUG-075).
+    /// that writes it, so the dock never appears or disappears behind a running program (BUG-075). Nor while a pane of the
+    /// tab signs in (see `files_auto.rs`).
     fn settle_dock(&mut self, s: usize, cx: &mut Context<Self>) {
-        self.tmux_files_to_front(self.active_of(s), cx);
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(s)) else {
+        let ti = self.active_of(s);
+        self.tmux_files_to_front(ti, cx);
+        if let Some(Tab::Terminal(t)) = self.tabs.get(ti)
+            && t.held_dock.is_some()
+            && t.panes.iter().any(|p| p.view.read(cx).signing_in(cx))
+        {
+            return;
+        }
+        self.release_dock(s);
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
             return;
         };
         let pane = t.pane();
@@ -3676,6 +3851,65 @@ impl Workspace {
         let ti = self.active_of(s);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
             t.pane_mut().auto_dock = decided;
+        }
+    }
+
+    /// The dock of strip `s` stays as it is on screen while a pane of its tab signs in. Called before anything can move it:
+    /// after every change, and before another pane gets the keyboard.
+    fn hold_dock(&mut self, s: usize, cx: &App) {
+        let ti = self.active_of(s);
+        let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
+            return;
+        };
+        if t.held_dock.is_none() && t.panes.iter().any(|p| p.view.read(cx).signing_in(cx)) {
+            let now = self.dock_visible(s, cx);
+            if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+                t.held_dock = Some(now);
+            }
+        }
+    }
+
+    pub(super) fn hold_docks(&mut self, cx: &App) {
+        for s in 0..self.strips.len() {
+            self.hold_dock(s, cx);
+        }
+    }
+
+    /// The dock of strip `s` is where the rule, the settings and the user's own choice say again.
+    pub(super) fn release_dock(&mut self, s: usize) {
+        let ti = self.active_of(s);
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
+            t.held_dock = None;
+        }
+    }
+
+    /// The same for every tab on screen: the setting itself was switched.
+    pub(super) fn release_docks(&mut self) {
+        for s in 0..self.strips.len() {
+            self.release_dock(s);
+        }
+    }
+
+    /// The first press of a double click opened or closed the Files dock, and something else may be under the pointer now
+    /// (another session, a file): the second one is for nothing.
+    fn drop_second_press(
+        &mut self,
+        ev: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.click_moved_dock |= crate::transfers_pane::take_moved(cx);
+        // The tab bars stay where they are: each of some quick clicks on "x" means the tab that is there now.
+        let win = self.strips[self.strip_in(window)].win;
+        let on_tab = self.tab_bounds.borrow().iter().any(|(key, b)| {
+            let here = |i| self.strips[self.strip_of(i)].win == win;
+            b.contains(&ev.position) && self.tab_index(*key).is_some_and(here)
+        });
+        if ev.click_count > 1 && self.click_moved_dock && !on_tab {
+            window.prevent_default();
+            cx.stop_propagation();
+        } else {
+            self.click_moved_dock = false;
         }
     }
 
@@ -3721,14 +3955,20 @@ impl Workspace {
             Some(Tab::Terminal(t)) => t.pane().files.as_ref().map(|f| f.read(cx).sftp()),
             _ => None,
         };
-        sftp.is_some_and(|sftp| {
-            crate::files_auto::ready_hint(
-                self.active_files_auto(s),
-                self.files_hidden,
-                self.dock_tab(s),
-                sftp,
-            )
-        })
+        // A dock that is held is there or not, whatever was decided for this pane.
+        let held = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Terminal(t)) => t.held_dock,
+            _ => None,
+        };
+        held != Some(true)
+            && sftp.is_some_and(|sftp| {
+                crate::files_auto::ready_hint(
+                    self.active_files_auto(s),
+                    self.files_hidden || held == Some(false),
+                    self.dock_tab(s),
+                    sftp,
+                )
+            })
     }
 
     /// "Open Files automatically": once this SSH pane's shell is up, its Files panel connects in the background
@@ -3770,16 +4010,24 @@ impl Workspace {
         }
     }
 
-    /// Whether the Files dock is shown for the active tab (files_auto::dock_open). While Files as root is on in any of
-    /// its panes it always is: the mark and End are in it (SFTP-101, R2 N3).
+    /// Whether the Files dock is shown for the active tab: as it is held while a pane signs in, else by the rule.
+    /// While Files as root is on in any of its panes it always is: the mark and End are in it (SFTP-101, R2 N3).
     fn dock_visible(&self, s: usize, cx: &App) -> bool {
-        self.root_in_front(s, cx)
-            || crate::files_auto::dock_open(
-                self.active_files_auto(s),
-                self.files_open,
-                self.files_hidden,
-                self.dock_tab(s),
-            )
+        let held = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Terminal(t)) => t.held_dock,
+            _ => None,
+        };
+        self.root_in_front(s, cx) || held.unwrap_or_else(|| self.dock_ruled(s))
+    }
+
+    /// Where the rule, the settings and the user's own choice want the Files dock (files_auto::dock_open).
+    fn dock_ruled(&self, s: usize) -> bool {
+        crate::files_auto::dock_open(
+            self.active_files_auto(s),
+            self.files_open,
+            self.files_hidden,
+            self.dock_tab(s),
+        )
     }
 
     /// Whether pane `p` is PROD: its saved session's environment as it is now.
@@ -4041,10 +4289,11 @@ impl Workspace {
             return false;
         }
         match self.armed.as_ref().map(|a| a.target) {
+            // The armed tab's own control: another tab group may show one, too (TERM-129).
             Some(multi_input::Target::AllGuarded) => self
-                .mi_all_hitbox
-                .borrow()
+                .armed
                 .as_ref()
+                .and_then(|a| Some(self.mi_all_hitbox.borrow().get(&a.tab)?.clone()))
                 .is_some_and(|h| h.is_hovered_at(ev.position, window)),
             Some(multi_input::Target::Pane(_)) => self
                 .armed_pane()
@@ -4272,7 +4521,9 @@ impl Workspace {
                 };
                 self.insert_pane(ti, at, pane, Some(layout), cx);
                 self.tabs_changed(cx);
+                let held = window.focused(cx);
                 window.focus(&focus, cx);
+                self.keep_sheet(true, held, window, cx);
                 cx.notify();
             }
             Err(e) => {
@@ -4283,10 +4534,11 @@ impl Workspace {
     }
 
     fn focus_pane(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.asks_in(window) {
+        if self.asks_in(window, cx) {
             return;
         }
         let s = self.strip_in(window);
+        self.hold_dock(s, cx);
         let ti = self.active_of(s);
         self.tmux_unzoom(ti, cx);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) {
@@ -4534,7 +4786,7 @@ impl Workspace {
                 Scope::Pane,
                 (0..self.tabs.len())
                     .flat_map(|i| panes(&i).iter())
-                    .filter(|p| &p.view == v)
+                    .filter(|p| &p.view == v && !p.view.read(cx).exited())
                     .map(|p| self.closing_pane(p, cx))
                     .collect(),
             ),
@@ -4569,17 +4821,17 @@ impl Workspace {
             let sheet = crate::close_sheet::quit_sheet(&live, runs, &self.quit_work(cx));
             return crate::close_sheet::with_leftovers(sheet, names, left);
         }
-        // Each kind once: `close_work` counts what rides on terminal tabs, `files_work_of` a files-only tab's own connection.
-        let files = if self.pending_pane.is_some() {
-            0
-        } else {
-            self.files_work_of(tabs, cx)
+        let pane = self.pending_pane.as_ref();
+        let tab = pane.and_then(|v| self.tab_of_view(v)).map(|i| vec![i]);
+        // Each kind once: `closing_work` counts what rides on terminal tabs, `files_work_of` a files-only tab's own
+        // connection.
+        let work = self.closing_work(tab.as_deref().unwrap_or(tabs), pane, cx);
+        let files = match pane {
+            Some(_) => 0,
+            None => self.files_work_of(tabs, cx),
         };
-        let sheet = crate::close_sheet::sheet_with_runs(&scope, &live, runs);
-        let sheet = crate::close_sheet::with_files_work(
-            crate::close_sheet::also(sheet, &self.close_work(tabs, cx)),
-            files,
-        );
+        let sheet = crate::close_sheet::sheet_with_work(&scope, &live, runs, &work);
+        let sheet = crate::close_sheet::with_files_work(sheet, files);
         crate::close_sheet::with_leftovers(sheet, names, left)
     }
 
@@ -4590,6 +4842,7 @@ impl Workspace {
         // Review M7: an unreviewed translation shows with its English original under it.
         let sheet = crate::close_sheet::shown(|| self.close_sheet_text(&tabs, cx));
         let prod = sheet.prod;
+        let say = |at: usize, text: String| crate::select_text::select_text("close", at, text);
         Some(
             div()
                 .absolute()
@@ -4649,7 +4902,12 @@ impl Workspace {
                                         ws.activate(ws.active_in(window), window, cx);
                                     }
                                 }
-                                _ => return,
+                                _ => {
+                                    let view = cx.entity_id();
+                                    if !crate::select_text::box_key(view, "close", ev, window, cx) {
+                                        return;
+                                    }
+                                }
                             }
                             cx.stop_propagation();
                         }))
@@ -4683,12 +4941,12 @@ impl Workspace {
                                 .when(sheet.admin > 0, |d| {
                                     d.child(admin_plate().debug_selector(|| "close-admin".into()))
                                 })
-                                .child(sheet.title.clone()),
+                                .child(say(0, sheet.title.clone())),
                         )
                         .child(
                             div()
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(sheet.body.clone()),
+                                .child(say(1, sheet.body.clone())),
                         )
                         // One line per remote target: its own environment plate, then the hop chain to `user@host`.
                         .when(!sheet.hosts.is_empty(), |d| {
@@ -4700,7 +4958,7 @@ impl Workspace {
                                 .flex()
                                 .flex_col()
                                 .gap_1();
-                            for h in &sheet.hosts {
+                            for (i, h) in sheet.hosts.iter().enumerate() {
                                 list = list.child(
                                     div()
                                         .flex_none()
@@ -4716,7 +4974,19 @@ impl Workspace {
                                                     d.child(env_plate(e, true))
                                                 }),
                                         )
-                                        .child(hop_chain(&h.address, h.jump.as_deref()))
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .font_family(theme::MONO_FONT)
+                                                .text_size(px(size::UI_SECONDARY))
+                                                .child(say(
+                                                    2 + i,
+                                                    hop_text(&h.address, h.jump.as_deref()),
+                                                )),
+                                        )
                                         .when(h.panes > 1, |d| {
                                             d.child(
                                                 div()
@@ -4749,7 +5019,7 @@ impl Workspace {
                             d.child(
                                 div()
                                     .text_color(c(color::TEXT_SECONDARY))
-                                    .child(sheet.tail.clone()),
+                                    .child(say(usize::MAX, sheet.tail.clone())),
                             )
                         })
                         .when_some(sheet.original.clone(), |d, o| {
@@ -5178,7 +5448,8 @@ impl Workspace {
                 // Dropping the pane ends its session (issue #342: a move takes the same path and keeps it).
                 drop(self.remove_pane(ti, pi, cx));
             }
-            if self.is_shown(ti) {
+            // A pane that goes in another tab group leaves the keyboard in this one (TERM-129).
+            if self.active_in(window) == ti {
                 self.activate(ti, window, cx);
             }
             // The closed pane may have been the one keeping its tab's place in the bulk-connect queue: no pane event
@@ -5213,8 +5484,23 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The key context of the root of strip `s`'s window: `Workspace`, plus [`crate::SPLIT_TAB`] while that tab is
+    /// split (only then are Alt+[ and Alt+] the app's, issue #463), plus [`crate::keybinds::SHIFT_ARROWS`] with "Shift+arrow keys
+    /// switch tabs and scroll" on; not while the session editor is open, where these keys belong to the form.
+    pub(super) fn key_context(&self, s: usize) -> gpui::KeyContext {
+        let mut keys = gpui::KeyContext::default();
+        keys.add("Workspace"); // l10n: not-ui key context name
+        if matches!(self.tabs.get(self.active_of(s)), Some(Tab::Terminal(t)) if t.panes.len() > 1) {
+            keys.add(crate::SPLIT_TAB);
+        }
+        if self.shift_arrows && self.editor.is_none() {
+            keys.add(crate::keybinds::SHIFT_ARROWS);
+        }
+        keys
+    }
+
     fn refocus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.keep_sheet(false, window, cx) {
+        if self.keep_sheet(false, window.focused(cx), window, cx) {
             return;
         }
         match self.tabs.get(self.active_in(window)) {
@@ -5232,10 +5518,84 @@ impl Workspace {
             Some(Tab::Vnc(v)) => window.focus(&v.focus_handle(cx), cx),
             #[cfg(feature = "agents")]
             Some(Tab::Agent(v)) => window.focus(&v.focus_handle(cx), cx),
-            Some(Tab::Web(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Web(v)) => window.focus(&v.read(cx).next_focus(cx), cx),
             Some(Tab::Cold(t)) => t.take_keyboard(window, cx),
             Some(Tab::Workspaces) => window.focus(&self.wsp.page_focus, cx),
             _ => window.focus(&self.root_focus(window), cx),
+        }
+    }
+
+    /// The box that is open over window `win`: the one drawn last.
+    fn open_box(&self, win: strips::WinId, cx: &App) -> Option<FocusHandle> {
+        let main = |h: Option<FocusHandle>| h.filter(|_| win == strips::WinId::MAIN);
+        let asks = self.tree.confirm.is_some();
+        #[cfg(feature = "agents")]
+        let review = self.agents.review.as_ref().map(|r| r.focus.clone());
+        #[cfg(not(feature = "agents"))]
+        let review: Option<FocusHandle> = None;
+        [
+            main(review),
+            self.sheet_focus_in(win, cx),
+            self.scheme_float_in(win).map(|p| p.focus_handle(cx)),
+            (self.conn_details.as_ref())
+                .filter(|p| p.win == win)
+                .map(|p| p.panel.focus_handle(cx)),
+            (self.teams.ask.as_ref())
+                .filter(|o| o.win == win)
+                .map(|o| o.sheet.focus_handle(cx)),
+            (self.containers.as_ref())
+                .filter(|p| p.win == win)
+                .map(|p| p.panel.focus_handle(cx)),
+            (self.paste_pick.as_ref())
+                .filter(|p| p.win == win)
+                .map(|p| p.picker.focus_handle(cx)),
+            (self.tmux_pick.as_ref())
+                .filter(|p| p.win == win)
+                .map(|p| p.picker.focus_handle(cx)),
+            main(
+                self.tree
+                    .icon_pick
+                    .as_ref()
+                    .map(|p| p.picker.focus_handle(cx)),
+            ),
+            main(self.tree.picker.as_ref().map(|p| p.input.focus_handle(cx))),
+            main(asks.then(|| self.tree.confirm_focus.clone())),
+            main(self.quick.sheet_focus(cx)),
+            main(self.wsp.sheet.as_ref().map(|s| s.keyboard(cx))),
+            self.snippet_sheet_in(win).map(|s| s.focus_handle(cx)),
+            self.history_sheet_in(win).map(|s| s.focus_handle(cx)),
+            main(self.keys_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(
+                self.passwords_sheet
+                    .as_ref()
+                    .filter(|s| !s.read(cx).hidden())
+                    .map(|s| s.focus_handle(cx)),
+            ),
+            main(self.moba_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(self.pw_sheet.as_ref().map(|s| s.0.focus_handle(cx))),
+            main(self.editor.as_ref().map(|s| s.focus_handle(cx))),
+        ]
+        .into_iter()
+        .flatten()
+        .next()
+    }
+
+    /// A box closed: the keyboard goes back to what had it, or to the tab in front if another one came there meanwhile.
+    fn focus_back(&mut self, to: Option<FocusHandle>, window: &mut Window, cx: &mut Context<Self>) {
+        // Never to a pane that isn't the marked one any more, nor to the window itself, behind a page that was left.
+        let front = self.active_in(window);
+        let pane_behind = |h: &FocusHandle| {
+            (self.tabs.iter().enumerate()).any(|(i, t)| {
+                let Tab::Terminal(t) = t else { return false };
+                let holds = |p: &Pane| p.view.focus_handle(cx).contains(h, window);
+                let at = t.panes.iter().position(holds);
+                at.is_some_and(|pi| (i, pi) != (front, t.focused))
+            })
+        };
+        let root = self.root_focus(window);
+        match to.filter(|h| h.is_rendered(window) && *h != root && !pane_behind(h)) {
+            Some(h) => window.focus(&h, cx),
+            None => self.refocus_active(window, cx),
         }
     }
 
@@ -5254,7 +5614,7 @@ impl Workspace {
                     | Tab::Workspaces
             )
         );
-        if !page || self.asks_in(window) {
+        if !page || self.asks_in(window, cx) {
             return;
         }
         // A click quicker than a frame: the button was never drawn with the keyboard, so what GPUI names is what lies
@@ -5272,9 +5632,27 @@ impl Workspace {
     fn root_focus(&self, window: &Window) -> FocusHandle {
         let s = self.strip_in(window);
         match &self.strips[s].focus {
-            Some(f) if s != MAIN_STRIP => f.clone(),
+            Some(f) if self.is_detached(s) => f.clone(),
             _ => self.focus.clone(),
         }
+    }
+
+    /// The pane that shows `view` comes to the front with its tab: a command was put there, and Enter is meant for it.
+    fn show_pane(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ti) = self.tab_of_view(view) else {
+            return;
+        };
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti)
+            && let Some(pi) = t.panes.iter().position(|p| &p.view == view)
+        {
+            t.focused = pi;
+        }
+        self.activate(ti, window, cx);
     }
 
     fn activate(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -5284,8 +5662,11 @@ impl Workspace {
         // Issue #342: a tab shown by another window is activated in that window, which comes forward when the user
         // acted in this one (the window in front). A window still opening shows it when it opens.
         let s = self.strip_of(i);
-        let here = self.strip_of_handle(window.window_handle());
-        if here.is_some_and(|h| h != s) || (here.is_none() && s != MAIN_STRIP) {
+        let there = self.strips[s].win;
+        let here = self
+            .strip_of_handle(window.window_handle())
+            .map(|h| self.strips[h].win);
+        if here.unwrap_or(strips::WinId::MAIN) != there {
             let raise = window.is_window_active();
             // TERM-101: the user asked for a tab of the hidden drop-down terminal.
             let hidden = self.strip_hidden(s);
@@ -5297,7 +5678,7 @@ impl Workspace {
                 return;
             }
             let key = self.tabs[i].key();
-            self.in_strip(self.strips[s].win, cx, move |ws, window, cx| {
+            self.in_strip(there, cx, move |ws, window, cx| {
                 if let Some(i) = ws.tab_index(key) {
                     ws.activate(i, window, cx);
                     if raise && hidden {
@@ -5309,6 +5690,7 @@ impl Workspace {
             });
             return;
         }
+        let held = window.focused(cx);
         // Switching tabs dismisses floating UI: otherwise the palette could stay on screen with keyboard focus
         // already on the new tab, so Esc no longer reached it (found in the phase A pass). Only this window's: a
         // palette or menu open in another window keeps that window's keyboard (issue #342, Fable M-2).
@@ -5319,15 +5701,28 @@ impl Workspace {
         if self.menu.as_ref().is_some_and(|m| m.win == here) {
             self.menu = None;
         }
+        self.quick.drop_menu(here);
         // The Add grant sheet belongs to the AI agents page: leaving the page closes it, so nothing typed can reach a
         // tab behind its scrim (step-3d-2 review S5). The page lives in the main window only (issue #342): a tab
         // switch in a detached window leaves it as it is.
+        // Another tab group coming to the front leaves the page, too (TERM-129): its scrim covers the whole window.
         #[cfg(feature = "agents")]
-        if s == MAIN_STRIP && !matches!(self.tabs[i], Tab::AgentsPage) {
+        if !self.is_detached(s) && !matches!(self.tabs[i], Tab::AgentsPage) {
             self.agents.page.draft = None;
         }
+        // A tab that comes on screen has its dock by the rule; one that is there may be held (`files_auto.rs`). After another
+        // tab closed, this one is the strip's active one already, but wasn't on screen.
+        let was_shown = self.is_shown(i) && self.strips[s].shown == self.tabs.get(i).map(Tab::key);
+        let dock = self.dock_visible(s, cx);
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(i)
+            && !was_shown
+        {
+            t.held_dock = None;
+        }
+        // The tab's group comes to the front with it (TERM-129).
+        let other_group = !self.is_detached(s) && self.groups.set_front(self.strips[s].group);
         // A two-step include armed in one tab never confirms in another (MULTI_HOST_SPLIT.md §2.4).
-        let moved = self.active_of(s) != i;
+        let moved = self.active_of(s) != i || other_group;
         if moved {
             self.disarm(cx);
         }
@@ -5335,6 +5730,7 @@ impl Workspace {
         // A session edited to PROD since this cold tab was restored: the card starts on its body, not Connect.
         self.refresh_cold_gate(i);
         let key = self.tabs[i].key();
+        self.strips[s].shown = Some(key);
         self.tab_mru.retain(|k| *k != key);
         self.tab_mru.insert(0, key);
         self.tab_mru.truncate(256);
@@ -5342,9 +5738,11 @@ impl Workspace {
         self.tab_nav = false;
         // Coming to a tab is when the Files dock follows what SFTP answered meanwhile (BUG-075).
         self.settle_dock(s, cx);
-        if self.dock_visible(s, cx) {
+        // Held open for another pane of the tab: no reason to try SFTP on one whose session has it switched off.
+        if self.dock_visible(s, cx) && self.dock_ruled(s) {
             self.ensure_files(s, cx);
         }
+        self.click_moved_dock |= was_shown && self.dock_visible(s, cx) != dock;
         match &self.tabs[i] {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
@@ -5372,16 +5770,28 @@ impl Workspace {
             Tab::Web(v) => {
                 // The page shown is the most recent (W14).
                 self.web_live.touch(v.entity_id().as_u64());
-                window.focus(&v.focus_handle(cx), cx)
+                window.focus(&v.read(cx).next_focus(cx), cx)
             }
             Tab::Updates => window.focus(&self.focus, cx),
             Tab::Workspaces => window.focus(&self.wsp.page_focus, cx),
             Tab::Cold(t) => t.take_keyboard(window, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
-        self.keep_sheet(moved, window, cx);
+        self.show_desktops(s, window, cx);
+        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
+        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
+            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
+        }
+        self.keep_sheet(moved, held, window, cx);
+        self.tabs_changed(cx);
+        cx.notify();
+    }
+
+    /// Remote desktops of strip `s` know whether they are the tab it shows.
+    fn show_desktops(&mut self, s: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let i = self.active_of(s);
         // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10). Only this
-        // window's: another window shows its own active tab.
+        // strip's: another one shows its own active tab.
         let range = self.strip_range(s);
         let rdp: Vec<(usize, Entity<crate::rdp_view::RdpView>)> = self
             .tabs
@@ -5410,12 +5820,6 @@ impl Workspace {
         for (j, v) in vnc {
             v.update(cx, |v, cx| v.set_visible(j == i, window, cx));
         }
-        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
-        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
-            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
-        }
-        self.tabs_changed(cx);
-        cx.notify();
     }
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
@@ -5837,6 +6241,11 @@ impl Workspace {
         // The window of a tmux tab goes on without it (TERM-113).
         let asks = |i: &usize| !self.tmux_closes_quietly(*i, cx);
         let tabs = &tabs.iter().copied().filter(asks).collect::<Vec<_>>();
+        // A transfer goes on after the shell has ended (system OpenSSH) or on a connection of its own.
+        let work = self.closing_work(tabs, None, cx);
+        if !work.is_empty() && (self.confirm_close || work.prod) {
+            return true;
+        }
         if !self.confirm_close {
             // "Confirm closing live sessions" off (issue #227): only a live PROD session, a running Run on hosts or
             // a files-only tab with transfers in progress still asks (UI_SPEC §5); other live sessions close at once.
@@ -5893,6 +6302,8 @@ impl Workspace {
             self.claim_sheet(window);
             self.menu = None;
             self.pending_disconnect = false;
+            self.pending_quit = false;
+            self.pending_pane = None;
             self.pending_close = Some(self.keys_of(&tabs));
             self.close_on_confirm = false;
             window.focus(&self.close_focus, cx);
@@ -5957,19 +6368,8 @@ impl Workspace {
     }
 
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(view) = self.pending_pane.take() {
-            self.close_pane_of(&view, window, cx);
-            return;
-        }
-        if std::mem::take(&mut self.pending_quit) {
-            self.backups.restart.go();
-            quit_app(cx);
-            return;
-        }
         tabs.sort_unstable();
         tabs.dedup();
-        // The window the close was asked in shows its next tab (a close covers one window's tabs).
-        let shown = self.strip_in(window);
         for &i in tabs.iter().rev() {
             if i < self.tabs.len() {
                 self.remember_closed_tab(i, cx);
@@ -5988,8 +6388,8 @@ impl Workspace {
             quit_app(cx);
             return;
         }
-        let next = self.active_of(shown);
-        self.activate(next, window, cx);
+        // The window the close was asked in shows its next tab (a close covers one window's tabs).
+        self.after_close(window, cx);
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -6029,7 +6429,8 @@ impl Workspace {
         }
         self.remember_closed_tab(i, cx);
         let s = self.strip_of(i);
-        let gone = self.remove_tab(i);
+        // A background tab that ends by itself leaves the shown one shown.
+        let gone = self.take_tab(i);
         self.forget_tab(gone.key());
         #[cfg(feature = "agents")]
         self.agents_tab_closed(&gone, cx);
@@ -6037,8 +6438,13 @@ impl Workspace {
             quit_app(cx); // last tab closed: quit, like closing the last window
             return;
         }
-        let next = self.active_of(s);
-        self.activate(next, window, cx);
+        if self.is_detached(s) {
+            let next = self.active_of(s);
+            self.activate(next, window, cx);
+        } else {
+            // A session that ended by itself in another tab group doesn't take the keyboard from this one.
+            self.after_close(window, cx);
+        }
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -7115,20 +7521,13 @@ impl Workspace {
         let list = self.tree_list(cx);
         let has_filter = !self.filter.is_empty();
         div()
+            .overflow_hidden()
             .w(px(self.sidebar_w(window)))
             .h_full()
             .flex_none()
             .flex()
             .flex_col()
             .bg(c(color::SURFACE))
-            .map(|d| {
-                if self.sidebar_right {
-                    d.border_l_1()
-                } else {
-                    d.border_r_1()
-                }
-            })
-            .border_color(c(color::SEPARATOR))
             .text_size(px(size::UI_TEXT))
             .child(
                 // Title row: same plane and height as the tab bar so the traffic lights sit on one strip.
@@ -7308,6 +7707,19 @@ impl Workspace {
         let base = range.start;
         let n_tabs = range.len();
         let active_tab = self.active_of(s);
+        // With tab groups: the one the keyboard goes to is marked, and only the one in the corner makes room for the
+        // window's own buttons (TERM-129).
+        let grouped = !self.is_detached(s) && self.has_groups();
+        let in_front = !grouped || s == self.front_strip();
+        let first_group = s == MAIN_STRIP || !grouped;
+        let group_no = self.strips[s].group;
+        // The window's own buttons are over the bar in its top left corner only.
+        let lead = if self.strip_in_corner(s, false) {
+            self.tab_bar_lead()
+        } else {
+            4.0
+        };
+        let range_of_bar = range.clone();
         // Refilled by the drawn pills' prepaint: a tab that moved into the overflow list has no position. Only this
         // window's pills: another window's are drawn by its own frame.
         {
@@ -7326,7 +7738,40 @@ impl Workspace {
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
-            .pl(px(self.tab_bar_lead()));
+            .pl(px(lead))
+            .when(grouped, |d| {
+                let place = (self.strips[s].win, group_no);
+                // A tab of another group dropped anywhere on this bar goes last here: a narrow bar has hardly an empty
+                // end. (On a tab it takes that tab's place, and the empty end takes this group's own tabs, too.)
+                let d = d
+                    .drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
+                        if range_of_bar.contains(&dragged.from) {
+                            style
+                        } else {
+                            style.bg(c(color::HOVER))
+                        }
+                    })
+                    .on_drop(
+                        cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                            let here = |s: &strips::Strip| (s.win, s.group) == place;
+                            if let Some(s) = ws.strips.iter().position(here)
+                                && ws.tab_index(d.key).is_some_and(|i| ws.strip_of(i) != s)
+                            {
+                                ws.drop_tab_on(d, s, None, window, cx);
+                            }
+                        }),
+                    );
+                d.relative().child(
+                    div()
+                        .debug_selector(move || format!("group-mark-{group_no}-{in_front}"))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(2.0))
+                        .when(in_front, |d| d.bg(c(color::ACCENT))),
+                )
+            });
         // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
         // tab and Hosts) and a trailing "N open" button that lists them all.
         let size = crate::tab_overflow::tab_size(self.tab_width);
@@ -7398,13 +7843,7 @@ impl Workspace {
         };
         let order: Vec<usize> = {
             use crate::tab_overflow as ov;
-            let side = if self.sidebar_open {
-                self.sidebar_w(window)
-            } else {
-                0.0
-            };
-            let avail = f32::from(window.viewport_size().width) - side;
-            let lead = self.tab_bar_lead();
+            let avail = self.strip_width(s, window);
             let home = self.tabs[range.clone()]
                 .iter()
                 .position(|t| matches!(t, Tab::Home));
@@ -7416,7 +7855,7 @@ impl Workspace {
                 } else {
                     0.0
                 }
-                + self.tab_bar_tail_w(window);
+                + self.tab_bar_tail_w(s, window);
             ov::plan(&mins, home, active_tab.saturating_sub(base), avail, fixed)
                 .unwrap_or_else(|| (0..n_tabs).collect())
                 .into_iter()
@@ -7457,7 +7896,9 @@ impl Workspace {
             // TERM-145: a long command that ended or a program that waits has a mark of its own, in the dot's place.
             let alert = self.tab_alert(tab).filter(|_| !active);
             let fresh = fresh || alert.is_some();
-            let look = crate::tab_look::pill(theme::theme(), active, fresh, exited, front);
+            // Only the tab of the group with the keyboard carries the accent.
+            let look =
+                crate::tab_look::pill(theme::theme(), active, fresh, exited, front && in_front);
             let custom = self.tab_names.get(&key).cloned();
             let cold = matches!(tab, Tab::Cold(_));
             // MCP-001 design 1.6: the agent tab's WAITING plate with the count, instead of the sign-in key.
@@ -7629,15 +8070,18 @@ impl Workspace {
                     .drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
                         if dragged.key == key {
                             style
-                        } else if dragged.from < i {
+                        } else if (base..i).contains(&dragged.from) {
                             style.border_r_2().border_color(c(color::ACCENT))
                         } else {
                             style.border_l_2().border_color(c(color::ACCENT))
                         }
                     })
                     .on_drop(cx.listener(
-                        move |ws, d: &tab_menu_view::DraggedTab, _, cx| {
-                            ws.drop_tab(d, i, cx);
+                        move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                            // The tab it was dropped on, wherever that is now.
+                            if let Some(i) = ws.tab_index(key) {
+                                ws.drop_tab_on(d, ws.strip_of(i), Some(i), window, cx);
+                            }
                         },
                     ))
                 })
@@ -7873,34 +8317,42 @@ impl Workspace {
         }
         let (plus_tip, plus_keys) = self.plus_tooltip();
         bar.child(
-            focusable_flat(div().id("new-tab").debug_selector(|| "new-tab".into()))
-                .flex_none()
-                .size(px(crate::tab_overflow::NEW_TAB_W))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(size::R_MD))
-                .cursor_pointer()
-                .hover(|s| s.bg(c(color::HOVER)))
-                .on_click(cx.listener(|ws, ev, window, cx| ws.plus_click(ev, window, cx)))
-                // Issue #356: the right click offers every way to open a tab, as the arrow does.
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
-                        cx.stop_propagation();
-                        ws.open_plus_menu(ev.position, false, window, cx);
-                    }),
-                )
-                // Says what it opens (the setting), never a guess.
-                .tooltip(crate::files_panel::tip(plus_tip, plus_keys))
-                .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
+            focusable_flat(div().id("new-tab").debug_selector(move || {
+                if first_group {
+                    "new-tab".into()
+                } else {
+                    format!("new-tab-{group_no}")
+                }
+            }))
+            .flex_none()
+            .size(px(crate::tab_overflow::NEW_TAB_W))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(size::R_MD))
+            .cursor_pointer()
+            .hover(|s| s.bg(c(color::HOVER)))
+            .on_click(cx.listener(|ws, ev, window, cx| ws.plus_click(ev, window, cx)))
+            // Issue #356: the right click offers every way to open a tab, as the arrow does.
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    ws.open_plus_menu(ev.position, false, window, cx);
+                }),
+            )
+            // Says what it opens (the setting), never a guess.
+            .tooltip(crate::files_panel::tip(plus_tip, plus_keys))
+            .child(icon("plus", 16.0, color::TEXT_SECONDARY)),
         )
         .children(self.plus_has_arrow().then(|| {
-            focusable_flat(
-                div()
-                    .id("new-tab-menu")
-                    .debug_selector(|| "new-tab-menu".into()),
-            )
+            focusable_flat(div().id("new-tab-menu").debug_selector(move || {
+                if first_group {
+                    "new-tab-menu".into()
+                } else {
+                    format!("new-tab-menu-{group_no}")
+                }
+            }))
             .flex_none()
             .w(px(crate::tab_overflow::PLUS_MENU_W))
             .h(px(28.0))
@@ -7917,7 +8369,7 @@ impl Workspace {
             ))
             .child(icon("chevron-down", 12.0, color::TEXT_TERTIARY))
         }))
-        .child(self.tab_bar_tail(window, cx))
+        .child(self.tab_bar_tail(s, window, cx))
         .children(self.new_window_target(s, cx))
     }
 
@@ -8027,8 +8479,10 @@ impl Workspace {
         match self.tabs.get(self.active_in(window)) {
             Some(Tab::Terminal(t)) => {
                 let v = t.pane().view.read(cx);
-                // The monitor knows the main window's tabs only.
-                if matches!(v.identity(), Identity::Ssh(_)) && self.strip_in(window) == MAIN_STRIP {
+                // The monitor knows the main window's tabs only: the one in front, in the marked tab group.
+                if matches!(v.identity(), Identity::Ssh(_))
+                    && !self.is_detached(self.strip_in(window))
+                {
                     door = Some(t.pane().view.entity_id());
                 }
                 let (cols, rows) = v.grid_size();
@@ -8066,7 +8520,7 @@ impl Workspace {
                         left = left.child(mono_cut(format!("{host}:{port}"))).child(
                             div()
                                 .text_color(c(color::WARN))
-                                .child(tr!("TELNET · unencrypted")),
+                                .child(page_text(STATUS_BAR, tr!("TELNET · unencrypted"))),
                         );
                     }
                     Identity::Mosh { label, .. } => {
@@ -8088,7 +8542,7 @@ impl Workspace {
                     div()
                         .font_family(theme::MONO_FONT)
                         .debug_selector(|| "status-size".into())
-                        .child(format!("{cols}×{rows}")),
+                        .child(page_text(STATUS_BAR, format!("{cols}×{rows}"))),
                 );
             }
             // DES-007 R2 D17: tool pages don't repeat the tab's name down here.
@@ -8120,7 +8574,9 @@ impl Workspace {
                     Some((n, of)) => tr!("Queued: {n} of {of}", n = n, of = of),
                     None => tr!(ctx = "tab title", "Not connected").into(),
                 };
-                left = left.child(mono_cut(self.cold_hosts(t))).child(state);
+                left = left
+                    .child(mono_cut(self.cold_hosts(t)))
+                    .child(page_text(STATUS_BAR, state));
             }
             Some(Tab::Home) => {
                 // DES-007 R2 S1: the selected host's identity, drawn like an identity strip.
@@ -8135,16 +8591,19 @@ impl Workspace {
                             left = left.child(env_plate(env, true));
                         }
                         left = left
-                            .child(div().text_color(c(color::TEXT)).child(e.name.clone()))
+                            .child(
+                                div()
+                                    .text_color(c(color::TEXT))
+                                    .child(page_text(STATUS_BAR, e.name.clone())),
+                            )
                             .child(hop_chain(&e.label(), e.jump.as_deref()));
                     }
                     None => {
                         let total = self.store.as_ref().map_or(0, |s| s.entries().len())
                             + self.imported.len();
-                        left = left.child(trn!(
-                            n = total,
-                            one = "{n} session",
-                            other = "{n} sessions"
+                        left = left.child(page_text(
+                            STATUS_BAR,
+                            trn!(n = total, one = "{n} session", other = "{n} sessions"),
                         ));
                     }
                 }
@@ -8177,7 +8636,7 @@ impl Workspace {
             .children(self.teams_indicator(cx))
             .children(update)
             .children(self.notices_button(cx))
-            .when(self.main_width(window, cx) >= 760.0, |d| {
+            .when(self.status_width(window, cx) >= 760.0, |d| {
                 // A selected host on Hosts: the keys for it, with "Connect to PROD" said out loud (R2 S1).
                 let sel = matches!(self.tabs.get(self.active_in(window)), Some(Tab::Home))
                     .then(|| {
@@ -8244,13 +8703,46 @@ impl Workspace {
 
     /// Width of the main column (window minus the sidebar and the Files dock).
     fn main_width(&self, window: &Window, cx: &App) -> f32 {
-        let vw = f32::from(window.viewport_size().width);
-        let side = if self.sidebar_open {
-            self.sidebar_w(window)
+        // The pages are in the first tab group (TERM-129): its part of that.
+        if self.has_groups() && !self.is_detached(self.strip_in(window)) {
+            let w = self.strip_width(MAIN_STRIP, window);
+            return w - self.dock_space(MAIN_STRIP, w, cx);
+        }
+        let s = self.strip_in(window);
+        let w = self.strip_width(s, window);
+        w - self.dock_space(s, w, cx)
+    }
+
+    /// What the status bar has for its hints: under several tab groups the whole width.
+    fn status_width(&self, window: &Window, cx: &App) -> f32 {
+        let s = self.strip_in(window);
+        if self.has_groups() && !self.is_detached(s) {
+            f32::from(window.viewport_size().width) - self.sidebar_space(window)
         } else {
-            0.0
+            self.main_width(window, cx)
+        }
+    }
+
+    /// What strip `s` of the main window shows under its tab bar: its active tab and the Files dock.
+    fn strip_body(
+        &mut self,
+        s: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
+            Some(Tab::Settings) => Some(self.settings_page(window, cx)),
+            Some(Tab::Updates) => Some(self.updates_page(cx)),
+            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
+            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
+            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
+            #[cfg(feature = "agents")]
+            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
+            Some(t) => t.view().map(|v| v.into_any_element()),
+            None => None,
         };
-        vw - side - crate::files_auto::dock_width(vw, self.dock_visible(self.strip_in(window), cx))
+        self.with_dock(s, content, window, cx).into_any_element()
     }
 }
 
@@ -8264,7 +8756,7 @@ impl Workspace {
     ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
         cx.listener(move |ws, a: &A, window, cx| {
             let win = ws.strips[ws.strip_in(window)].win;
-            if !ws.asks_in(window) && ws.palette.as_ref().is_none_or(|p| p.win != win) {
+            if !ws.asks_in(window, cx) && ws.palette.as_ref().is_none_or(|p| p.win != win) {
                 run(ws, a, window, cx)
             }
         })
@@ -8275,6 +8767,10 @@ impl Workspace {
     fn bind_actions(root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         // The first listener: a key repeat it holds back reaches nothing below (BUG-241).
         Self::follow_tab_drag(crate::held_key::guard(root), cx)
+            // Before anything else hears of it.
+            .capture_any_mouse_down(cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                ws.drop_second_press(ev, window, cx)
+            }))
             // Escape cancels a tree drag wherever focus is; nothing changes (R1 §2.2).
             .capture_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
                 // Any key press clears a two-step multi-input include, including keys a terminal takes and stops
@@ -8368,6 +8864,37 @@ impl Workspace {
             }))
             .on_action(Self::unasked(cx, |ws, _: &PrevPane, window, cx| {
                 ws.focus_pane(-1, window, cx)
+            }))
+            // TERM-129: tab groups. A new one starts with a new tab; a tab goes to another one from its menu.
+            .on_action(Self::unasked(cx, |ws, _: &NewGroupRight, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Right, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewGroupLeft, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Left, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewGroupAbove, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Above, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewGroupBelow, window, cx| {
+                ws.new_group(crate::tab_groups::Side::Below, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NextTabGroup, window, cx| {
+                ws.step_group(false, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &PrevTabGroup, window, cx| {
+                ws.step_group(true, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &GroupsSideBySide, window, cx| {
+                ws.arrange_groups(crate::tab_groups::Axis::Cols, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &GroupsStacked, window, cx| {
+                ws.arrange_groups(crate::tab_groups::Axis::Rows, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &EqualTabGroups, window, cx| {
+                ws.equal_groups(window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &CloseTabGroup, window, cx| {
+                ws.close_group(window, cx)
             }))
             .on_action(Self::unasked(cx, |ws, _: &CycleLayout, window, cx| {
                 ws.cycle_layout(ws.strip_in(window), cx)
@@ -8527,6 +9054,9 @@ impl Workspace {
             }))
             .on_action(cx.listener(|ws, _: &ThemeDark, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::Dark, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ThemeGraphite, window, cx| {
+                ws.set_theme_choice(crate::app_settings::ThemeChoice::Graphite, window, cx)
             }))
             .on_action(cx.listener(|ws, _: &ThemeLight, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::Light, window, cx)
@@ -8706,10 +9236,19 @@ impl Workspace {
             // Issue #337: the window's own full screen (macOS: its own Space). The layout follows the new size.
             .on_action(cx.listener(|_, _: &ToggleFullScreen, window, _| window.toggle_fullscreen()))
             .on_action(Self::unasked(cx, |ws, _: &ToggleSidebar, _, cx| {
-                ws.sidebar_open = !ws.sidebar_open;
-                // Issue #212 item 6: the next start opens the same way.
-                ws.save_settings();
-                cx.notify();
+                ws.toggle_sidebar(cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &ToggleSshConfigHosts, _, cx| {
+                ws.toggle_ssh_config(cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &FoldLocal, _, cx| {
+                ws.fold_group(crate::session_tree::Group::Local, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &FoldFavorites, _, cx| {
+                ws.fold_group(crate::session_tree::Group::Favorites, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &FoldSshConfig, _, cx| {
+                ws.fold_group(crate::session_tree::Group::SshConfig, cx)
             }))
             .on_action(Self::unasked(cx, |ws, _: &WidenSidebar, window, cx| {
                 ws.step_sidebar(sidebar_size::STEP, window, cx)
@@ -8725,9 +9264,40 @@ impl Workspace {
             .on_action(Self::unasked(cx, |ws, _: &NarrowSidebar, window, cx| {
                 ws.step_sidebar(-sidebar_size::STEP, window, cx)
             }))
+            .on_action(Self::unasked(cx, |ws, _: &ToggleSessionDetails, _, cx| {
+                ws.toggle_session_details(cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &ToggleQuickCommands, _, cx| {
+                ws.toggle_quick_commands(cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &ToggleSendText, window, cx| {
+                ws.toggle_send_text(window, cx)
+            }))
             .on_action(Self::unasked(cx, |ws, _: &ToggleFiles, window, cx| {
                 ws.toggle_files(ws.strip_in(window), cx)
             }))
+            .on_action(Self::unasked(cx, |ws, _: &WidenFiles, window, cx| {
+                ws.step_files(sidebar_size::STEP, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NarrowFiles, window, cx| {
+                ws.step_files(-sidebar_size::STEP, window, cx)
+            }))
+            .on_action(Self::unasked(
+                cx,
+                |ws, _: &crate::TallerTransfers, window, cx| {
+                    ws.change_transfers(Some(crate::transfers_pane::STEP), window, cx)
+                },
+            ))
+            .on_action(Self::unasked(
+                cx,
+                |ws, _: &crate::ShorterTransfers, window, cx| {
+                    ws.change_transfers(Some(-crate::transfers_pane::STEP), window, cx)
+                },
+            ))
+            .on_action(Self::unasked(
+                cx,
+                |ws, _: &crate::FoldTransfers, window, cx| ws.change_transfers(None, window, cx),
+            ))
             .on_action(Self::unasked(
                 cx,
                 |ws, _: &crate::FilesAsRoot, window, cx| ws.files_as_root(ws.strip_in(window), cx),
@@ -8747,6 +9317,7 @@ impl Workspace {
                     // Switched on: the dock follows SFTP again, whatever it was closed by hand before.
                     ws.files_hidden = false;
                 }
+                ws.release_docks();
                 ws.settle_dock(ws.strip_in(window), cx);
                 ws.save_settings();
                 cx.notify();
@@ -8857,17 +9428,6 @@ impl Workspace {
     }
 }
 
-/// A window's root key context: `Workspace`, plus [`crate::SPLIT_TAB`] while the tab it shows is split (only then are
-/// Alt+[ and Alt+] the app's, issue #463).
-fn workspace_key_context(shown: Option<&Tab>) -> gpui::KeyContext {
-    let mut kc = gpui::KeyContext::default();
-    kc.add("Workspace"); // l10n: not-ui key context name
-    if matches!(shown, Some(Tab::Terminal(t)) if t.panes.len() > 1) {
-        kc.add(crate::SPLIT_TAB);
-    }
-    kc
-}
-
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Issue #342: a detached window draws its own strip; a window that draws none (being closed) draws nothing.
@@ -8876,7 +9436,7 @@ impl Render for Workspace {
         let here = window.window_handle();
         if here != self.main {
             return match self.strip_of_handle(here) {
-                Some(s) if s != MAIN_STRIP => self.render_detached(s, window, cx),
+                Some(s) if self.is_detached(s) => self.render_detached(s, window, cx),
                 _ => div().into_any_element(),
             };
         }
@@ -8895,12 +9455,15 @@ impl Render for Workspace {
             self.settle_split_drag(cx);
         }
         self.settle_tab_drag(cx);
-        if self.sidebar_drag && !cx.has_active_drag() {
-            self.settle_sidebar_drag(cx);
+        self.end_lost_side_drag(cx);
+        self.keyboard_leaves_side(strips::WinId::MAIN, cx);
+        if self.group_drag.is_some() && !cx.has_active_drag() {
+            self.settle_group_drag(cx);
         }
+        self.watch_groups(window, cx);
         self.settle_name_field(window, cx);
         self.updates_after_first_frame(cx);
-        self.sync_menu_checks(MAIN_STRIP, window, cx);
+        self.sync_menu_checks(self.front_strip(), window, cx);
         // Checks decided elsewhere (Settings, the Updates page): the "checks are on" toast has nothing left to say.
         if !self.upd.strip {
             self.toasts.retain(|t| !t.disclosure);
@@ -8922,24 +9485,17 @@ impl Render for Workspace {
         }
         self.sync_monitor(window, cx);
         let strip = self.strip_in(window);
-        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(strip)) {
-            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
-            Some(Tab::Settings) => Some(self.settings_page(window, cx)),
-            Some(Tab::Updates) => Some(self.updates_page(cx)),
-            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
-            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
-            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
-            #[cfg(feature = "agents")]
-            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
-            Some(t) => t.view().map(|v| v.into_any_element()),
-            None => None,
-        };
+        // One tab group is drawn as the window always was; several have a tab bar each (TERM-129).
+        let grouped = self.has_groups();
+        let groups = grouped.then(|| self.groups_view(window, cx));
+        let single = (!grouped).then(|| self.strip_body(strip, window, cx));
         let bar = self
             .bar_pinned
             .then(|| self.command_bar(false, window, cx).into_any_element());
         let peek = (!self.bar_pinned && self.bar_peek)
             .then(|| self.command_bar(true, window, cx).into_any_element());
-        let edges = self.csd_resize_edges(window);
+        let edges = self.csd_resize_edges(strips::WinId::MAIN, window);
+        let bottom = self.quick_rows(strip, window, cx);
         // Every overlay drawn above the tab content this frame, in drawing order: one list is both what is drawn and
         // what an agent card counts as covering it (MCP-001 3c recheck, review S3), so a new sheet can't be drawn
         // without being counted. The peeking command bar is an overlay too. Issue #342: only this (the main)
@@ -8958,6 +9514,17 @@ impl Render for Workspace {
                 .map(|s| s.0.clone().into_any_element()),
         );
         overlays.extend(
+            self.keys_sheet
+                .as_ref()
+                .map(|s| s.0.clone().into_any_element()),
+        );
+        overlays.extend(
+            self.passwords_sheet
+                .clone()
+                .filter(|s| !s.read(cx).hidden())
+                .map(IntoElement::into_any_element),
+        );
+        overlays.extend(
             self.history_sheet_in(main)
                 .map(IntoElement::into_any_element),
         );
@@ -8974,8 +9541,11 @@ impl Render for Workspace {
                 .map(IntoElement::into_any_element),
         );
         overlays.extend(self.updates_sheet(cx).map(IntoElement::into_any_element));
-        overlays.extend(self.tree_confirm_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.name_sheet_box(cx).map(IntoElement::into_any_element));
+        overlays.extend(self.quick_sheet(cx));
+        // Above them: a question can come from another window while one of them is open.
+        overlays.extend(self.tree_confirm_box(cx).map(IntoElement::into_any_element));
+        overlays.extend(self.bar_menu_box(strips::WinId::MAIN, window, cx));
         overlays.extend(self.move_picker_box(cx).map(IntoElement::into_any_element));
         overlays.extend(self.icon_picker_box().map(IntoElement::into_any_element));
         overlays.extend(
@@ -9002,6 +9572,7 @@ impl Render for Workspace {
             self.scheme_float_box(main, window)
                 .map(IntoElement::into_any_element),
         );
+        overlays.extend(crate::select_text::menu_box(Some(&self.focus), window, cx));
         if self.palette.as_ref().is_none_or(|p| p.win == main) {
             overlays.extend(
                 self.palette_box(window, cx)
@@ -9033,7 +9604,8 @@ impl Render for Workspace {
             // Inherited by every text below: no ligatures anywhere (hosts, ports and commands are facts).
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
-            .key_context(workspace_key_context(self.tabs.get(self.active_in(window))));
+            .capture_key_up(|_, _, cx| crate::select_text::key_up(cx))
+            .key_context(self.key_context(self.strip_in(window)));
         Self::bind_actions(root, cx)
             .children(bar)
             .child(
@@ -9044,15 +9616,18 @@ impl Render for Workspace {
                     .min_h_0()
                     .flex()
                     .when(self.sidebar_right, |d| d.flex_row_reverse())
-                    .map(|d| self.sidebar_drag_area(d, cx))
-                    .when(self.sidebar_open, |d| d.child(self.sidebar(window, cx)))
+                    .map(|d| Self::follow_handle(d, side_handle::Panel::Sessions, cx))
+                    .when(self.sidebar_drawn(), |d| d.child(self.sidebar(window, cx)))
+                    .when(self.sidebar_drawn(), |d| {
+                        d.child(self.side_handle(side_handle::Panel::Sessions, true, cx))
+                    })
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .flex()
                             .flex_col()
-                            .child(self.tab_bar(strip, window, cx))
+                            .when(!grouped, |d| d.child(self.tab_bar(strip, window, cx)))
                             .when_some(self.data_notice.clone(), |d, b| {
                                 d.child(self.banner_bar(b, true, cx))
                             })
@@ -9064,29 +9639,14 @@ impl Render for Workspace {
                             })
                             .children(self.rescue_bar(cx))
                             .children(self.restore_bar(cx))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_h_0()
-                                    .flex()
-                                    .child(div().flex_1().min_w_0().children(content))
-                                    .when(self.dock_visible(strip, cx), |d| {
-                                        d.child(
-                                            div()
-                                                .w(px(380.0))
-                                                .max_w(gpui::relative(0.45))
-                                                .flex_none()
-                                                .border_l_1()
-                                                .border_color(c(color::SEPARATOR))
-                                                .child(self.files_dock(strip, cx)),
-                                        )
-                                    }),
-                            )
+                            .children(single)
+                            .children(groups)
+                            .children(bottom)
                             .child(self.status_bar(window, cx)),
                     )
-                    // Last, so its zone is above the tree and the terminal.
-                    .when(self.sidebar_open, |d| {
-                        d.child(self.sidebar_edge(window, cx))
+                    // Over the content.
+                    .when(!self.sidebar_drawn(), |d| {
+                        d.child(self.side_handle(side_handle::Panel::Sessions, false, cx))
                     }),
             )
             .children(peek)
@@ -9241,6 +9801,14 @@ pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
         "lab" | "dev" | "test" => (color::LAB, Pattern::Dotted),
         _ => (color::TEXT_TERTIARY, Pattern::Dotted),
     })
+}
+
+/// The way to a host in one line of text: `bastion > ops@db1`, as [`hop_chain`] draws it.
+fn hop_text(label: &str, jump: Option<&str>) -> String {
+    let hops = jump.into_iter().flat_map(|j| j.split(',')).map(str::trim);
+    let mut way: Vec<&str> = hops.filter(|h| !h.is_empty()).collect();
+    way.push(label);
+    way.join(" > ")
 }
 
 /// One drawing of "how you get there" (DES-007 R2 S2): jump hosts, then `user@host`, mono 12 — `user@` tertiary,
@@ -9606,10 +10174,14 @@ fn paged_offset(offset: f32, max: f32, page: f32, down: bool) -> f32 {
 /// Below this many hosts the Hosts page shows no "Recent" group (it would repeat cards already visible).
 const RECENT_SHORTCUT_MIN: usize = 8;
 
+/// The status bar's texts that can be selected.
+const STATUS_BAR: &str = "status-bar";
+
 /// A fact in the status bar (address, shell, port, size): mono, secondary. Prose stays in the UI font (R2 D17).
 /// A [`mono_fact`] that is cut with an ellipsis when its row is narrow (the status bar's host, B45).
+#[track_caller]
 fn mono_cut(text: impl Into<gpui::SharedString>) -> gpui::Div {
-    mono_fact(text)
+    mono_fact(page_text(STATUS_BAR, text))
         .debug_selector(|| "status-host".into())
         .min_w_0()
         .overflow_hidden()
@@ -9617,11 +10189,11 @@ fn mono_cut(text: impl Into<gpui::SharedString>) -> gpui::Div {
         .text_ellipsis()
 }
 
-fn mono_fact(text: impl Into<gpui::SharedString>) -> gpui::Div {
+fn mono_fact(text: impl IntoElement) -> gpui::Div {
     div()
         .font_family(theme::MONO_FONT)
         .text_color(c(color::TEXT_SECONDARY))
-        .child(text.into())
+        .child(text)
 }
 
 pub(crate) fn keycap(k: &'static str) -> gpui::Div {
@@ -9866,13 +10438,8 @@ impl Workspace {
         let light = theme::theme() == theme::Theme::Light;
         let entry = e.clone();
         let edge = card_edge(e.environment.as_deref());
-        let (own_icon, own_mark) = match e.look.session_icon() {
-            Some(i) => (
-                Some(crate::session_icons::session_asset(i)),
-                crate::session_icons::protocol_mark(e.kind),
-            ),
-            None => (None, None),
-        };
+        let own_icon = crate::session_icons::chosen_glyph(e);
+        let own_mark = own_icon.and_then(|_| crate::session_icons::protocol_mark(e.kind));
         focusable(div().id(("host-card", key)))
             .debug_selector(move || format!("host-card-{key}"))
             .w(px(width))
@@ -9962,7 +10529,7 @@ impl Workspace {
                             .gap_2()
                             // Issue #343 (B-S14): a session with its own icon shows it, and keeps its protocol.
                             .when_some(own_icon, |d, glyph| {
-                                d.child(icon(glyph, 16.0, color::TEXT_TERTIARY))
+                                d.child(glyph.draw(16.0, color::TEXT_TERTIARY))
                             })
                             .child(
                                 div()
@@ -10806,7 +11373,7 @@ impl Workspace {
                             .overflow_hidden()
                             // Every list row has its glyph (R1 §3.3: a column with holes reads as missing data): the
                             // session's own icon, with its protocol kept beside the name (issue #343, B-M1, B-S14).
-                            .child(icon(glyph, 16.0, color::TEXT_TERTIARY))
+                            .child(glyph.draw(16.0, color::TEXT_TERTIARY))
                             .child(
                                 div()
                                     .min_w_0()
@@ -10875,6 +11442,23 @@ impl Workspace {
             });
             return;
         }
+        // A question about the open form is answered first.
+        if self.editor.is_some() && self.tree.confirm.is_some() {
+            return;
+        }
+        // What was typed in the open form is not thrown away for another one: it gets the keyboard.
+        if let Some(ed) = self.editor.clone().filter(|ed| ed.read(cx).touched(cx)) {
+            self.menu = None;
+            window.activate_window();
+            let at = ed.focus_handle(cx);
+            if !at.contains_focused(window, cx) {
+                window.focus(&at, cx);
+            }
+            return cx.notify();
+        }
+        // An open field is saved first: the window shows, and would write back, what is saved.
+        self.commit_edit(true, window, cx);
+        self.editor_from_details = false;
         self.menu = None;
         if !self.may_edit(cx) {
             return;
@@ -10892,6 +11476,10 @@ impl Workspace {
         if let Some(id) = &id {
             self.sync_looked(myxterm_sync::item::What::Session, id, cx);
         }
+        let folder = match id.is_none() && folder.is_empty() {
+            true => self.highlighted_folder(),
+            false => folder,
+        };
         self.edit(entry, folder, window, cx);
     }
 
@@ -10948,19 +11536,32 @@ impl Workspace {
         let log_settings = self.log_settings.clone();
         let vnc_tab_possible = self.vnc_client == crate::app_settings::VncClient::Builtin
             && myxterm_vnc::engine_path().is_some();
+        let rdp_as_set = Entry {
+            kind: Kind::Rdp,
+            ..Entry::default()
+        };
+        let rdp_tab = self.rdp_in_tab(&rdp_as_set) != RdpOpen::SystemClient;
         let consent = self.forward_consent.clone();
         let agents_on = self.agents_enabled;
         let update_checks = self.upd.checks_by_itself();
         let team_notes = entry.as_ref().and_then(|e| self.team_notes_text(e));
         let editor = cx.new(|cx| {
-            let creds = crate::credentials_view::labels();
+            let proxy = |e: &Entry| e.ssh.proxy.as_ref()?.credential.clone();
+            let used = [
+                entry.as_ref().and_then(|e| e.credential.clone()),
+                entry.as_ref().and_then(proxy),
+            ];
+            let used: Vec<&str> = used.iter().flatten().map(String::as_str).collect();
+            let creds = crate::credentials_view::login_labels(&used);
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
             ed.set_key_passphrases(crate::credentials_view::key_passphrases());
             ed.set_tunnel_hosts(ssh_hosts, cx);
             ed.set_app_log(log_settings);
             ed.set_vnc_tab_possible(vnc_tab_possible);
+            ed.set_rdp_tab(rdp_tab);
             ed.set_agent_notes_allowed(cfg!(feature = "agents") && agents_on);
             ed.set_forward_consent(&consent);
+            ed.read_chosen_logins(cx);
             ed.set_update_checks(update_checks);
             if let Some((text, changed)) = team_notes {
                 ed.set_team_notes(text, changed);
@@ -10968,50 +11569,40 @@ impl Workspace {
             if entry.as_ref().is_some_and(|e| e.id.is_empty()) {
                 ed.mark_new();
             }
+            ed.mark_opened(cx);
             ed
         });
         let sub = self.hub_subscribe(
             &editor,
             cx,
-            |ws, _, ev: &EditorEvent, window, cx| match ev {
+            |ws, ed, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
                 EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
-                    let entry = (**entry).clone();
-                    let Some(store) = ws.store.as_mut() else {
-                        return;
-                    };
-                    let result = if entry.id.is_empty() {
-                        store.add(entry.clone())
-                    } else {
-                        store.update(entry.clone()).map(|_| entry.id.clone())
-                    };
-                    match result {
-                        Ok(id) => {
-                            ws.sync_unbind(&id);
-                            // Issue #335: network listeners ticked in the editor are allowed on this machine only.
-                            if ws.forward_consent.set_session(&id, &entry.ssh.forwards)
-                                && let Err(e) = ws.forward_consent.save()
-                            {
-                                ws.banner = Some(tr!(
-                                    "Couldn't record the network forwards on this computer: {e}",
-                                    e = e
-                                ));
-                            }
-                            ws.selected = Some(id.clone());
-                            if entry.credential.is_some() {
-                                // "used by N sessions" on the sign-in cards stays right.
-                                ws.credential_usage();
-                            }
-                            ws.close_editor(window, cx);
-                            if *connect && let Some(e) = ws.entry_by_id(&id).cloned() {
-                                ws.open_entry(&e, false, window, cx);
-                            }
+                    let mut entry = (**entry).clone();
+                    // It can have got one since the form was opened, from an import or a store that took its time.
+                    let mut left = None;
+                    if ed.read(cx).login_untouched(&entry)
+                        && let Some(now) = ws.store.as_ref().and_then(|s| s.get(&entry.id))
+                        && now.credential != entry.credential
+                    {
+                        // Compared with the session as it is saved now: it can have been changed since, too.
+                        match crate::place::of(now) == crate::place::of(&entry) {
+                            true => entry.credential = now.credential.clone(),
+                            // It is for the user and server that the session has until now.
+                            false => left = now.credential.clone(),
                         }
-                        Err(e) => {
-                            ws.banner = Some(tr!("Couldn't save the session: {e}", e = e));
-                            cx.notify();
-                        }
+                    }
+                    match ed.read(cx).other_users_login(cx) {
+                        Some(login) => ws.ask_same_password(entry, *connect, login, window, cx),
+                        None => ws.save_edited(entry, *connect, None, window, cx),
+                    }
+                    let label = left.and_then(|id| crate::password_change::stored_password(&id));
+                    if let Some(label) = label.filter(|_| ws.editor.is_none()) {
+                        ws.banner = Some(tr!(
+                            "The password was saved as \u{201c}{label}\u{201d}, but the session was changed meanwhile and doesn't use it.",
+                            label = label
+                        ));
                     }
                 }
             },
@@ -11019,6 +11610,228 @@ impl Workspace {
         self._subs.push(sub);
         self.editor = Some(editor);
         cx.notify();
+    }
+
+    /// Saves what the editor has. `same`: the login whose password the session's user has, too.
+    fn save_edited(
+        &mut self,
+        entry: Entry,
+        connect: bool,
+        same: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(store) = self.store.as_mut() else {
+            return;
+        };
+        let result = if entry.id.is_empty() {
+            store.add(entry.clone()).map_err(|e| e.to_string())
+        } else {
+            match store.update(entry.clone()) {
+                Ok(true) => Ok(entry.id.clone()),
+                // Deleted meanwhile: the form stays, with all that was typed.
+                Ok(false) => Err(tr!("the session no longer exists").to_string()),
+                Err(e) => Err(e.to_string()),
+            }
+        };
+        match result {
+            Ok(id) => {
+                self.sync_unbind(&id);
+                // Issue #335: network listeners ticked in the editor are allowed on this machine only.
+                if self.forward_consent.set_session(&id, &entry.ssh.forwards)
+                    && let Err(e) = self.forward_consent.save()
+                {
+                    self.banner = Some(tr!(
+                        "Couldn't record the network forwards on this computer: {e}",
+                        e = e
+                    ));
+                }
+                self.selected = Some(id.clone());
+                if entry.id.is_empty() {
+                    self.show_folder(&entry.folder);
+                }
+                if entry.credential.is_some() {
+                    // "used by N sessions" on the sign-in cards stays right.
+                    self.credential_usage();
+                }
+                let ed = self.editor.clone();
+                let typed = same
+                    .map(Typed::SameAs)
+                    .or_else(|| ed?.update(cx, |ed, cx| ed.take_typed(cx)));
+                self.close_editor(window, cx);
+                if let Some(typed) = typed {
+                    self.store_typed(id, typed, connect, window, cx);
+                } else if connect && let Some(e) = self.entry_by_id(&id).cloned() {
+                    self.open_entry(&e, false, window, cx);
+                }
+            }
+            Err(e) => {
+                self.banner = Some(tr!("Couldn't save the session: {e}", e = e));
+                cx.notify();
+            }
+        }
+    }
+
+    /// The user name was changed, and the saved password is the former user's: "Save" asks what becomes of it.
+    fn ask_same_password(
+        &mut self,
+        entry: Entry,
+        connect: bool,
+        (login, whose, user): (String, String, String),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let prod = myxterm_sessions::is_prod_tag(entry.environment.as_deref());
+        let confirm = sidebar_tree::Confirm {
+            title: tr!("Use the same password for {user}?", user = user),
+            lines: vec![tr!(
+                "This session's saved password is for {whose}.",
+                whose = whose
+            )],
+            prod: usize::from(prod),
+            button: tr!("Keep the same password").into(),
+            alt: Some(tr!("Ask when connecting").into()),
+            action: sidebar_tree::ConfirmAction::SamePassword {
+                entry: Box::new(entry),
+                connect,
+                login,
+            },
+            at: match prod {
+                true => sidebar_tree::Stop::Cancel,
+                false => sidebar_tree::Stop::Confirm,
+            },
+        };
+        self.ask(confirm, window, cx);
+    }
+
+    /// The answer to [`Self::ask_same_password`].
+    fn save_with_password(
+        &mut self,
+        mut entry: Entry,
+        connect: bool,
+        login: String,
+        answer: sidebar_tree::Stop,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match answer {
+            sidebar_tree::Stop::Cancel => {
+                if let Some(ed) = self.editor.clone() {
+                    ed.update(cx, |ed, cx| ed.focus_user(window, cx));
+                }
+            }
+            sidebar_tree::Stop::Alt => {
+                entry.credential = None;
+                self.save_edited(entry, connect, None, window, cx);
+            }
+            sidebar_tree::Stop::Confirm => {
+                self.save_edited(entry, connect, Some(login), window, cx)
+            }
+        }
+    }
+
+    /// Stores a password that was typed in the editor of saved session `id`, on the vault thread. After that the session
+    /// is opened, if `connect`.
+    fn store_typed(
+        &mut self,
+        id: String,
+        typed: Typed,
+        connect: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(e) = self.entry_by_id(&id) else {
+            return;
+        };
+        let store = crate::credentials_view::store_name();
+        let new = !matches!(typed, Typed::Change { .. });
+        // The place has the machine, the way to it and the user.
+        let signs_in = |e: &Entry| (crate::place::of(e), e.credential.clone());
+        let saved = Some(signs_in(e));
+        let made_for = crate::place::of(e);
+        // Asked right before a login is read or replaced: the session can be edited while the store answers.
+        let still = match &typed {
+            Typed::New(_) => Default::default(),
+            Typed::SameAs(login) | Typed::Change { id: login, .. } => crate::place::still(e, login),
+        };
+        // Nothing else signs in with it: then it can become this user's.
+        let proxy = e.ssh.proxy.as_ref().and_then(|p| p.credential.clone());
+        let usage = self.credential_usage();
+        let alone = |l: &String| usage.get(l) == Some(&1) && proxy.as_ref() != Some(l);
+        let e = e.clone();
+        type Job = Box<dyn FnOnce() -> Result<(String, String), String> + Send>;
+        let job: Job = match typed {
+            Typed::New(secret) => Box::new(move || {
+                let (user, host) = signs_in_as(&e, crate::ssh_tab::named_by_ssh(&e));
+                crate::password_change::add_blocking(&e, secret, user.as_deref(), &host)
+            }),
+            Typed::SameAs(login) => {
+                let alone = alone(&login);
+                Box::new(move || {
+                    let (user, host) = signs_in_as(&e, crate::ssh_tab::named_by_ssh(&e));
+                    let user = user.as_deref();
+                    crate::password_change::same_for_blocking(
+                        &e, &login, alone, user, &host, &still,
+                    )
+                })
+            }
+            Typed::Change { id, label, secret } => Box::new(move || {
+                crate::password_change::rotate_while(&id, &secret, &still).map(|()| (id, label))
+            }),
+        };
+        crate::password_change::run_job(
+            window,
+            cx,
+            job,
+            move |ws: &mut Self, cx| {
+                ws.banner = Some(crate::vault_io::slow_text(store));
+                cx.notify();
+            },
+            move |ws, stored, window, cx| {
+                // Only what `slow` said.
+                ws.banner.take_if(|b| *b == crate::vault_io::slow_text(store));
+                let stored = match stored {
+                    Ok((_, label)) if new && ws.entry_by_id(&id).map(signs_in) != saved => {
+                        // It was edited again before the store was done: that counts.
+                        ws.banner = Some(tr!(
+                            "The password was saved as \u{201c}{label}\u{201d}, but the session was changed meanwhile and doesn't use it.",
+                            label = label
+                        ));
+                        false
+                    }
+                    Ok((login, label)) if new => {
+                        ws.assign_remembered(&id, &made_for, &login, &label, cx);
+                        true
+                    }
+                    Ok((_, label)) => {
+                        ws.info = Some(crate::password_change::saved_text(&label, store));
+                        ws.credentials_changed(cx);
+                        true
+                    }
+                    Err(e) if new => {
+                        ws.banner = Some(tr!(
+                            "The session is saved, but its password isn't, so it is asked for when you connect: {e}",
+                            e = e
+                        ));
+                        // It asks.
+                        true
+                    }
+                    Err(e) => {
+                        ws.banner = Some(tr!(
+                            "The session is saved, but not the new password, so the old one is still stored: {e}",
+                            e = e
+                        ));
+                        // It would sign in with the old one, maybe at another server now.
+                        false
+                    }
+                };
+                if connect && stored && let Some(e) = ws.entry_by_id(&id).cloned() {
+                    ws.open_entry(&e, false, window, cx);
+                }
+                cx.notify();
+            },
+        )
+        .detach();
     }
 
     fn toggle_favorite(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -11039,6 +11852,9 @@ impl Workspace {
             self.teams_notes_seen(&id, cx);
         }
         self.activate(self.active_in(window), window, cx);
+        if std::mem::take(&mut self.editor_from_details) {
+            window.focus(&self.tree.focus, cx);
+        }
     }
 
     /// The banner (DES-007 §5.10): Info is a quiet neutral bar; Warn ("couldn't…", "can't…", "failed…") is a
@@ -11048,6 +11864,7 @@ impl Workspace {
         // Banners are warnings only; confirmations are toasts (typed at the call site, DES-007 R2).
         let warn = true;
         div()
+            .debug_selector(move || if data { "data-bar" } else { "banner-bar" }.into())
             // The data notice wraps (it names a file to look at); other banners are one line.
             .map(|d| {
                 if data {
@@ -11084,8 +11901,13 @@ impl Workspace {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .debug_selector(|| "banner-text".into())
                     .when(!data, |d| d.overflow_hidden().text_ellipsis())
-                    .child(text),
+                    .child(crate::select_text::select_text(
+                        if data { "data-notice" } else { "banner" },
+                        0,
+                        text,
+                    )),
             )
             .child(
                 focusable_flat(div().id(if data {
@@ -11133,7 +11955,12 @@ impl Workspace {
             .bg(c(color::SURFACE))
             .text_color(c(color::TEXT))
             .child(icon("info", 14.0, color::TEXT_SECONDARY))
-            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(crate::select_text::select_text("crash", 0, text)),
+            )
             .child(
                 Self::button_kind("crash-show", "", tr!("Show report"), ButtonKind::Secondary)
                     .h(px(22.0))
@@ -11270,48 +12097,6 @@ impl Workspace {
         false
     }
 
-    /// What else stops with the panes the open close sheet is about: transfers and file operations on their
-    /// connections, and the Commander tabs over them that stay open.
-    fn close_work(&self, tabs: &[usize], cx: &App) -> crate::close_sheet::Sharing {
-        let mut w = crate::close_sheet::Sharing::default();
-        let mut seen: Vec<gpui::EntityId> = Vec::new();
-        for (i, tab) in self.tabs.iter().enumerate() {
-            if let Tab::NetTools(v) = tab
-                && self.pending_pane.is_none()
-                && tabs.contains(&i)
-            {
-                w.transfers += v.read(cx).handing_out(cx);
-            }
-            let Tab::Terminal(t) = tab else { continue };
-            let closing = |p: &&Pane| match &self.pending_pane {
-                Some(v) => &p.view == v,
-                None => tabs.contains(&i),
-            };
-            for conn in t
-                .panes
-                .iter()
-                .filter(closing)
-                .filter_map(|p| p.conn.as_ref())
-            {
-                if seen.contains(&conn.entity_id()) {
-                    continue;
-                }
-                seen.push(conn.entity_id());
-                w.transfers += conn.read(cx).transfers.active.len();
-                w.operations += conn.read(cx).ops_in_flight();
-                for (n, other) in self.tabs.iter().enumerate() {
-                    if let Tab::Commander(v) = other
-                        && !tabs.contains(&n)
-                        && v.read(cx).connection() == conn
-                    {
-                        w.commanders.push(v.read(cx).title());
-                    }
-                }
-            }
-        }
-        w
-    }
-
     /// What quitting (or restarting for an update) stops besides the tabs' sessions: running tunnels (the Tunnels
     /// tab's and the RDP/VNC "via SSH" ones), and transfers and file operations in flight on any connection.
     pub(super) fn quit_work(&self, cx: &App) -> crate::close_sheet::Sharing {
@@ -11324,24 +12109,23 @@ impl Workspace {
                     .desktops
                     .as_ref()
                     .map_or(0, |d| d.read(cx).tunnel_count()),
+            passwords: self
+                .passwords_sheet
+                .as_ref()
+                .is_some_and(|s| s.read(cx).busy()),
             ..Default::default()
         };
-        let mut seen: Vec<gpui::EntityId> = Vec::new();
-        let conns = self.tabs.iter().flat_map(|t| -> Vec<Entity<FileConn>> {
-            match t {
-                Tab::Terminal(tt) => tt.panes.iter().filter_map(|p| p.conn.clone()).collect(),
-                Tab::Commander(v) => vec![v.read(cx).connection().clone()],
-                _ => Vec::new(),
-            }
-        });
-        for conn in conns {
-            if seen.contains(&conn.entity_id()) {
-                continue;
-            }
-            seen.push(conn.entity_id());
+        // Each once, that of Files as root among them.
+        for conn in self.all_file_conns(cx) {
             let c = conn.read(cx);
-            w.transfers += c.transfers.active.len();
-            w.operations += c.ops_in_flight();
+            // An upload that waits for "replace it in place?" is not among the active ones.
+            let (transfers, operations) = (
+                c.transfers.active.len() + c.in_place.len(),
+                c.ops_in_flight(),
+            );
+            w.transfers += transfers;
+            w.operations += operations;
+            w.prod |= c.is_prod() && transfers + operations > 0;
         }
         w.transfers += (self.nettools_page()).map_or(0, |v| v.read(cx).handing_out(cx));
         // MCP-001 step 3e: quitting cancels every agent request still open; the guard says so.
@@ -11428,6 +12212,7 @@ impl Workspace {
     }
 
     fn save_settings(&mut self) {
+        let [dock, commander] = self.transfers;
         // Line times (TERM-123) are in the zone of the session logs' time stamps.
         crate::line_times::set_utc(
             self.log_settings.timestamps == crate::app_settings::LogStamps::Utc,
@@ -11441,6 +12226,11 @@ impl Workspace {
             files_dock_hidden: self.files_hidden,
             sidebar_hidden: !self.sidebar_open,
             sidebar_width: self.sidebar_width.map(|w| w.round() as u16),
+            files_width: self.files_width.map(|w| w.round() as u16),
+            transfers_height: dock.height.map(|h| h.round() as u16),
+            transfers_folded: dock.folded,
+            commander_transfers_height: commander.height.map(|h| h.round() as u16),
+            commander_transfers_folded: commander.folded,
             sidebar_right: self.sidebar_right,
             start_workspace: self.wsp.start.clone(),
             history_panel: self.history.on,
@@ -11448,6 +12238,10 @@ impl Workspace {
             side_panel: self.history.side.setting().to_owned(),
             monitor_not: self.monitor_not.clone(),
             monitor_prod: self.monitor_prod,
+            quick_commands: self.quick.commands_open,
+            quick_set: self.quick.set.clone(),
+            send_text: self.quick.send_open,
+            send_to: self.quick.to,
             monitor_bar: self.monitor_bar,
             home_list: self.home_list,
             highlight_output: self.highlight,
@@ -11462,14 +12256,17 @@ impl Workspace {
             prod_right_paste: self.prod_right_paste,
             ctrl_page_switches_tabs: self.ctrl_page_tabs,
             alt_digits_switch_tabs: self.alt_digit_tabs,
+            shift_arrows: self.shift_arrows,
             confirm_close_live: self.confirm_close,
             click_goes_to_tab: self.click_goes_to_tab,
+            close_tab_on_exit: self.close_on_exit,
             ctrl_c_copies: self.ctrl_c_copies,
             ctrl_v_pastes: self.ctrl_v_pastes,
             recent: self.recent.clone(),
             home_recent: self.home_recent,
             logging: self.log_settings.clone(),
             collapsed_folders: self.tree.collapsed_for_settings(),
+            folded_groups: self.tree.folded.clone(),
             saved_searches: self.saved_searches.clone(),
             prod_clusters: self.prod_clusters.clone(),
             lock_arrangement: self.tree.locked,
@@ -11519,6 +12316,7 @@ impl Workspace {
             plus_session: self.plus_session.clone(),
             vnc_viewer: crate::remote_desktop::vnc_viewer(),
             tab_width: self.tab_width,
+            session_list: self.session_list,
             tab_title: self.title_from,
             elevated_note_shown: self.elevated_note_shown,
             agents_enabled: self.agents_enabled,
@@ -11555,6 +12353,7 @@ impl Workspace {
                     Some(tr!("Needs a terminal tab"))
                 }
             }
+            "a-ssh-config" => settings_page::Policy::current().lock_of("show_ssh_config"),
             "a-connect-cold" if self.cold_summary(cx).eligible.is_empty() => {
                 Some(tr!("No tab waiting to connect can connect in bulk"))
             }
@@ -11613,15 +12412,21 @@ impl Workspace {
                 Some(tr!("Select a saved session first"))
             }
             // APP_REVIEW_R1 #11: Files needs a focused SSH pane; an open panel can still be closed.
-            "a-files" if self.focused_ssh_target(s, cx).is_none() && !self.dock_visible(s, cx) => {
+            "a-files" | "a-files-wider" | "a-files-narrower"
+                if self.focused_ssh_target(s, cx).is_none() && !self.dock_visible(s, cx) =>
+            {
                 Some(command_bar::files_needs_ssh())
+            }
+            "a-transfers-taller" | "a-transfers-shorter" | "a-transfers-fold" => {
+                self.transfers_blocked(s, cx)
             }
             "a-term-scheme" => term_settings::scheme_locked(),
             // Issue #342 step 2b.
             "a-tab-new-window" => self.new_window_blocked(self.active_of(s)),
             "a-drop-terminal" => (!self.drop_on()).then(drop_terminal::off_text),
-            "a-tab-main-window" if s == MAIN_STRIP => Some(tab_window::in_main_already()),
+            "a-tab-main-window" if !self.is_detached(s) => Some(tab_window::in_main_already()),
             "a-tab-main-window" => self.window_move_blocked(self.active_of(s)),
+            id if id.starts_with("a-group-") => self.group_command_blocked(s, id),
             _ => None,
         }
     }
@@ -11647,6 +12452,10 @@ impl Workspace {
         use crate::app_settings::ThemeChoice as T;
         match id {
             "a-sidebar" => self.sidebar_open,
+            "a-ssh-config" => self.tree.show_ssh_config,
+            "a-details" => self.side_shown(sidebar_history::Side::Details),
+            "a-quick" => self.quick.commands_open,
+            "a-send-text" => self.quick.send_open,
             "a-files" => self.dock_visible(s, cx),
             "a-files-auto" => self.files_auto,
             "a-history-panel" => self.history.on && self.sidebar_open,
@@ -11672,6 +12481,7 @@ impl Workspace {
                 Some(Tab::Terminal(t)) if t.pane().view.read(cx).log_state().is_some()),
             "a-theme-system" => self.theme_choice == T::System,
             "a-theme-dark" => self.theme_choice == T::Dark,
+            "a-theme-graphite" => self.theme_choice == T::Graphite,
             "a-theme-light" => self.theme_choice == T::Light,
             "a-theme-hc" => self.theme_choice == T::HighContrast,
             _ => false,
@@ -11715,6 +12525,7 @@ impl Workspace {
             at,
             armed: None,
             win,
+            side: None,
         });
         window.focus(&self.menu_focus, cx);
         cx.notify();
@@ -11740,6 +12551,7 @@ impl Workspace {
             at,
             armed: None,
             win,
+            side: None,
         });
         if keyboard {
             self.step_files_menu(1, cx);
@@ -11951,6 +12763,7 @@ impl Workspace {
             at,
             armed: None,
             win: strips::WinId::MAIN,
+            side: None,
         });
         cx.notify();
     }
@@ -12012,10 +12825,7 @@ impl Workspace {
                     ws.credentials_changed(cx);
                 }
                 if let Some((_, ret)) = ws.pw_sheet.take() {
-                    match ret {
-                        Some(f) => window.focus(&f, cx),
-                        None => ws.refocus_active(window, cx),
-                    }
+                    ws.focus_back(ret, window, cx);
                 }
                 cx.notify();
             },
@@ -12090,14 +12900,14 @@ impl Workspace {
             &sheet,
             cx,
             |ws, _, ev: &crate::cmd_history::SheetEvent, window, cx| {
-                let crate::cmd_history::SheetEvent::Closed { note } = ev;
+                let crate::cmd_history::SheetEvent::Closed { note, sent } = ev;
                 if let Some(n) = note {
                     ws.info = Some(n.clone());
                 }
                 if let Some((_, ret)) = ws.history_sheet.take() {
-                    match ret {
-                        Some(f) => window.focus(&f, cx),
-                        None => ws.refocus_active(window, cx),
+                    match sent.as_ref().and_then(|v| v.upgrade()) {
+                        Some(view) => ws.show_pane(&view, window, cx),
+                        None => ws.focus_back(ret, window, cx),
                     }
                 }
                 cx.notify();
@@ -12162,6 +12972,312 @@ impl Workspace {
             )
     }
 
+    /// A menu's box: its rows go in as children.
+    fn menu_panel() -> gpui::Div {
+        div()
+            .p_1()
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .rounded(px(size::R_LG))
+            .shadow(theme::elevation(2))
+            .flex()
+            .flex_col()
+            // Clicks on the menu must never reach the card or row underneath (it would connect).
+            .occlude()
+    }
+
+    /// Opens the side menu, or keeps the open one.
+    fn open_side_menu(&mut self, cx: &mut Context<Self>) {
+        if let Some(m) = self.menu.as_mut() {
+            m.side.get_or_insert_default().leaving = None;
+            cx.notify();
+        }
+    }
+
+    /// The same from the keyboard, which moves to its first row.
+    fn enter_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_side_menu(cx);
+        window.focus(&self.side_first, cx);
+    }
+
+    /// Closes the side menu; the keyboard goes back to its row if it was in there.
+    fn close_side_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.side_row.contains_focused(window, cx) {
+            window.focus(&self.side_row, cx);
+        }
+        if let Some(m) = self.menu.as_mut() {
+            m.side = None;
+        }
+        cx.notify();
+    }
+
+    /// The mouse is over another row: the side menu closes unless the mouse reaches it soon.
+    fn leave_side_menu(&mut self, cx: &mut Context<Self>) {
+        let Some(side) = self.menu.as_mut().and_then(|m| m.side.as_mut()) else {
+            return;
+        };
+        let since = std::time::Instant::now();
+        side.leaving = Some(since);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SIDE_MENU_WAIT).await;
+            let _ = this.update(cx, |ws, cx| {
+                // Menus with a side menu are the main window's.
+                ws.in_main(cx, move |ws, window, cx| {
+                    let side = ws.menu.as_ref().and_then(|m| m.side.as_ref());
+                    if side.is_some_and(|s| s.leaving == Some(since)) {
+                        ws.close_side_menu(window, cx);
+                    }
+                });
+            });
+        })
+        .detach();
+    }
+
+    /// The programs sessions can be imported from, as rows of `menu`.
+    fn import_rows<E: ParentElement>(&self, menu: E, cx: &mut Context<Self>) -> E {
+        let cmds = crate::palette::commands();
+        let keys = |id: &str| {
+            let cmd = cmds.iter().find(|c| c.id == id);
+            cmd.and_then(|c| Self::side_keys(c.shortcut))
+        };
+        menu.child(
+            Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false) // l10n: not-ui product and file type
+                .children(keys("a-imp-moba"))
+                .track_focus(&self.side_first)
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::MobaXterm, window, cx)
+                })),
+        )
+        .child(
+            Self::menu_item("i-putty", "", tr!("PuTTY (.reg or folder)…").into(), false)
+                .children(keys("a-imp-putty"))
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::Putty, window, cx)
+                })),
+        )
+        .child(
+            Self::menu_item("i-crt", "", tr!("SecureCRT (XML or folder)…").into(), false)
+                .children(keys("a-imp-crt"))
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::SecureCrt, window, cx)
+                })),
+        )
+        .child(
+            Self::menu_item(
+                "i-xshell",
+                "",
+                tr!("Xshell (.xsh or folder)…").into(),
+                false,
+            )
+            .children(keys("a-imp-xsh"))
+            .debug_selector(|| "i-xshell".into())
+            .on_click(cx.listener(|ws, _, window, cx| {
+                ws.import_from_menu(ImportSource::Xshell, window, cx)
+            })),
+        )
+        .child(
+            Self::menu_item(
+                "i-windterm",
+                "",
+                "WindTerm (user.sessions)…".into(), // l10n: not-ui product and file name
+                false,
+            )
+            .children(keys("a-imp-windterm"))
+            .on_click(cx.listener(|ws, _, window, cx| {
+                ws.import_from_menu(ImportSource::WindTerm, window, cx)
+            })),
+        )
+        .child(
+            Self::menu_item("i-csv", "", tr!("CSV table…").into(), false)
+                .children(keys("a-imp-csv"))
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::Csv, window, cx)
+                })),
+        )
+        .child(
+            Self::menu_item(
+                "i-other",
+                "",
+                tr!(ctx = "import source", "Other programs…").into(),
+                false,
+            )
+            .children(keys("a-imp-other"))
+            .debug_selector(|| "i-other".into())
+            .on_click(
+                cx.listener(|ws, _, window, cx| {
+                    ws.import_from_menu(ImportSource::Other, window, cx)
+                }),
+            ),
+        )
+        .child(
+            div()
+                // The programs' names give the width, not this line.
+                .max_w(px(250.0))
+                .px_3()
+                .py_1()
+                .text_size(px(size::CAPTION))
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(tr!(
+                    "Saved passwords: from MobaXterm and Xshell, with the master password."
+                )),
+        )
+    }
+
+    /// A row of [`Self::import_rows`]: the keyboard goes back to where it was, as after any command of a menu.
+    fn import_from_menu(
+        &mut self,
+        source: ImportSource,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu = None;
+        self.bar_peek = false;
+        self.refocus_active(window, cx);
+        self.import_sessions(source, window, cx);
+    }
+
+    /// The shortcut of a row in a side menu, if the user gave it one.
+    fn side_keys(keys: &'static str) -> Option<gpui::Div> {
+        (!keys.is_empty()).then(|| menu_shortcut(keys))
+    }
+
+    /// The commands of menu `name`'s side menu, as rows of `menu`: the themes with a check at the chosen one, the tab
+    /// groups greyed with the reason where they can't act.
+    fn side_rows<E: ParentElement>(
+        &self,
+        s: usize,
+        name: &str,
+        mut menu: E,
+        cx: &mut Context<Self>,
+    ) -> E {
+        let rows = crate::palette::commands().into_iter().filter_map(|c| {
+            let label = c.side.filter(|_| c.section == name)?;
+            Some((c.id, label, c.shortcut, c.action))
+        });
+        for (i, (id, label, keys, action)) in rows.enumerate() {
+            let checked = self.command_checked(s, id, cx);
+            let blocked = self.command_blocked(s, id, cx);
+            let mark = if checked { "check" } else { "" };
+            menu = menu.child(
+                Self::menu_item(id, mark, label.to_string(), false)
+                    .children(Self::side_keys(keys))
+                    .debug_selector(move || id.into())
+                    .aria_selected(checked)
+                    .when(i == 0, |d| d.track_focus(&self.side_first))
+                    .map(|d| match blocked {
+                        Some(why) => d
+                            .opacity(0.45)
+                            .cursor_default()
+                            .tooltip(crate::files_panel::tip(why, &[])),
+                        None => d.on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.bar_peek = false;
+                            ws.refocus_active(window, cx);
+                            window.dispatch_action(action(), cx);
+                            cx.notify();
+                        })),
+                    }),
+            );
+        }
+        menu
+    }
+
+    /// The row of menu `name` that has a side menu ("Import from", "Theme", "Tab groups") and, while it is open, that menu beside it.
+    fn side_row(
+        &self,
+        s: usize,
+        name: &'static str,
+        side: Option<&SideMenu>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let (id, panel, width) = match name {
+            crate::palette::VIEW => ("m-theme", "m-theme-side", 200.0),
+            crate::palette::PANE => ("m-groups", "m-groups-side", 220.0),
+            _ => ("m-import", "m-import-side", 260.0),
+        };
+        let title = crate::palette::side_title(name).to_string();
+        let row = Self::menu_item(id, "", title, false)
+            .track_focus(&self.side_row)
+            .debug_selector(move || id.into())
+            .aria_expanded(side.is_some())
+            .relative()
+            .child(icon("chevron-right", 12.0, color::TEXT_TERTIARY))
+            .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                if *over {
+                    ws.open_side_menu(cx);
+                }
+            }))
+            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                if ev.keystroke.key == "right" && ws.side_row.is_focused(window) {
+                    ws.enter_side_menu(window, cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .on_click(
+                cx.listener(|ws, ev: &gpui::ClickEvent, window, cx| match ev {
+                    gpui::ClickEvent::Keyboard(_) => ws.enter_side_menu(window, cx),
+                    _ => ws.open_side_menu(cx),
+                }),
+            );
+        let Some(side) = side else {
+            return row;
+        };
+        let bounds = side.bounds.clone();
+        let menu = Self::menu_panel()
+            .id(panel)
+            .debug_selector(move || panel.into())
+            // Wider for a long name with its shortcut.
+            .min_w(px(width))
+            .max_w(px(480.0))
+            .child(
+                gpui::canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                if *over {
+                    ws.open_side_menu(cx);
+                }
+            }))
+            .on_key_down(cx.listener(|ws, ev: &KeyDownEvent, window, cx| {
+                match ev.keystroke.key.as_str() {
+                    "left" | "escape" => ws.close_side_menu(window, cx),
+                    k @ ("down" | "up") => {
+                        // It is drawn after everything else, so the next stop past its ends is anywhere: stay.
+                        let at = window.focused(cx);
+                        if k == "down" {
+                            window.focus_next(cx)
+                        } else {
+                            window.focus_prev(cx)
+                        }
+                        let inside = ws.side_row.contains_focused(window, cx)
+                            && !ws.side_row.is_focused(window);
+                        if let (false, Some(at)) = (inside, at) {
+                            window.focus(&at, cx);
+                        }
+                    }
+                    _ => return,
+                }
+                cx.stop_propagation();
+            }));
+        let menu = if name == crate::palette::SESSION {
+            self.import_rows(menu, cx)
+        } else {
+            self.side_rows(s, name, menu, cx)
+        };
+        let menu = gpui::anchored().snap_to_window().child(menu);
+        row.bg(c(color::HOVER)).child(
+            // Its first row is level with this one, its edge on the menu's edge, moved where the window ends.
+            div()
+                .absolute()
+                .top(px(-5.0))
+                .left_full()
+                .ml(px(5.0))
+                .child(gpui::deferred(menu).with_priority(2)),
+        )
+    }
+
     fn context_menu(&self, s: usize, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let m = self.menu.as_ref()?;
         // Drawn only by the window it was opened in (Fable M6).
@@ -12184,19 +13300,9 @@ impl Workspace {
         };
         // DES-007 §5.8 / R3 M1: as wide as its rows, from 200 px. The upper limit holds the longest translated label
         // with its shortcut (45 characters in French): 320 px cut German and Russian rows.
-        let mut items = div()
+        let mut items = Self::menu_panel()
             .min_w(px(200.0))
             .max_w(px(480.0))
-            .p_1()
-            .bg(c(color::RAISED))
-            .border_1()
-            .border_color(c(color::BORDER))
-            .rounded(px(size::R_LG))
-            .shadow(theme::elevation(2))
-            .flex()
-            .flex_col()
-            // Clicks on the menu must never reach the card or row underneath (it would connect).
-            .occlude()
             .when(owns_keys, |d| {
                 // Key bindings run before key listeners: Tab and Shift+F10 must not move focus out of the open
                 // menu or open another one. Tab walks the rows, like the arrows.
@@ -12210,6 +13316,10 @@ impl Workspace {
                     .on_action(cx.listener(|_, _: &SessionActions, _, _| {}))
             })
             .on_mouse_down_out(cx.listener(move |ws, _, window, cx| {
+                let side = ws.menu.as_ref().and_then(|m| m.side.as_ref());
+                if side.is_some_and(|s| s.bounds.get().contains(&window.mouse_position())) {
+                    return;
+                }
                 if owns_keys {
                     // Focus goes back first; the click's own target then takes it if it is focusable.
                     return ws.dismiss_tab_menu(window, cx);
@@ -12233,8 +13343,20 @@ impl Workspace {
                     return ws.tab_menu_key(ev, window, cx);
                 }
                 match ev.keystroke.key.as_str() {
-                    "down" => window.focus_next(cx),
-                    "up" => window.focus_prev(cx),
+                    k @ ("down" | "up") => {
+                        if k == "down" {
+                            window.focus_next(cx)
+                        } else {
+                            window.focus_prev(cx)
+                        }
+                        // On another row the side menu has no business any more.
+                        if !ws.side_row.contains_focused(window, cx)
+                            && let Some(m) = ws.menu.as_mut()
+                        {
+                            m.side = None;
+                            cx.notify();
+                        }
+                    }
                     "escape" => {
                         ws.menu = None;
                         ws.bar_peek = false;
@@ -12654,6 +13776,11 @@ impl Workspace {
                         items = items
                             .child(sep().debug_selector(move || format!("menu-line-{}", cmd.id)));
                     }
+                    if cmd.side.is_some() {
+                        // One row for all of them, with the others in a menu beside it.
+                        items = items.child(self.side_row(s, name, m.side.as_ref(), cx));
+                        continue;
+                    }
                     let action = cmd.action;
                     let checked = self.command_checked(s, cmd.id, cx);
                     // DES-007 §5.8: the check sits in the left column; a command that can't run now is greyed and
@@ -12668,7 +13795,12 @@ impl Workspace {
                     )
                     .when(!cmd.shortcut.is_empty(), |d| {
                         d.child(menu_shortcut(cmd.shortcut))
-                    });
+                    })
+                    .on_hover(cx.listener(|ws, over: &bool, _, cx| {
+                        if *over {
+                            ws.leave_side_menu(cx);
+                        }
+                    }));
                     items = items.child(match blocked {
                         Some(why) => row
                             .opacity(0.45)
@@ -12797,6 +13929,11 @@ impl Workspace {
                         Some(tr!(ctx = "theme menu", "Dark")),
                     ),
                     (
+                        "a-theme-graphite",
+                        "eye",
+                        Some(tr!(ctx = "theme", "Graphite")),
+                    ),
+                    (
                         "a-theme-light",
                         "sun",
                         Some(tr!(ctx = "theme menu", "Light")),
@@ -12871,82 +14008,14 @@ impl Workspace {
                 }
             }
             MenuTarget::Import => {
-                items = items
-                    .child(
-                        Self::menu_item("i-moba", "", "MobaXterm (.mxtsessions)…".into(), false) // l10n: not-ui product and file type
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.import_sessions(ImportSource::MobaXterm, window, cx)
-                            })),
-                    )
-                    .child(
-                        Self::menu_item(
-                            "i-putty",
-                            "",
-                            tr!("PuTTY (.reg or folder)…").into(),
-                            false,
-                        )
+                items = self.import_rows(items, cx).child(
+                    Self::menu_item("x-csv", "", tr!("Export sessions as CSV…").into(), false)
                         .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.import_sessions(ImportSource::Putty, window, cx)
+                            ws.menu = None;
+                            ws.refocus_active(window, cx);
+                            ws.export_csv(cx)
                         })),
-                    )
-                    .child(
-                        Self::menu_item(
-                            "i-crt",
-                            "",
-                            tr!("SecureCRT (XML or folder)…").into(),
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.import_sessions(ImportSource::SecureCrt, window, cx)
-                        })),
-                    )
-                    .child(
-                        Self::menu_item("i-xsh", "", tr!("Xshell (.xsh or folder)…").into(), false)
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.import_sessions(ImportSource::Xshell, window, cx)
-                            })),
-                    )
-                    .child(
-                        Self::menu_item(
-                            "i-windterm",
-                            "",
-                            "WindTerm (user.sessions)…".into(), // l10n: not-ui product and file name
-                            false,
-                        )
-                        .on_click(cx.listener(|ws, _, window, cx| {
-                            ws.import_sessions(ImportSource::WindTerm, window, cx)
-                        })),
-                    )
-                    .child(
-                        Self::menu_item("i-csv", "", tr!("CSV table…").into(), false).on_click(
-                            cx.listener(|ws, _, window, cx| {
-                                ws.import_sessions(ImportSource::Csv, window, cx)
-                            }),
-                        ),
-                    )
-                    .child(
-                        Self::menu_item("i-other", "", tr!("Other programs…").into(), false)
-                            .on_click(cx.listener(|ws, _, window, cx| {
-                                ws.import_sessions(ImportSource::Other, window, cx)
-                            })),
-                    )
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .text_size(px(size::CAPTION))
-                            .text_color(c(color::TEXT_TERTIARY))
-                            .child(tr!(
-                                "Saved passwords: from MobaXterm only, with its master password."
-                            )),
-                    )
-                    .child(
-                        Self::menu_item("x-csv", "", tr!("Export sessions as CSV…").into(), false)
-                            .on_click(cx.listener(|ws, _, _, cx| {
-                                ws.menu = None;
-                                ws.export_csv(cx)
-                            })),
-                    );
+                );
             }
             MenuTarget::Folder(path) => {
                 items = self.folder_menu_items(items, path, cx);
@@ -13054,6 +14123,38 @@ impl Workspace {
             )
     }
 
+    /// Lies over a pane of a split and only listens. A sign-in card there keeps a press for itself, and the keyboard with it:
+    /// the tab follows, so the line on its focused pane, "Close pane" and the next keys mean the same pane. It waits until the
+    /// mouse button is let go: the Files dock follows the pane, and would move the card's buttons away under a click.
+    fn follow_layer(
+        view: Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let under = view.clone();
+        let follow = move |_: &mut Self,
+                           _: &gpui::MouseUpEvent,
+                           window: &mut Window,
+                           cx: &mut Context<Self>| {
+            let (ws, view) = (cx.entity(), view.clone());
+            window.defer(cx, move |window, cx| {
+                ws.update(cx, |ws, cx| ws.follow_pane_focus(&view, window, cx))
+            });
+        };
+        let layer = div()
+            .absolute()
+            .inset_0()
+            .capture_any_mouse_down(cx.listener(move |ws, _: &MouseDownEvent, _, cx| {
+                ws.press_signing_in = under.read(cx).signing_in(cx);
+            }))
+            .capture_any_mouse_up(cx.listener(follow.clone()));
+        // Also when it is let go elsewhere: after a drag, or on the menu that the right button opened.
+        [MouseButton::Left, MouseButton::Right, MouseButton::Middle]
+            .into_iter()
+            .fold(layer, |d, button| {
+                d.on_mouse_up_out(button, cx.listener(follow.clone()))
+            })
+    }
+
     fn panes_view(&self, t: &TermTab, cx: &mut Context<Self>) -> gpui::AnyElement {
         let n = t.panes.len();
         let on = t.broadcast == Broadcast::On;
@@ -13070,6 +14171,11 @@ impl Workspace {
             };
         }
         let cols = t.cols();
+        // The line on the focused pane says where the typing goes: not in a tab group that isn't in front (TERM-129).
+        let in_front = self
+            .tab_index(t.uid)
+            .map(|i| self.strip_of(i))
+            .is_none_or(|s| self.is_detached(s) || s == self.front_strip());
         let mut cell =
             |frame: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<Self>| {
                 let p = &t.panes[i];
@@ -13101,14 +14207,7 @@ impl Workspace {
                             else {
                                 return;
                             };
-                            if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ti)
-                                && let Some(pi) = t.panes.iter().position(|p| p.view == view)
-                                && t.focused != pi
-                            {
-                                t.focused = pi;
-                                ws.settle_dock(ws.strip_of(ti), cx);
-                                cx.notify();
-                            }
+                            ws.pane_clicked(ti, &view, cx);
                         }),
                     )
                     // A right or middle press the pane took (a mouse report to its program, a mouse paste) focused
@@ -13132,9 +14231,10 @@ impl Workspace {
                     })
                     // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
                     // terminal reads as a form field).
-                    .when(focused && n > 1, |d| {
+                    .when(focused && n > 1 && in_front, |d| {
                         d.child(
                             div()
+                                .debug_selector(|| "pane-mark".into())
                                 .absolute()
                                 .top_0()
                                 .left_0()
@@ -13143,6 +14243,7 @@ impl Workspace {
                                 .bg(c(color::ACCENT)),
                         )
                     })
+                    .child(Self::follow_layer(p.view.clone(), cx))
                     .when(receives, |d| {
                         d.child(div().absolute().bottom(px(6.0)).right(px(8.0)).child(plate(
                             receiving_plate().into(),
@@ -13257,9 +14358,9 @@ impl Workspace {
             },
             repeat: false,
         };
-        let all_hitbox = self.mi_all_hitbox.clone();
+        let (all_hitbox, uid) = (self.mi_all_hitbox.clone(), t.uid);
         if all.is_none() {
-            all_hitbox.borrow_mut().take();
+            all_hitbox.borrow_mut().remove(&uid);
         }
         // "Include all" names every host it would add (§2.4).
         let all_hosts: Vec<String> = t
@@ -13340,7 +14441,7 @@ impl Workspace {
                                     window.insert_hitbox(b, gpui::HitboxBehavior::Normal)
                                 },
                                 move |_, h, _, _| {
-                                    all_hitbox.replace(Some(h));
+                                    all_hitbox.borrow_mut().insert(uid, h);
                                 },
                             )
                             .absolute()
@@ -13462,7 +14563,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.asks_in(window) {
+        if self.asks_in(window, cx) {
             return;
         }
         let here = self.strips[self.strip_in(window)].win;
@@ -13607,6 +14708,12 @@ impl Workspace {
     ) {
         let at_open = self.palette.as_ref().and_then(|p| p.session.clone());
         self.palette = None;
+        // The panels over the tabs close, as with a click elsewhere: what is chosen is for what is under them.
+        let win = self.strips[self.strip_in(window)].win;
+        self.containers.take_if(|p| p.win == win);
+        self.tmux_pick.take_if(|p| p.win == win);
+        self.conn_details.take_if(|p| p.win == win);
+        self.term_ui.float.take_if(|f| f.0 == win);
         if let PaletteItem::Tab(i) = item {
             self.activate(i, window, cx);
             return;
@@ -13791,74 +14898,79 @@ impl Workspace {
             // icon · label · "open" · plate · detail (mono, right) · shortcut keycaps
             let mut keys: &'static str = "";
             let mut open = false;
-            let (icon_name, label, detail, env): (&'static str, String, String, Option<String>) =
-                match item {
-                    PaletteItem::Command(i) => {
-                        let c = &cmds[*i];
-                        keys = c.shortcut;
-                        (c.icon, c.label.to_string(), String::new(), None)
+            let (glyph, label, detail, env): (Glyph, String, String, Option<String>) = match item {
+                PaletteItem::Command(i) => {
+                    let c = &cmds[*i];
+                    keys = c.shortcut;
+                    (c.icon.into(), c.label.to_string(), String::new(), None)
+                }
+                PaletteItem::Host(id) => match self.entry_by_id(id) {
+                    Some(e) => {
+                        open = self.is_open(id);
+                        // Issue #343: the session's own icon; its protocol stays in the detail (B-M1).
+                        let (glyph, mark) = crate::session_icons::row_glyph(e);
+                        (
+                            glyph,
+                            e.name.clone(),
+                            match mark {
+                                Some(m) => format!("{m}  {}", e.label()),
+                                None => e.label(),
+                            },
+                            e.environment.clone(),
+                        )
                     }
-                    PaletteItem::Host(id) => match self.entry_by_id(id) {
-                        Some(e) => {
-                            open = self.is_open(id);
-                            // Issue #343: the session's own icon; its protocol stays in the detail (B-M1).
-                            let (glyph, mark) = crate::session_icons::row_glyph(e);
-                            (
-                                glyph,
-                                e.name.clone(),
-                                match mark {
-                                    Some(m) => format!("{m}  {}", e.label()),
-                                    None => e.label(),
-                                },
-                                e.environment.clone(),
-                            )
+                    None => continue,
+                },
+                PaletteItem::Tab(i) => match self.tabs.get(*i) {
+                    Some(t) => {
+                        let host = match t {
+                            Tab::Terminal(tt) => tt.pane().view.read(cx).identity().default_title(),
+                            _ => String::new(),
+                        };
+                        (
+                            t.icon(cx).into(),
+                            self.tab_title(t, cx),
+                            host,
+                            self.tab_env(t, cx),
+                        )
+                    }
+                    None => continue,
+                },
+                PaletteItem::Connect(t) => (
+                    "bolt".into(),
+                    tr!("Connect to {target}", target = t),
+                    String::new(),
+                    None,
+                ),
+                PaletteItem::Snippet(id) => {
+                    match self.palette_snippets().iter().find(|s| s.id == *id) {
+                        Some(s) => {
+                            let first = s.text.lines().next().unwrap_or_default();
+                            ("terminal".into(), s.name.clone(), first.to_owned(), None)
                         }
                         None => continue,
-                    },
-                    PaletteItem::Tab(i) => match self.tabs.get(*i) {
-                        Some(t) => {
-                            let host = match t {
-                                Tab::Terminal(tt) => {
-                                    tt.pane().view.read(cx).identity().default_title()
-                                }
-                                _ => String::new(),
-                            };
-                            (t.icon(cx), self.tab_title(t, cx), host, self.tab_env(t, cx))
-                        }
-                        None => continue,
-                    },
-                    PaletteItem::Setting(i) => match settings_page::SETTINGS.get(*i) {
-                        Some(d) => {
-                            let section = settings_page::section_title(d.section);
-                            ("gear", d.label.t().into_owned(), section.to_owned(), None)
-                        }
-                        None => continue,
-                    },
-                    PaletteItem::Connect(t) => (
-                        "bolt",
-                        tr!("Connect to {target}", target = t),
-                        String::new(),
-                        None,
-                    ),
-                    PaletteItem::Snippet(id) => {
-                        match self.palette_snippets().iter().find(|s| s.id == *id) {
-                            Some(s) => {
-                                let first = s.text.lines().next().unwrap_or_default();
-                                ("terminal", s.name.clone(), first.to_owned(), None)
-                            }
-                            None => continue,
-                        }
                     }
-                    // R1 Q8: the row says what Enter does and how much.
-                    PaletteItem::Workspace(id) | PaletteItem::Template(id) => {
-                        match self
-                            .palette_workspace_row(id, matches!(item, PaletteItem::Template(_)))
-                        {
-                            Some(r) => r,
-                            None => continue,
-                        }
+                }
+                // R1 Q8: the row says what Enter does and how much.
+                PaletteItem::Workspace(id) | PaletteItem::Template(id) => {
+                    match self.palette_workspace_row(id, matches!(item, PaletteItem::Template(_))) {
+                        Some((icon, label, detail, env)) => (icon.into(), label, detail, env),
+                        None => continue,
                     }
-                };
+                }
+                PaletteItem::Setting(i) => match settings_page::SETTINGS.get(*i) {
+                    Some(d) => {
+                        let section = settings_page::section_title(d.section);
+                        (
+                            "gear".into(),
+                            d.label.t().into_owned(),
+                            section.to_owned(),
+                            None,
+                        )
+                    }
+                    None => continue,
+                },
+            };
             let pane_count = match item {
                 PaletteItem::Tab(i) => match self.tabs.get(*i) {
                     Some(Tab::Terminal(t)) if t.panes.len() > 1 => t.panes.len(),
@@ -13897,8 +15009,7 @@ impl Workspace {
                             ws.run_palette_item(item, m.shift, m.secondary(cx), window, cx);
                         }
                     }))
-                    .child(icon(
-                        icon_name,
+                    .child(glyph.draw(
                         16.0,
                         if on {
                             color::TEXT_SECONDARY
@@ -14573,12 +15684,26 @@ impl Workspace {
         let Some(ti) = self.tab_of_view(view).filter(|&ti| self.is_shown(ti)) else {
             return;
         };
+        self.pane_clicked(ti, view, cx);
+    }
+
+    /// The pane showing `view` was clicked in tab `ti`: it is the current one now, and the Files dock follows (but see
+    /// `files_auto.rs`: nothing moves while a pane signs in).
+    fn pane_clicked(&mut self, ti: usize, view: &Entity<TerminalView>, cx: &mut Context<Self>) {
+        let s = self.strip_of(ti);
+        self.hold_dock(s, cx);
+        let dock = self.dock_visible(s, cx);
+        let signed_in_since = std::mem::take(&mut self.press_signing_in);
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti)
             && let Some(pi) = t.panes.iter().position(|p| &p.view == view)
             && t.focused != pi
         {
             t.focused = pi;
-            self.settle_dock(self.strip_of(ti), cx);
+            // A click that answered the pane's card: the next one may come up in its place.
+            if !signed_in_since {
+                self.settle_dock(s, cx);
+            }
+            self.click_moved_dock |= self.dock_visible(s, cx) != dock;
             cx.notify();
         }
     }
@@ -15914,6 +17039,1385 @@ fn close_setting_hint() -> &'static str {
     )
 }
 
+/// VAULT-101: a password that is typed in the session editor, in the real window. A throw-away profile, and the passwords
+/// are in memory only.
+#[cfg(test)]
+mod password_field_ui_tests {
+    use super::hosts_ui_tests::in_profile_with;
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use myxterm_vault::{Credential, Secret};
+
+    fn alone(name: &str) {
+        let name = format!("workspace::password_field_ui_tests::{name}");
+        in_profile_with(&name, &[("MYXTERM_DEMO", "1")]);
+    }
+
+    fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still waiting");
+    }
+
+    fn start(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+        let demo = std::env::var_os("MYXTERM_DEMO").is_some();
+        assert!(demo, "never the real store");
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        cx.run_until_parked();
+        (ws, cx)
+    }
+
+    fn editor(
+        ws: &Entity<Workspace>,
+        id: Option<&str>,
+        cx: &mut VisualTestContext,
+    ) -> Entity<SessionEditor> {
+        ws.update_in(cx, |ws, window, cx| {
+            // The one before is cancelled: one that something was typed in stays open otherwise.
+            ws.close_editor(window, cx);
+            ws.open_editor(id.map(str::to_string), Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| ws.editor.clone())
+            .expect("the editor")
+    }
+
+    /// The saved session with this host and port 1, which refuses at once.
+    fn session(ws: &Entity<Workspace>, host: &str, cx: &mut VisualTestContext) -> Option<Entry> {
+        ws.read_with(cx, |ws, _| {
+            let all = ws.store.as_ref().expect("store").entries();
+            let its = |e: &&Entry| e.host == host && e.port == Some(1);
+            all.iter().find(its).cloned()
+        })
+    }
+
+    /// Open tabs, whether the editor is open, and what the banner says.
+    fn shown(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> (usize, bool, String) {
+        ws.read_with(cx, |ws, _| {
+            let banner = ws.banner.clone().unwrap_or_default();
+            (ws.tabs.len(), ws.editor.is_some(), banner)
+        })
+    }
+
+    fn password(login: &str) -> String {
+        password_at(login, "127.0.0.1")
+    }
+
+    fn password_at(login: &str, host: &str) -> String {
+        let store = crate::credentials_view::open_store().expect("store");
+        let released = store.release_for_host(login, host);
+        let secret = released.expect("released").secret;
+        String::from_utf8(secret.expose().to_vec()).expect("text")
+    }
+
+    #[test]
+    fn a_typed_password_is_stored_for_its_session() {
+        alone("new_password");
+    }
+
+    /// Save & connect saves the session first, then the password, then connects.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_typed_password_is_stored_for_its_session"]
+    fn new_password(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let before = shown(&ws, cx).0;
+        // The store takes its time, like a keyring that has to be unlocked. The session doesn't wait for it.
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, None, cx);
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.1", "ops", cx);
+            ed.password_for_new_session("pw-typed", cx);
+            ed.save_for_test_and_connect(cx);
+        });
+        cx.run_until_parked();
+        let e = session(&ws, "127.0.0.1", cx).expect("saved");
+        assert_eq!(e.credential, None);
+        assert_eq!(shown(&ws, cx), (before, false, String::new()));
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).0 > before);
+        let e = session(&ws, "127.0.0.1", cx).expect("saved");
+        let login = e.credential.expect("its login");
+        assert_eq!(password(&login), "pw-typed");
+        let store = crate::credentials_view::open_store().expect("store");
+        let its = store.details(&login).expect("its record");
+        assert_eq!(its.username.as_deref(), Some("ops"));
+        assert_eq!(its.hosts, ["127.0.0.1"], "for this server only");
+        assert_eq!(store.get(&login).expect("row").label, "ops@127.0.0.1:1");
+        // In no file, and not in the form either: that opens with the login now.
+        let profile = std::env::var_os("HOME").expect("the throw-away profile");
+        let demo = std::env::temp_dir().join(format!("myxterm-demo-{}", std::process::id()));
+        let mut dirs = vec![std::path::PathBuf::from(profile), demo];
+        let mut files = 0;
+        while let Some(d) = dirs.pop() {
+            for f in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                match f.path().is_dir() {
+                    true => dirs.push(f.path()),
+                    false => {
+                        let text = std::fs::read(f.path()).unwrap_or_default();
+                        let text = String::from_utf8_lossy(&text);
+                        assert!(!text.contains("pw-typed"), "{:?}", f.path());
+                        files += 1;
+                    }
+                }
+            }
+        }
+        assert!(files > 0);
+
+        // It can't be stored: the session is there, and asks when it connects.
+        let id = ws.update(cx, |ws, _| {
+            let e = Entry {
+                host: "not*one".into(),
+                port: Some(1),
+                ..Entry::default()
+            };
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        ws.update_in(cx, |ws, window, cx| {
+            let typed = Typed::New(Secret::from_slice(b"pw-lost"));
+            ws.store_typed(id, typed, false, window, cx)
+        });
+        until(cx, |cx| !shown(&ws, cx).2.is_empty());
+        let says = shown(&ws, cx).2;
+        assert!(says.contains("its password isn't"), "{says}");
+        let e = session(&ws, "not*one", cx).expect("still there");
+        assert_eq!(e.credential, None);
+    }
+
+    #[test]
+    fn another_user_gets_a_login_of_its_own() {
+        alone("other_user");
+    }
+
+    /// The session has the login of ops, and root is typed as its user: the password field is there again, and Save gives the
+    /// session a login for root. The one of ops stays as it is, for the other sessions that use it.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by another_user_gets_a_login_of_its_own"]
+    fn other_user(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("own", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        // As after a start of the program: nothing has read the login yet.
+        crate::vault_io::forget_details(&login);
+        let e = Entry {
+            host: "127.0.0.1".into(),
+            port: Some(1),
+            user: Some("ops".into()),
+            kind: Kind::Ssh,
+            credential: Some(login.clone()),
+            ..Entry::default()
+        };
+        let id = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        let ed = editor(&ws, Some(&id), cx);
+        // SSH tells capitals apart.
+        for (user, shows) in [
+            ("root", true),
+            ("ops", false),
+            ("", false),
+            ("OPS", true),
+            ("root", true),
+        ] {
+            ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", user, cx));
+            until(cx, |_| crate::vault_io::is_cached(&login));
+            cx.run_until_parked();
+            let has = ed.read_with(cx, |ed, cx| ed.has_password_field(cx));
+            assert_eq!(has, shows, "{user:?}");
+        }
+        ed.update(cx, |ed, cx| ed.password_for_new_session("pw-root", cx));
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let its = |cx: &mut VisualTestContext| {
+            let e = session(&ws, "127.0.0.1", cx).expect("saved");
+            e.credential.expect("a login")
+        };
+        until(cx, |cx| its(cx) != login);
+        let new = its(cx);
+        assert_eq!(
+            (password(&new), password(&login)),
+            ("pw-root".into(), "pw-ops".into())
+        );
+        let store = crate::credentials_view::open_store().expect("store");
+        assert_eq!(store.get(&new).expect("row").label, "root@127.0.0.1:1");
+        // A Windows account is written in several ways.
+        let mut c = Credential::new("ann", myxterm_vault::Kind::Password);
+        c.username = Some("CORP\\ann".into());
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let anns = store.add(c, &Secret::from_slice(b"pw-ann")).expect("added");
+        crate::vault_io::forget_details(&anns);
+        let pc = Entry {
+            host: "192.0.2.10".into(),
+            kind: Kind::Rdp,
+            credential: Some(anns.clone()),
+            // In a tab, also where no RDP engine is installed.
+            desktop: myxterm_sessions::DesktopOptions {
+                embed: Some(true),
+                ..Default::default()
+            },
+            ..Entry::default()
+        };
+        let pc = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(pc).expect("added")
+        });
+        let ed = editor(&ws, Some(&pc), cx);
+        for (user, shows) in [
+            ("bob", true),
+            ("Ann", false),
+            ("ann@corp.example", false),
+            ("corp\\ANN", false),
+            ("OTHER\\ann", true),
+        ] {
+            ed.update(cx, |ed, cx| ed.fill_for_test("192.0.2.10", user, cx));
+            until(cx, |_| crate::vault_io::is_cached(&anns));
+            cx.run_until_parked();
+            let has = ed.read_with(cx, |ed, cx| ed.has_password_field(cx));
+            assert_eq!(has, shows, "{user:?}");
+        }
+        // One more session for that server gets one more login, with a name of its own.
+        let ed = editor(&ws, None, cx);
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.1", "root", cx);
+            ed.password_for_new_session("pw-again", cx);
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        until(cx, |_| {
+            let store = crate::credentials_view::open_store().expect("store");
+            let again =
+                |c: &&myxterm_vault::credentials::IndexEntry| c.label == "root@127.0.0.1:1 (2)";
+            store.list().iter().any(|c| again(&c))
+        });
+    }
+
+    #[test]
+    fn save_asks_if_the_new_user_has_the_same_password() {
+        alone("same_password");
+    }
+
+    /// The user name of a session with a saved login is changed and no password typed: Save asks, and nothing is saved before
+    /// the answer. A login that another session uses stays as it is; one that nobody else uses gets the new name.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_asks_if_the_new_user_has_the_same_password"]
+    fn same_password(cx: &mut TestAppContext) {
+        use sidebar_tree::Stop;
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let ops = store.add(c, &Secret::from_slice(b"pw-1")).expect("added");
+        let mut ids = Vec::new();
+        for name in ["one", "two"] {
+            let e = Entry {
+                name: name.into(),
+                host: "127.0.0.1".into(),
+                port: Some(1),
+                user: Some("ops".into()),
+                kind: Kind::Ssh,
+                credential: Some(ops.clone()),
+                ..Entry::default()
+            };
+            ids.push(ws.update(cx, |ws, _| {
+                ws.store.as_mut().expect("store").add(e).expect("added")
+            }));
+        }
+        let saved = |id: &str, cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(id).cloned());
+            let e = e.expect("the session");
+            (e.user.unwrap_or_default(), e.credential)
+        };
+        let change = |id: &str, user: &str, cx: &mut VisualTestContext| {
+            let ed = editor(&ws, Some(id), cx);
+            ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", user, cx));
+            until(cx, |cx| {
+                ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+            });
+            ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+            cx.run_until_parked();
+        };
+        let asks = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| {
+                let c = ws.tree.confirm.as_ref()?;
+                Some((c.title.clone(), c.lines.join(" "), ws.editor.is_some()))
+            })
+        };
+        let answer = |stop: Stop, cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| ws.close_confirm(stop, window, cx));
+            cx.run_until_parked();
+        };
+        change(&ids[0], "root", cx);
+        let (title, line, open) = asks(cx).expect("it asks");
+        assert!(
+            title.contains("root") && line.contains("ops") && open,
+            "{title} {line}"
+        );
+        assert_eq!(saved(&ids[0], cx).0, "ops", "nothing is saved yet");
+        answer(Stop::Cancel, cx);
+        assert_eq!(saved(&ids[0], cx).0, "ops");
+        let ed = ws
+            .read_with(cx, |ws, _| ws.editor.clone())
+            .expect("back in the form");
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        answer(Stop::Confirm, cx);
+        until(cx, |cx| saved(&ids[0], cx).1.as_ref() != Some(&ops));
+        let (user, login) = saved(&ids[0], cx);
+        let login = login.expect("a login");
+        assert_eq!((user.as_str(), password(&login).as_str()), ("root", "pw-1"));
+        let details = |id: &String| {
+            let store = crate::credentials_view::open_store().expect("store");
+            let c = store.details(id).expect("details");
+            (c.username.unwrap_or_default(), c.label)
+        };
+        let is = |user: &str, label: &str| (user.to_string(), label.to_string());
+        assert_eq!(details(&login), is("root", "root@127.0.0.1:1"));
+        assert_eq!(
+            details(&ops),
+            is("ops", "ops@127.0.0.1:1"),
+            "session two uses it"
+        );
+        // Now only session two does. The server refused it for ops, maybe that is why.
+        crate::ssh_tab::mark_rejected(&ops);
+        change(&ids[1], "admin", cx);
+        answer(Stop::Confirm, cx);
+        // The name is written first, then the list with the label.
+        until(cx, |_| details(&ops) == is("admin", "admin@127.0.0.1:1"));
+        cx.run_until_parked();
+        assert_eq!(password(&ops), "pw-1");
+        assert_eq!(saved(&ids[1], cx), ("admin".to_string(), Some(ops.clone())));
+        // It can be right for admin.
+        until(cx, |_| !crate::ssh_tab::is_rejected(&ops));
+        // A login for many servers belongs to more than this session.
+        let mut c = Credential::new("Datacenter", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.*".into(), "10.*".into()];
+        c.require_presence = true;
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let many = store
+            .add(c, &Secret::from_slice(b"pw-many"))
+            .expect("added");
+        let e = Entry {
+            name: "three".into(),
+            host: "127.0.0.1".into(),
+            port: Some(1),
+            user: Some("ops".into()),
+            kind: Kind::Ssh,
+            credential: Some(many.clone()),
+            ..Entry::default()
+        };
+        let three = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        change(&three, "root", cx);
+        answer(Stop::Confirm, cx);
+        until(cx, |cx| saved(&three, cx).1.as_ref() != Some(&many));
+        assert_eq!(details(&many), is("ops", "Datacenter"));
+        let new = saved(&three, cx).1.expect("a login");
+        let store = crate::credentials_view::open_store().expect("store");
+        let c = store.details(&new).expect("details");
+        assert!(c.require_presence && c.hosts == ["127.0.0.1"], "{c:?}");
+        assert_eq!(c.label, "root@127.0.0.1:1 (2)");
+        // A label that MyXterm made goes along, also with a number and with ssh's name of the server; the user's own stays.
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let e = Entry {
+            host: "DB.Example".into(),
+            user: Some("root".into()),
+            kind: Kind::Ssh,
+            ..Entry::default()
+        };
+        for (old, new) in [
+            ("ops@DB.Example (3)", "root@DB.Example"),
+            ("ops@db.example", "root@DB.Example (2)"),
+            ("ops@db.example (old)", "ops@db.example (old)"),
+        ] {
+            let mut c = Credential::new(old, myxterm_vault::Kind::Password);
+            c.username = Some("ops".into());
+            c.hosts = vec!["db.example".into()];
+            let id = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+            let user = Some("root");
+            let same = crate::password_change::same_for_blocking(
+                &e,
+                &id,
+                true,
+                user,
+                "db.example",
+                &Default::default(),
+            );
+            assert_eq!(same.expect("renamed"), (id, new.to_string()));
+            store = crate::credentials_view::open_store().expect("store");
+        }
+        // On PROD the answer starts on Cancel.
+        ws.update_in(cx, |ws, window, cx| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            e.environment = Some("prod".into());
+            let login = (ops.clone(), "admin".into(), "eve".into());
+            ws.ask_same_password(e, false, login, window, cx);
+            let at = ws.tree.confirm.as_ref().map(|c| c.at);
+            assert_eq!(at, Some(Stop::Cancel));
+        });
+        answer(Stop::Cancel, cx);
+        // "Ask when connecting": saved without a login. Not even a store that is still busy gives it one, and the login
+        // that isn't this session's any more stays as it is.
+        change(&ids[1], "bob", cx);
+        let locked = crate::vault_io::write_lock();
+        answer(Stop::Confirm, cx);
+        ws.update(cx, |ws, _| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            (e.user, e.credential) = (Some("zoe".into()), None);
+            ws.store
+                .as_mut()
+                .expect("store")
+                .update(e)
+                .expect("changed");
+        });
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).2.contains("changed meanwhile"));
+        assert_eq!(details(&ops), is("admin", "admin@127.0.0.1:1"));
+        assert_eq!(saved(&ids[1], cx), ("zoe".to_string(), None));
+        ws.update(cx, |ws, _| {
+            let mut e = ws.entry_by_id(&ids[1]).cloned().expect("saved");
+            (e.user, e.credential) = (Some("bob".into()), Some(ops.clone()));
+            ws.store
+                .as_mut()
+                .expect("store")
+                .update(e)
+                .expect("changed");
+        });
+        change(&ids[1], "eve", cx);
+        answer(Stop::Alt, cx);
+        assert_eq!(saved(&ids[1], cx), ("eve".to_string(), None));
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_none()));
+    }
+
+    #[test]
+    fn a_copy_for_another_server_gets_a_login_of_its_own() {
+        alone("other_server");
+    }
+
+    /// A copy of a session is made for another server, with the login of the first one: that server's password must not be
+    /// replaced by the new one.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_copy_for_another_server_gets_a_login_of_its_own"]
+    fn other_server(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.username = Some("root".into());
+        c.hosts = vec!["192.0.2.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let first = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+        crate::vault_io::forget_details(&first);
+        let copy = Entry {
+            host: "192.0.2.1".into(),
+            port: Some(1),
+            kind: Kind::Ssh,
+            credential: Some(first.clone()),
+            ..Entry::default()
+        };
+        let copy = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(copy).expect("added")
+        });
+        let ed = editor(&ws, Some(&copy), cx);
+        // The login gives the user name.
+        ed.update(cx, |ed, cx| ed.fill_for_test("192.0.2.2", "", cx));
+        until(cx, |_| crate::vault_io::is_cached(&first));
+        cx.run_until_parked();
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+        // "Change password..." would change the login of the first server.
+        let says = ed.update_in(cx, |ed, window, cx| ed.password_change_refused(window, cx));
+        assert!(says.contains("Save the session first"), "{says}");
+        ed.update(cx, |ed, cx| ed.password_for_new_session("pw-two", cx));
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let its = |cx: &mut VisualTestContext| {
+            let e = session(&ws, "192.0.2.2", cx)?;
+            e.credential.filter(|c| *c != first)
+        };
+        until(cx, |cx| its(cx).is_some());
+        let second = its(cx).expect("a login");
+        assert_eq!(
+            (
+                password_at(&first, "192.0.2.1"),
+                password_at(&second, "192.0.2.2")
+            ),
+            ("pw-one".into(), "pw-two".into())
+        );
+        crate::vault_io::read_details_blocking(std::slice::from_ref(&second)).expect("read");
+        let c = crate::vault_io::cached(&second).expect("details");
+        assert_eq!(
+            (c.username.as_deref(), c.hosts),
+            (Some("root"), vec!["192.0.2.2".to_string()])
+        );
+    }
+
+    #[test]
+    fn a_copy_saved_before_keeps_its_hands_off_the_first_login() {
+        alone("saved_copy");
+    }
+
+    /// The copy was saved for the second server, but still has the login of the first one: "Change password..." must not
+    /// change that, neither with Save nor with "Save new password".
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_copy_saved_before_keeps_its_hands_off_the_first_login"]
+    fn saved_copy(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.username = Some("root".into());
+        c.hosts = vec!["192.0.2.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let first = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+        crate::vault_io::forget_details(&first);
+        let mut ids = Vec::new();
+        let hosts = [
+            ("192.0.2.1", Kind::Ssh),
+            ("192.0.2.2", Kind::Ssh),
+            ("192.0.2.3", Kind::Telnet),
+        ];
+        for (host, kind) in hosts {
+            let e = Entry {
+                host: host.into(),
+                port: Some(1),
+                kind,
+                credential: Some(first.clone()),
+                ..Entry::default()
+            };
+            ids.push(ws.update(cx, |ws, _| {
+                ws.store.as_mut().expect("store").add(e).expect("added")
+            }));
+        }
+        let ed = editor(&ws, Some(&ids[1]), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-two", "pw-two"], window, cx)
+        });
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(
+            says.contains("another user or server") && says.contains("under \u{201c}Password"),
+            "{says}"
+        );
+        let says = ed.update_in(cx, |ed, window, cx| {
+            ed.save_new_password_for_test(window, cx)
+        });
+        assert!(says.contains("another user or server"), "{says}");
+        // Telnet has no password field to point to.
+        let ed = editor(&ws, Some(&ids[2]), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-two", "pw-two"], window, cx)
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(says.contains("Sign in with"), "{says}");
+        cx.run_until_parked();
+        assert_eq!(password_at(&first, "192.0.2.1"), "pw-one");
+        // The first session's own form changes it as before.
+        let ed = editor(&ws, Some(&ids[0]), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        let says = ed.update_in(cx, |ed, window, cx| {
+            ed.save_new_password_for_test(window, cx)
+        });
+        assert!(!says.contains("another"), "{says}");
+        until(cx, |_| password_at(&first, "192.0.2.1") == "pw-new");
+    }
+
+    /// ~/.ssh/config can name another user and the server's real name: ssh signs in with those, so the login is for them.
+    #[cfg(unix)]
+    #[test]
+    fn a_login_for_system_ssh_is_for_what_ssh_uses() {
+        use myxterm_sshterm::system::Probe;
+        let dir = std::env::temp_dir().join(format!("mx-pwfield-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("folder");
+        let config = dir.join("config");
+        let text = "Host web\n HostName 192.0.2.20\n User deploy\nHost *\n User admin\n";
+        std::fs::write(&config, text).expect("config");
+        let login = |host: &str, user: Option<&str>, engine| {
+            let mut e = Entry {
+                host: host.into(),
+                user: user.map(str::to_string),
+                kind: Kind::Ssh,
+                ..Entry::default()
+            };
+            e.ssh.engine = engine;
+            let ssh = crate::ssh_tab::probe_for(&e).map(|mut p| {
+                p.options.insert(0, "-F".into());
+                p.options.insert(1, config.display().to_string());
+                p.resolve().expect("ssh -G")
+            });
+            let (user, host) = signs_in_as(&e, ssh.map(|r| (r.user, r.host)));
+            (user.unwrap_or_default(), host)
+        };
+        use myxterm_sessions::Engine::{Builtin, System};
+        let is = |user: &str, host: &str| (user.to_string(), host.to_string());
+        assert_eq!(login("web", None, System), is("deploy", "192.0.2.20"));
+        assert_eq!(login("192.0.2.30", None, System), is("admin", "192.0.2.30"));
+        assert_eq!(login("web", Some("ops"), System), is("ops", "192.0.2.20"));
+        // The built-in engine doesn't read that file.
+        let me = connect::local_user().unwrap_or_default();
+        assert_eq!(login("web", None, Builtin), is(&me, "web"));
+        let _ = std::fs::remove_file(&config);
+        let _ = std::fs::remove_dir(&dir);
+    }
+
+    #[test]
+    fn save_takes_a_changed_password_along() {
+        alone("changed_password");
+    }
+
+    /// "Change password..." is filled in and Save pressed, not "Save new password". The new password was lost
+    /// without a word. It is stored after the session, and never sent before: the session can go to another server now.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_takes_a_changed_password_along"]
+    fn changed_password(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("own", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-old")).expect("added");
+        let e = Entry {
+            host: "127.0.0.1".into(),
+            user: Some("ops".into()),
+            port: Some(1),
+            kind: Kind::Ssh,
+            credential: Some(login.clone()),
+            ..Entry::default()
+        };
+        let id = ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        });
+        let before = shown(&ws, cx).0;
+        let ed = editor(&ws, Some(&id), cx);
+        let save = |new: [&str; 2], cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                ed.update(cx, |ed, cx| {
+                    ed.change_password_for_test(new, window, cx);
+                })
+            });
+            cx.run_until_parked();
+            ed.update(cx, |ed, cx| ed.save_for_test_and_connect(cx));
+            cx.run_until_parked();
+        };
+        // Two different entries: nothing is saved, and the form says why.
+        save(["pw-new", "pw-other"], cx);
+        assert_eq!(shown(&ws, cx), (before, true, String::new()));
+        let says = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(says.contains("don't match"), "{says}");
+        // Once right: the session, the password, the connection.
+        let locked = crate::vault_io::write_lock();
+        save(["pw-new", "pw-new"], cx);
+        assert_eq!(shown(&ws, cx), (before, false, String::new()));
+        assert_eq!(password(&login), "pw-old");
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).0 > before);
+        assert_eq!(password(&login), "pw-new");
+        // The session is sent elsewhere while the store is busy: its login keeps the password of the first machine
+        // (GHSA-46cm-f6wh-mw2h).
+        let ed = editor(&ws, Some(&id), cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-late", "pw-late"], window, cx)
+        });
+        let locked = crate::vault_io::write_lock();
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        ws.update(cx, |ws, _| {
+            let mut e = ws.entry_by_id(&id).expect("saved").clone();
+            e.jump = Some("ops@gw.example".into());
+            ws.store.as_mut().expect("store").update(e).expect("saved")
+        });
+        drop(locked);
+        until(cx, |cx| shown(&ws, cx).2.contains("changed meanwhile"));
+        assert_eq!(password(&login), "pw-new");
+        ws.update(cx, |ws, _| ws.banner = None);
+        // It can't be stored: then the session isn't connected with the old one.
+        let before = shown(&ws, cx).0;
+        ws.update_in(cx, |ws, window, cx| {
+            let typed = Typed::Change {
+                id: "no-such-login".into(),
+                label: "own".into(),
+                secret: Secret::from_slice(b"pw-lost"),
+            };
+            ws.store_typed(id, typed, true, window, cx)
+        });
+        until(cx, |cx| !shown(&ws, cx).2.is_empty());
+        let (tabs, _, says) = shown(&ws, cx);
+        assert!(says.contains("not the new password"), "{says}");
+        assert_eq!(tabs, before);
+    }
+}
+
+/// What becomes of saved logins and typed passwords when a session is saved, in the real window.
+#[cfg(test)]
+mod saved_login_ui_tests {
+    use super::hosts_ui_tests::{in_profile_with, read_question};
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use myxterm_vault::{Credential, Secret};
+
+    fn alone(name: &str) {
+        let name = format!("workspace::saved_login_ui_tests::{name}");
+        in_profile_with(&name, &[("MYXTERM_DEMO", "1")]);
+    }
+
+    fn until(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if done(cx) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("still waiting");
+    }
+
+    fn start(cx: &mut TestAppContext) -> (Entity<Workspace>, &mut VisualTestContext) {
+        assert!(
+            std::env::var_os("MYXTERM_DEMO").is_some(),
+            "never the real store"
+        );
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        cx.run_until_parked();
+        ws.update(cx, |ws, _| ws.banner = None);
+        (ws, cx)
+    }
+
+    fn editor(
+        ws: &Entity<Workspace>,
+        id: &str,
+        cx: &mut VisualTestContext,
+    ) -> Entity<SessionEditor> {
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_editor(window, cx);
+            ws.open_editor(Some(id.to_string()), Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| ws.editor.clone())
+            .expect("the editor")
+    }
+
+    fn add(ws: &Entity<Workspace>, e: Entry, cx: &mut VisualTestContext) -> String {
+        ws.update(cx, |ws, _| {
+            ws.store.as_mut().expect("store").add(e).expect("added")
+        })
+    }
+
+    fn ssh(name: &str, host: &str, user: &str, login: Option<&str>) -> Entry {
+        Entry {
+            name: name.into(),
+            host: host.into(),
+            port: Some(1),
+            user: Some(user.into()),
+            kind: Kind::Ssh,
+            credential: login.map(str::to_string),
+            ..Entry::default()
+        }
+    }
+
+    fn password(login: &str, host: &str) -> String {
+        let store = crate::credentials_view::open_store().expect("store");
+        let to = myxterm_vault::Destination {
+            host,
+            encrypted: true,
+            prod: false,
+            exact_scope: false,
+            confirmed: true,
+            user: None,
+        };
+        let secret = store.release_to(login, &to).expect("released").secret;
+        String::from_utf8(secret.expose().to_vec()).expect("text")
+    }
+
+    #[test]
+    fn the_same_password_for_another_user_of_an_imported_login() {
+        alone("same_of_imported");
+    }
+
+    /// As the MobaXterm import leaves it: one login for two servers, not confirmed by a server yet. The user name of one
+    /// session is changed, and Save asks "Use the same password for root?". The answer "Keep the same password" has to
+    /// work.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn same_of_imported(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("switches", myxterm_vault::Kind::Password);
+        c.username = Some("admin".into());
+        c.hosts = vec!["127.0.0.1".into(), "127.0.0.2".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let list = [(c, Secret::from_slice(b"pw-moba"))];
+        let (ids, failed) = store.add_import("moba-1-00000001", &list).expect("import");
+        assert!(failed.is_none());
+        let login = ids[0].clone();
+        let one = add(&ws, ssh("sw1", "127.0.0.1", "admin", Some(&login)), cx);
+        add(&ws, ssh("sw2", "127.0.0.2", "admin", Some(&login)), cx);
+        let ed = editor(&ws, &one, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "it asks"
+        );
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_confirm(sidebar_tree::Stop::Confirm, window, cx)
+        });
+        let its = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&one).cloned().expect("saved"))
+        };
+        until(cx, |cx| {
+            its(cx).credential.as_ref() != Some(&login)
+                || ws.read_with(cx, |ws, _| ws.banner.is_some())
+        });
+        let banner = ws.read_with(cx, |ws, _| ws.banner.clone());
+        let e = its(cx);
+        assert_eq!(banner, None, "{:?} still has {:?}", e.user, e.credential);
+        let new = e.credential.expect("a login");
+        assert_eq!(password(&new, "127.0.0.1"), "pw-moba");
+        // No server has accepted it for root either, and what is said names it.
+        let store = crate::credentials_view::open_store().expect("store");
+        let row = store.get(&new).expect("listed");
+        assert!(row.asks_first() && store.get(&login).expect("listed").asks_first());
+        assert_eq!(row.label, "root@127.0.0.1:1");
+        let said = ws.read_with(cx, |ws, _| ws.toasts.last().map(|t| t.text.clone()));
+        let said = said.expect("said");
+        assert!(said.contains(&row.label) && !said.contains(&new), "{said}");
+    }
+
+    #[test]
+    fn a_form_opened_while_the_store_works_keeps_the_new_login() {
+        alone("stale_form");
+    }
+
+    /// A password was typed and saved; the keyring takes its time (it has to be unlocked). The form is opened once more,
+    /// then the store is done and the session gets its login. Save in that form must not take the login away unsaid. (The
+    /// same with the last step of the Xshell import, which can be hidden while it stores the passwords.) "No login" that
+    /// is chosen by hand still takes it away.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn stale_form(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-typed", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let ed = editor(&ws, &id, cx);
+        drop(locked);
+        let its = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned());
+            e.expect("saved").credential
+        };
+        until(cx, |cx| its(cx).is_some());
+        ws.update(cx, |ws, _| ws.banner = None);
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let (open, said) = ws.read_with(cx, |ws, _| (ws.editor.is_some(), ws.banner.is_some()));
+        assert!(
+            its(cx).is_some() || open || said,
+            "the session lost the login it just got, and nothing is said"
+        );
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.no_login_for_test(window, cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(its(cx), None);
+    }
+
+    #[test]
+    fn a_session_deleted_meanwhile_takes_nothing_typed_along() {
+        alone("deleted_meanwhile");
+    }
+
+    /// Another MyXterm deletes the session while its form is open. The first Save says so; the second one must not close
+    /// the form as if all was saved: the changes and the typed password would be gone without a word.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_meanwhile(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.password_for_new_session("pw-typed", cx));
+        let path = ws.read_with(cx, |ws, _| ws.store.as_ref().unwrap().path().to_path_buf());
+        let mut other = Store::load(path).expect("the other MyXterm");
+        assert!(other.remove(&id).expect("deleted there"));
+        ed.update(cx, |ed, cx| {
+            ed.fill_for_test("127.0.0.9", "ops", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let said = ws.update(cx, |ws, _| ws.banner.take());
+        assert!(
+            said.is_some_and(|s| s.contains("Couldn't save")),
+            "the first one says it"
+        );
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_some()));
+        // The user presses Save once more.
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let (open, banner) = ws.read_with(cx, |ws, _| (ws.editor.is_some(), ws.banner.clone()));
+        assert!(open, "what was typed is still there");
+        let banner = banner.expect("said");
+        assert!(banner.contains("no longer exists"), "{banner}");
+        assert!(ed.update(cx, |ed, cx| ed.take_typed(cx)).is_some());
+    }
+
+    #[test]
+    fn a_login_of_several_sessions_is_not_changed_unsaid() {
+        alone("shared_change");
+    }
+
+    /// As the Xshell import leaves it: one login for the same user and password on two servers. The password was changed on
+    /// one of them, and is changed in that session's form. That it goes to the other server, too, has to be said before.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn shared_change(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@127.0.0.1 +1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into(), "127.0.0.2".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-old")).expect("added");
+        let one = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        add(&ws, ssh("two", "127.0.0.2", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &one, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("pw-shared").is_some(), "said before Save");
+        assert_eq!(password(&login, "127.0.0.2"), "pw-old");
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        // One that only this session uses: there is nothing to say.
+        let mut c = Credential::new("ops@127.0.0.3", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.3".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let own = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+        let three = add(&ws, ssh("three", "127.0.0.3", "ops", Some(&own)), cx);
+        let ed = editor(&ws, &three, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.change_password_for_test(["pw-new", "pw-new"], window, cx)
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("pw-shared").is_none());
+    }
+
+    #[test]
+    fn an_impatient_second_press_does_not_answer_the_question() {
+        alone("second_press");
+    }
+
+    /// Ctrl+Enter is pressed twice, because the first one seemed to do nothing. The second one must not answer "Use the
+    /// same password for root?", which nobody has read. (The other sheets here wait 0.7 s for that.)
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn second_press(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "it asks"
+        );
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()),
+            "answered: root gets the password of ops"
+        );
+        // Once it can have been read, Enter answers.
+        read_question(cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
+    }
+
+    #[test]
+    fn a_session_whose_login_was_deleted_has_the_password_field() {
+        alone("deleted_login");
+    }
+
+    /// The login was deleted (Forget password in another session that shared it, or Credentials). The form says
+    /// "(deleted login)": this is when a password has to be typed, and there is no field for it.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(
+            &ws,
+            ssh("one", "127.0.0.1", "ops", Some("c-0123456789abcdef")),
+            cx,
+        );
+        let ed = editor(&ws, &id, cx);
+        cx.run_until_parked();
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+    }
+
+    #[test]
+    fn new_session_does_not_throw_an_open_form_away() {
+        alone("form_replaced");
+    }
+
+    /// Ctrl+Shift+N does nothing in the open form. Another way to a new session (the list, another window) leaves one alone
+    /// that something was typed in, and gives it the keyboard; an untouched one is replaced.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn form_replaced(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let new = crate::platform::key("cmd-n", "ctrl-shift-n");
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.simulate_keystrokes(new);
+        crate::held_key::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let now = ws.read_with(cx, |ws, _| ws.editor.clone());
+        assert!(now.as_ref() == Some(&ed), "an open form comes first");
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_editor(None, Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        let now = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert!(now != ed && !cx.update(|_, cx| now.read(cx).touched(cx)));
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.password_for_new_session("pw-typed", cx);
+            ed.focus_user(window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(new);
+        crate::held_key::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let same = ws.read_with(cx, |ws, _| ws.editor.as_ref() == Some(&ed));
+        assert!(same, "another form is open, what was typed is gone");
+        let at = ed.read_with(cx, |ed, cx| ed.focus_handle(cx));
+        assert!(cx.update(|window, cx| at.contains_focused(window, cx)));
+        // One letter in a text field counts, too.
+        ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+        let ed = editor(&ws, &id, cx);
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.simulate_input("x");
+        assert!(cx.update(|_, cx| ed.read(cx).touched(cx)));
+    }
+
+    #[test]
+    fn an_impatient_second_press_does_not_confirm_a_prod_change() {
+        alone("second_press_prod");
+    }
+
+    /// A double Ctrl+Enter in the form of a PROD session: the first one only says "Removes the PROD mark ... press
+    /// Confirm save". The second one, a moment later, was not pressed for that.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn second_press_prod(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut e = ssh("db", "127.0.0.1", "ops", None);
+        e.environment = Some("PROD".into());
+        let id = add(&ws, e, cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.9", "ops", cx));
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        cx.run_until_parked();
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        for _ in 0..2 {
+            cx.simulate_keystrokes(save);
+            HeldKeys::hands_off(cx);
+            cx.run_until_parked();
+        }
+        let host = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).map(|e| e.host.clone()));
+        assert_eq!(
+            host.as_deref(),
+            Some("127.0.0.1"),
+            "saved, and nobody read it"
+        );
+        // Once it can have been read, it counts.
+        read_question(cx);
+        cx.simulate_keystrokes(save);
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        let host = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).map(|e| e.host.clone()));
+        assert_eq!(host.as_deref(), Some("127.0.0.9"));
+    }
+
+    #[test]
+    fn a_new_login_is_not_given_to_another_user_unsaid() {
+        alone("stale_form_of_another");
+    }
+
+    /// As `stale_form`, but the user name was changed in the open form. The login that arrives meanwhile is for the former
+    /// user: the session doesn't get it for the new one, and that is said.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn stale_form_of_another(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", None), cx);
+        let locked = crate::vault_io::write_lock();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-ops", cx);
+            ed.press_save_for_test(cx)
+        });
+        cx.run_until_parked();
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        drop(locked);
+        let its = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().expect("saved"))
+        };
+        until(cx, |cx| its(cx).credential.is_some());
+        let ops = its(cx).credential;
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let e = its(cx);
+        assert_eq!((e.user.as_deref(), e.credential), (Some("root"), None));
+        let said = ws.read_with(cx, |ws, _| ws.banner.clone()).expect("said");
+        assert!(said.contains("ops@127.0.0.1:1"), "{said}");
+        // It is still listed: somebody can have chosen it by hand.
+        assert_eq!(password(&ops.expect("a login"), "127.0.0.1"), "pw-ops");
+    }
+
+    #[test]
+    fn a_question_over_the_form_keeps_the_keyboard() {
+        alone("question_over_form");
+    }
+
+    /// "Use the same password for root?" is open over the form. New session (from another window, say) changes
+    /// nothing: Escape is still for the question, and the form with all that was typed stays.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn question_over_form(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        let state = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| (ws.tree.confirm.is_some(), ws.editor.is_some()))
+        };
+        assert_eq!(state(cx), (true, true), "it asks");
+        cx.simulate_keystrokes(crate::platform::key("cmd-n", "ctrl-shift-n"));
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+        assert_eq!(
+            state(cx),
+            (false, true),
+            "(the question, the form): Escape answers the question"
+        );
+    }
+
+    #[test]
+    fn a_held_enter_does_not_answer_the_question_later() {
+        alone("held_enter");
+    }
+
+    /// Ctrl+Enter opens the question and is held on: its repeats don't answer, also not after 0.7 s. Nor does a press that
+    /// is marked as a repeat.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn held_enter(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        let (ws, cx) = start(cx);
+        cx.update(|window, cx| {
+            crate::bindings(cx);
+            window.activate_window();
+        });
+        let mut c = Credential::new("ops@127.0.0.1:1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["127.0.0.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-ops")).expect("added");
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(&login)), cx);
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.fill_for_test("127.0.0.1", "root", cx));
+        until(cx, |cx| {
+            ed.read_with(cx, |ed, cx| ed.has_password_field(cx))
+        });
+        ed.update_in(cx, |ed, window, cx| ed.focus_user(window, cx));
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        let asks = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, _| ws.tree.confirm.is_some());
+        assert!(asks(cx));
+        for _ in 0..10 {
+            read_question(cx);
+            // X11: not marked as a repeat.
+            cx.simulate_keystrokes(save);
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            assert!(asks(cx), "a repeat answered");
+        }
+        HeldKeys::hands_off(cx);
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: gpui::Keystroke::parse("enter").expect("key"),
+            is_held: true,
+            prefer_character_input: false,
+        });
+        assert!(asks(cx), "a marked repeat answered");
+    }
+
+    #[test]
+    fn a_password_typed_for_a_deleted_login_is_stored() {
+        alone("deleted_login_typed");
+    }
+
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn deleted_login_typed(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let gone = "c-0123456789abcdef";
+        let id = add(&ws, ssh("one", "127.0.0.1", "ops", Some(gone)), cx);
+        let its = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned());
+            e.expect("saved").credential
+        };
+        // Saved without a change, it is what it was.
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| ed.press_save_for_test(cx));
+        cx.run_until_parked();
+        assert_eq!(its(cx).as_deref(), Some(gone));
+        let ed = editor(&ws, &id, cx);
+        ed.update(cx, |ed, cx| {
+            ed.password_for_new_session("pw-new", cx);
+            ed.press_save_for_test(cx)
+        });
+        until(cx, |cx| its(cx).as_deref() != Some(gone));
+        assert_eq!(password(&its(cx).expect("a login"), "127.0.0.1"), "pw-new");
+    }
+
+    #[test]
+    fn an_untouched_form_of_any_type_is_replaced() {
+        alone("untouched_forms");
+    }
+
+    /// A form that was only looked at doesn't count as changed, whatever it reads in the background.
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn untouched_forms(cx: &mut TestAppContext) {
+        let (ws, cx) = start(cx);
+        let mut c = Credential::new("ops@192.0.2.1", myxterm_vault::Kind::Password);
+        c.username = Some("ops".into());
+        c.hosts = vec!["192.0.2.9".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw")).expect("added");
+        for kind in [
+            Kind::Ssh,
+            Kind::Mosh,
+            Kind::Telnet,
+            Kind::Serial,
+            Kind::Local,
+            Kind::Rdp,
+            Kind::Vnc,
+            Kind::Web,
+            Kind::Ftp,
+        ] {
+            let mut e = Entry {
+                name: format!("{kind:?}"),
+                kind,
+                ..Entry::default()
+            };
+            match kind {
+                Kind::Serial => e.serial.port = "/dev/ttyUSB0".into(),
+                Kind::Local => {}
+                Kind::Web => e.web.url = "https://192.0.2.1/".into(),
+                Kind::Ssh | Kind::Mosh | Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Ftp => {
+                    e.host = "192.0.2.1".into()
+                }
+                // Its form can't save it yet.
+                Kind::S3 => unreachable!(),
+            }
+            if let Kind::Ssh | Kind::Rdp | Kind::Telnet | Kind::Ftp = kind {
+                e.user = Some("ops".into());
+                e.credential = Some(login.clone());
+            }
+            let id = add(&ws, e, cx);
+            let ed = editor(&ws, &id, cx);
+            for _ in 0..20 {
+                cx.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            cx.simulate_keystrokes("tab tab tab");
+            cx.run_until_parked();
+            assert!(!cx.update(|_, cx| ed.read(cx).touched(cx)), "{kind:?}");
+        }
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_editor(window, cx);
+            ws.open_editor(None, Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert!(!cx.update(|_, cx| ed.read(cx).touched(cx)), "a new one");
+    }
+}
+
 /// The Hosts page as a user sees it: the real workspace in GPUI's test window, with saved sessions in a throw-away
 /// profile (HOME and the config folders of the test process point at a temporary directory; nextest runs each test
 /// in its own process).
@@ -15981,6 +18485,9 @@ pub(crate) mod hosts_ui_tests {
         let text = String::from_utf8_lossy(&text);
         let _ = std::fs::remove_file(&log);
         let _ = std::fs::remove_dir_all(&dir);
+        // What demo mode keeps outside of the profile.
+        let demo = std::env::temp_dir().join(format!("myxterm-demo-{}", child.id()));
+        let _ = std::fs::remove_dir_all(&demo);
         match status {
             Ok(status) => assert!(
                 status.success() && text.contains("1 passed"),
@@ -16234,6 +18741,12 @@ pub(crate) mod hosts_ui_tests {
             "workspace::hosts_ui_tests::console_way_child",
             &[("MYXTERM_DEMO", "1")],
         );
+    }
+
+    /// The question on screen has been there long enough for a key to answer it.
+    pub(crate) fn read_question(cx: &VisualTestContext) {
+        cx.executor()
+            .advance_clock(crate::import_passwords::UNREAD * 2);
     }
 
     #[gpui::test]
@@ -16861,8 +19374,13 @@ pub(crate) mod hosts_ui_tests {
         cx.run_until_parked();
         let width =
             |cx: &mut VisualTestContext| ws.update_in(cx, |ws, window, _| ws.sidebar_w(window));
+        // Above the arrow in its middle.
+        let edge = |cx: &mut VisualTestContext| {
+            let b = cx.debug_bounds("side-handle-sessions").expect("edge");
+            gpui::point(b.center().x, b.top() + px(100.0))
+        };
         let drag = |cx: &mut VisualTestContext, by: f32| {
-            let from = cx.debug_bounds("sidebar-edge").expect("edge").center();
+            let from = edge(cx);
             let to = from + gpui::point(px(by), px(0.0));
             cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
             for f in [0.2, 0.6, 1.0] {
@@ -16870,10 +19388,10 @@ pub(crate) mod hosts_ui_tests {
                 cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
                 cx.run_until_parked();
             }
-            assert!(ws.read_with(cx, |ws, _| ws.sidebar_drag));
+            assert!(ws.read_with(cx, |ws, _| ws.side_drag.is_some()));
             cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
             cx.run_until_parked();
-            assert!(!ws.read_with(cx, |ws, _| ws.sidebar_drag), "settled");
+            assert!(!ws.read_with(cx, |ws, _| ws.side_drag.is_some()), "settled");
         };
         assert_eq!(width(cx), 260.0);
         drag(cx, 140.0);
@@ -16892,19 +19410,19 @@ pub(crate) mod hosts_ui_tests {
         });
         cx.run_until_parked();
         assert!(crate::app_settings::load().0.sidebar_right);
-        let edge = cx.debug_bounds("sidebar-edge").expect("edge").center();
-        assert!(edge.x > px(900.0), "{edge:?}");
+        let edge_at = edge(cx);
+        assert!(edge_at.x > px(900.0), "{edge_at:?}");
         drag(cx, -60.0);
         assert!((wide + 56.0..=wide + 66.0).contains(&width(cx)));
         // A double-click: the default again.
-        let edge = cx.debug_bounds("sidebar-edge").expect("edge").center();
+        let edge_at = edge(cx);
         cx.simulate_event(MouseDownEvent {
-            position: edge,
+            position: edge_at,
             button: MouseButton::Left,
             click_count: 2,
             ..Default::default()
         });
-        cx.simulate_mouse_up(edge, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(edge_at, MouseButton::Left, Modifiers::none());
         cx.run_until_parked();
         assert_eq!(width(cx), 260.0);
         assert_eq!(crate::app_settings::load().0.sidebar_width, None);
@@ -16973,7 +19491,9 @@ pub(crate) mod hosts_ui_tests {
             assert!(ws.tree.shift.max > 30.0);
         });
         // Wide enough: nothing to scroll sideways, and the names are back at their place.
-        ws.update(cx, |ws, cx| ws.set_sidebar_width(Some(720.0), cx));
+        ws.update(cx, |ws, cx| {
+            ws.set_side_width(side_handle::Panel::Sessions, Some(720.0), cx)
+        });
         cx.run_until_parked();
         assert!(cx.debug_bounds("tree-shift").is_none());
         ws.read_with(cx, |ws, _| {
@@ -17916,6 +20436,121 @@ mod update_disclosure_ui_tests {
     }
 }
 
+/// APP-130: the texts of questions and notifications can be selected and copied, in the real window.
+#[cfg(test)]
+mod select_text_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext};
+
+    #[test]
+    fn questions_and_notifications_can_be_copied() {
+        in_profile("workspace::select_text_ui_tests::copied");
+    }
+
+    const COPY: &str = if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    };
+
+    fn clipboard(cx: &mut VisualTestContext) -> String {
+        let item = cx.read_from_clipboard();
+        item.and_then(|i| i.text()).unwrap_or_default()
+    }
+
+    /// Where the pointer is a text pointer, from the left, in the row at `y`.
+    fn drag(from: Point<Pixels>, to: Point<Pixels>, cx: &mut VisualTestContext) {
+        let none = Modifiers::none();
+        cx.simulate_mouse_move(from, None, none);
+        cx.simulate_mouse_down(from, MouseButton::Left, none);
+        cx.simulate_mouse_move(to, MouseButton::Left, none);
+        cx.simulate_mouse_up(to, MouseButton::Left, none);
+        cx.run_until_parked();
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by questions_and_notifications_can_be_copied"]
+    fn copied(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        // A question: Ctrl+C takes all of it, and it stays open; Escape still answers it.
+        ws.update_in(cx, |ws, window, cx| {
+            let confirm = sidebar_tree::Confirm {
+                title: "Delete 2 sessions?".into(),
+                lines: vec!["db-1.example".into(), "db-2.example".into()],
+                prod: 0,
+                button: "Delete".into(),
+                alt: None,
+                action: sidebar_tree::ConfirmAction::OpenAll(Vec::new()),
+                at: sidebar_tree::Stop::Cancel,
+            };
+            ws.ask(confirm, window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(
+            clipboard(cx),
+            "Delete 2 sessions?\ndb-1.example\ndb-2.example"
+        );
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_some()));
+        cx.simulate_keystrokes("escape");
+        assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
+        // Selecting in the warning bar leaves the keyboard where it is.
+        ws.update_in(cx, |ws, window, cx| {
+            window.focus(&ws.tree.focus, cx);
+            ws.banner = Some("Couldn't save web-1.example".into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let b = cx.debug_bounds("banner-text").expect("drawn");
+        let y = b.center().y;
+        drag(
+            gpui::point(b.left() + px(0.5), y),
+            gpui::point(b.right(), y),
+            cx,
+        );
+        assert!(ws.update_in(cx, |ws, window, _| ws.tree.focus.is_focused(window)));
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(clipboard(cx), "Couldn't save web-1.example");
+        cx.update(|_, cx| crate::select_text::key_up(cx));
+        ws.update(cx, |ws, _| ws.banner = None);
+        // A notification stays while its text is selected, and goes when it isn't any more.
+        ws.update(cx, |ws, cx| {
+            // Not the one about update checks, and no check while the clock of this test runs on.
+            ws.toasts.clear();
+            ws.upd_timer = None;
+            ws.info = Some("Copied 3 files to web-1.example".into());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let shown = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, _| ws.toasts.len());
+        assert_eq!(shown(cx), 1);
+        let b = cx.debug_bounds("toast-text").expect("drawn");
+        drag(
+            b.origin + gpui::point(px(0.5), px(4.0)),
+            b.bottom_right(),
+            cx,
+        );
+        cx.simulate_mouse_move(gpui::point(px(700.0), px(300.0)), None, Modifiers::none());
+        for _ in 0..4 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+        }
+        assert_eq!(shown(cx), 1, "selected: it stays");
+        cx.simulate_keystrokes(COPY);
+        assert_eq!(clipboard(cx), "Copied 3 files to web-1.example");
+        for _ in 0..3 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+        }
+        assert_eq!(shown(cx), 0);
+    }
+}
+
 /// QA (build 6704788): dragging the scrollbar thumb of a terminal tab in the real workspace.
 #[cfg(test)]
 mod scrollbar_ui_tests {
@@ -18805,6 +21440,7 @@ mod settings_scroll_ui_tests {
                 window.focus(&i.focus_handle(cx), cx);
             });
             cx.run_until_parked();
+            crate::held_key::HeldKeys::hands_off(cx);
             cx.simulate_keystrokes("enter");
             cx.run_until_parked();
         };
@@ -19190,6 +21826,69 @@ mod settings_scroll_ui_tests {
             missed.join("\n")
         );
         assert!(checked.len() >= 20, "{checked:?}");
+    }
+}
+
+/// SESS-126: Shift+Left and Shift+Right switch tabs if chosen, never in a text field.
+#[cfg(test)]
+mod shift_arrow_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[test]
+    fn shift_arrows_act_when_chosen() {
+        in_profile("workspace::shift_arrow_ui_tests::shift_arrows");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by shift_arrows_act_when_chosen"]
+    fn shift_arrows(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        // As at the start of the program: the app's keys, then those of text fields.
+        cx.update(crate::bindings);
+        cx.update(crate::text_input::bind_keys);
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_credentials(window, cx);
+            ws.open_keys(window, cx);
+        });
+        cx.run_until_parked();
+        let press = |keys: &str, cx: &mut gpui::VisualTestContext| {
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+            ws.update_in(cx, |ws, window, _| ws.active_in(window))
+        };
+        let last = ws.read_with(cx, |ws, _| ws.tabs.len()) - 1;
+        ws.update_in(cx, |ws, window, cx| ws.activate(last, window, cx));
+        assert_eq!(press("shift-left", cx), last, "off by default");
+        ws.update(cx, |ws, cx| {
+            ws.shift_arrows = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert_eq!(press("shift-left", cx), last - 1);
+        assert_eq!(press("shift-right", cx), last);
+        // The Hosts page has a search field: there the keys select text.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.activate(0, window, cx);
+            window.focus(&ws.filter_focus, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(press("shift-right", cx), 0, "a text field");
+        // Nor in a field that does nothing with these keys: a password field, the search in a terminal.
+        // And the session list moves long names with them.
+        for name in ["TextInput", "SecureInput", "FindBar", "SessionTree"] {
+            let keys = crate::key_bindings();
+            let mut map = gpui::Keymap::default();
+            map.add_bindings(keys);
+            let inner = gpui::KeyContext::parse(name).expect("context");
+            let root = ws.read_with(cx, |ws, _| ws.key_context(MAIN_STRIP));
+            let stroke = gpui::Keystroke::parse("shift-right").expect("key");
+            let (hits, _) = map.bindings_for_input(&[stroke], &[root, inner]);
+            assert!(hits.is_empty(), "{name}");
+        }
     }
 }
 
@@ -19619,6 +22318,82 @@ mod plus_ui_tests {
     }
 }
 
+/// SESS-124: a new session goes to the folder that is highlighted in the tree.
+#[cfg(test)]
+mod new_session_folder_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[test]
+    fn a_new_session_goes_to_the_highlighted_folder() {
+        in_profile("workspace::new_session_folder_ui_tests::highlighted");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_new_session_goes_to_the_highlighted_folder"]
+    fn highlighted(cx: &mut TestAppContext) {
+        use crate::session_tree::Key;
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        cx.run_until_parked();
+        let path = |p: &str| p.split('/').map(str::to_string).collect::<Vec<_>>();
+        let add = |name: &str, folder: Vec<String>, cx: &mut gpui::VisualTestContext| {
+            let e = Entry {
+                name: name.into(),
+                host: "192.0.2.1".into(),
+                folder,
+                ..Entry::default()
+            };
+            ws.update(cx, |ws, _| {
+                ws.store.as_mut().expect("store").add(e).expect("added")
+            })
+        };
+        let inside = add("sw1", path("DC/Switches"), cx);
+        let top = add("top", Vec::new(), cx);
+        // What the New session action opens with this row highlighted.
+        let opens = |key: Option<Key>, cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.set_cursor(key);
+                ws.open_editor(None, Vec::new(), window, cx);
+            });
+            cx.run_until_parked();
+            let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+            let folder = ed.read_with(cx, |ed, cx| ed.folder_for_test(cx));
+            ws.update_in(cx, |ws, window, cx| ws.close_editor(window, cx));
+            folder
+        };
+        assert_eq!(opens(Some(Key::Folder(path("DC"))), cx), "DC");
+        assert_eq!(opens(Some(Key::Session(inside.clone())), cx), "DC/Switches");
+        assert_eq!(
+            opens(Some(Key::Favorite(inside.clone())), cx),
+            "DC/Switches"
+        );
+        assert_eq!(opens(Some(Key::Session(top)), cx), "");
+        assert_eq!(opens(Some(Key::Local), cx), "");
+        assert_eq!(opens(None, cx), "");
+        // Saved into a collapsed folder, the new session is in sight.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.set_cursor(Some(Key::Folder(path("DC/Switches"))));
+            ws.set_collapsed(&path("DC/Switches"), true);
+            ws.set_collapsed(&path("DC"), true);
+            ws.open_editor(None, Vec::new(), window, cx);
+        });
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        ed.update(cx, |ed, cx| ed.save_new_for_test("192.0.2.9", cx));
+        cx.run_until_parked();
+        assert!(ws.update(cx, |ws, _| ws.editor.is_none() && ws.cursor_visible()));
+        // "New session here" and an existing session have their own.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.set_cursor(Some(Key::Session(inside)));
+            ws.open_editor(None, path("Lab"), window, cx);
+        });
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone()).expect("open");
+        assert_eq!(ed.read_with(cx, |ed, cx| ed.folder_for_test(cx)), "Lab");
+    }
+}
+
 /// Issue #358: Settings › Tab width sizes the tabs, and Compact draws a PROD tab's label as a dot.
 #[cfg(test)]
 mod tab_width_ui_tests {
@@ -19667,6 +22442,77 @@ mod tab_width_ui_tests {
             assert_eq!(has_dot, w == TabWidth::Compact, "{w:?}");
         }
         assert_eq!(widths, [140.0, 180.0, 300.0]);
+    }
+}
+
+/// APP-117: "Session list: Compact" shows more rows, and what depends on their height goes along.
+#[cfg(test)]
+mod session_list_ui_tests {
+    use super::hosts_ui_tests::in_profile;
+    use super::*;
+    use crate::app_settings::SessionList;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn a_compact_session_list_has_lower_rows() {
+        in_profile("workspace::session_list_ui_tests::compact");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_compact_session_list_has_lower_rows"]
+    fn compact(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = cx.add_window_view(Workspace::new);
+        cx.simulate_resize(gpui::size(px(1600.0), px(900.0)));
+        ws.update(cx, |ws, cx| {
+            let store = ws.store.as_mut().expect("store");
+            for n in 0..40 {
+                let e = Entry {
+                    name: format!("s{n:02}"),
+                    host: "192.0.2.1".into(),
+                    ..Entry::default()
+                };
+                store.add(e).expect("added");
+            }
+            cx.notify();
+        });
+        let click = |row: usize, cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            let list = ws.read_with(cx, |ws, _| ws.tree.scroll.0.borrow().base_handle.bounds());
+            let h = ws.read_with(cx, |ws, _| ws.row_h());
+            let at = list.origin + gpui::point(px(120.0), px(h * (row as f32 + 0.5)));
+            cx.simulate_click(at, Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| ws.cursor_row())
+        };
+        assert_eq!(ws.read_with(cx, |ws, _| ws.row_h()), 28.0);
+        assert_eq!(click(12, cx), Some(12));
+        ws.update(cx, |ws, cx| {
+            ws.session_list = SessionList::Compact;
+            cx.notify();
+        });
+        assert_eq!(ws.read_with(cx, |ws, _| ws.row_h()), 18.0);
+        // PROD plates of rows below each other don't touch.
+        ws.update(cx, |ws, cx| {
+            let store = ws.store.as_mut().expect("store");
+            for mut e in store.entries().to_vec() {
+                e.environment = Some("prod".into());
+                store.update(e).expect("saved");
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let first = ws.read_with(cx, |ws, _| ws.cursor_row()).expect("row");
+        let plate = |row: usize, cx: &mut gpui::VisualTestContext| {
+            let name: &'static str = format!("env-mark-{row}").leak();
+            cx.debug_bounds(name).expect("drawn")
+        };
+        let gap = plate(first + 1, cx).top() - plate(first, cx).bottom();
+        assert!(gap >= px(3.0), "{gap}");
+        // The rows are drawn where they are counted.
+        for row in [12, 30] {
+            assert_eq!(click(row, cx), Some(row));
+        }
     }
 }
 
@@ -20903,6 +23749,7 @@ mod multi_input_ui_tests {
             !armed(&ws, cx),
             "a held Enter (from the palette) is no press"
         );
+        crate::held_key::HeldKeys::hands_off(cx);
         key("enter", cx);
         assert!(
             armed(&ws, cx),
@@ -21428,6 +24275,8 @@ mod open_split_ui_tests {
     fn move_here_child(cx: &mut TestAppContext) {
         use sidebar_tree::Stop;
         workspaces_view::PARKED_PANES.with(|p| p.set(true));
+        // Tab is one of the app's own bindings.
+        cx.update(crate::bindings);
         let (ws, cx) = open(cx, 7);
         let ids = saved_ids(&ws, cx);
         let id = |i: usize| ids[i].clone();
@@ -21551,6 +24400,7 @@ mod open_split_ui_tests {
 
         // Enter on the default answers Move them here (Fable MTH M2: the sheet's buttons, not a direct call). Session
         // 4 must connect, so the tab waits for its Connect.
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert!(ws.read_with(cx, |ws, _| ws.tree.confirm.is_none()));
@@ -21703,6 +24553,8 @@ mod open_split_ui_tests {
         assert!(alt.is_some(), "the choice is offered");
         assert_eq!(at, Stop::Cancel, "with PROD the choice is deliberate");
         let tabs_now = ws.read_with(cx, |ws, _| ws.tabs.len());
+        crate::held_key::HeldKeys::hands_off(cx);
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         assert_eq!(
@@ -21715,8 +24567,15 @@ mod open_split_ui_tests {
             ws.request_open_split(vec![id(2), id(3)], false, window, cx)
         });
         cx.run_until_parked();
+        super::hosts_ui_tests::read_question(cx);
         cx.simulate_keystrokes("tab enter");
         cx.run_until_parked();
+        let opened = ws.read_with(cx, |ws, _| ws.tabs.len());
+        assert_eq!(
+            opened,
+            tabs_now + 1,
+            "a new tab, not the one that was active"
+        );
         let seconds = active_key(&ws, cx);
         assert_ne!(seconds, t2);
         connect(&ws, seconds, workspaces_view::Why::Asked, cx);
@@ -22030,6 +24889,35 @@ mod ui_scale_ui_tests {
     }
 
     #[test]
+    fn the_line_for_ctrl_d_in_powershell_can_be_copied() {
+        in_profile("workspace::ui_scale_ui_tests::copies_the_powershell_line");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_line_for_ctrl_d_in_powershell_can_be_copied"]
+    fn copies_the_powershell_line(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_settings(window, cx);
+            let search = ws.settings_search.clone().expect("the search field");
+            search.update(cx, |s, cx| s.set_text("when you end the session", cx));
+        });
+        cx.run_until_parked();
+        // The line takes several rows; what is below them has to be in the window.
+        cx.simulate_resize(gpui::size(px(1280.0), px(1000.0)));
+        cx.run_until_parked();
+        let link = cx.debug_bounds("copy-pwsh-ctrl-d").expect("drawn");
+        cx.simulate_click(link.center(), gpui::Modifiers::none());
+        let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|c| c.text()));
+        let copied = copied.expect("something");
+        assert!(
+            copied.ends_with("Set-PSReadLineKeyHandler -Key Ctrl+d -Function DeleteCharOrExit\" }")
+        );
+        assert!(!copied.contains('\n'), "one line, run by one Enter");
+        assert!(ws.read_with(cx, |ws, _| ws.pwsh_line_copied));
+    }
+
+    #[test]
     fn every_setting_row_keeps_its_text_and_its_control_in_a_narrow_window() {
         in_profile("workspace::ui_scale_ui_tests::setting_rows_narrow");
     }
@@ -22171,6 +25059,265 @@ mod ui_scale_ui_tests {
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         assert_eq!(ws.read_with(cx, |ws, _| ws.tabs.len()), tabs);
+    }
+}
+
+#[cfg(test)]
+mod group_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_pane_menu_has_the_tab_groups_beside_one_row() {
+        in_profile("workspace::group_menu_ui_tests::group_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_pane_menu_has_the_tab_groups_beside_one_row"]
+    fn group_menu_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (ws, cx) = open(cx, 0);
+        let pane = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::PANE)
+            .expect("menu");
+        // A click on a row of the submenu; the menu is open afterwards only if the row is greyed.
+        let click = |id: &'static str, cx: &mut gpui::VisualTestContext| {
+            ws.update(cx, |ws, cx| {
+                let at = gpui::point(px(10.0), px(40.0));
+                ws.open_menu(MenuTarget::Menu(pane), at, cx)
+            });
+            cx.run_until_parked();
+            let row = cx.debug_bounds("m-groups").expect("Tab groups").center();
+            cx.simulate_mouse_move(row, None, Modifiers::none());
+            cx.run_until_parked();
+            let row = cx.debug_bounds(id).expect(id).center();
+            cx.simulate_mouse_move(row, None, Modifiers::none());
+            cx.simulate_click(row, Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| (ws.groups.ids(), ws.menu.is_some()))
+        };
+        assert_eq!(
+            click("a-group-next", cx),
+            (vec![0], true),
+            "one group: greyed"
+        );
+        assert_eq!(click("a-group-right", cx), (vec![0, 1], false));
+        assert_eq!(ws.read_with(cx, |ws, _| ws.groups.front()), 1);
+        assert_eq!(click("a-group-next", cx), (vec![0, 1], false));
+        assert_eq!(ws.read_with(cx, |ws, _| ws.groups.front()), 0);
+        assert_eq!(
+            click("a-group-close", cx),
+            (vec![0, 1], true),
+            "Hosts stays"
+        );
+    }
+}
+
+#[cfg(test)]
+mod theme_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use crate::app_settings::ThemeChoice;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_view_menu_has_every_theme_beside_one_row() {
+        in_profile("workspace::theme_menu_ui_tests::theme_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_view_menu_has_every_theme_beside_one_row"]
+    fn theme_menu_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let view = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::VIEW)
+            .expect("menu");
+        let ids = [
+            "a-theme-system",
+            "a-theme-dark",
+            "a-theme-graphite",
+            "a-theme-light",
+            "a-theme-hc",
+        ];
+        let open = |cx: &mut gpui::VisualTestContext| {
+            ws.update(cx, |ws, cx| {
+                let at = gpui::point(px(10.0), px(40.0));
+                ws.open_menu(MenuTarget::Menu(view), at, cx)
+            });
+            cx.run_until_parked();
+        };
+        open(cx);
+        assert!(ids.iter().all(|id| cx.debug_bounds(id).is_none()));
+        let row = cx.debug_bounds("m-theme").expect("Theme").center();
+        cx.simulate_mouse_move(row, None, Modifiers::none());
+        cx.run_until_parked();
+        assert!(ids.iter().all(|id| cx.debug_bounds(id).is_some()));
+        // By mouse.
+        let graphite = cx.debug_bounds(ids[2]).expect("Graphite").center();
+        cx.simulate_mouse_move(graphite, None, Modifiers::none());
+        cx.simulate_click(graphite, Modifiers::none());
+        cx.run_until_parked();
+        let now = |cx: &mut gpui::VisualTestContext| {
+            ws.read_with(cx, |ws, cx| {
+                let checked = ids.iter().filter(|id| ws.command_checked(0, id, cx));
+                let checked: Vec<_> = checked.copied().collect();
+                (ws.theme_choice, checked, ws.menu.is_none())
+            })
+        };
+        assert_eq!(now(cx), (ThemeChoice::Graphite, vec![ids[2]], true));
+        // By keyboard: into the side menu, down to the third row and one more.
+        open(cx);
+        ws.update_in(cx, |ws, window, cx| window.focus(&ws.side_row, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right down down down enter");
+        // A row is pressed when the key goes up.
+        let keystroke = gpui::Keystroke::parse("enter").expect("key");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        cx.run_until_parked();
+        assert_eq!(now(cx), (ThemeChoice::Light, vec![ids[3]], true));
+    }
+}
+
+#[cfg(test)]
+mod import_menu_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::{Modifiers, TestAppContext};
+
+    #[test]
+    fn the_session_menu_leads_to_every_import() {
+        in_profile("workspace::import_menu_ui_tests::import_menu_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_session_menu_leads_to_every_import"]
+    fn import_menu_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let session = crate::palette::MENUS
+            .iter()
+            .position(|m| *m == crate::palette::SESSION)
+            .expect("menu");
+        ws.update(cx, |ws, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx)
+        });
+        cx.run_until_parked();
+        let open = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            (
+                cx.debug_bounds("m-import").is_some(),
+                cx.debug_bounds("i-xshell").is_some(),
+            )
+        };
+        assert_eq!(open(cx), (true, false));
+        let row = cx.debug_bounds("m-import").expect("Import from");
+        let none = Modifiers::none();
+        // Pointing at the row is enough; the programs are beside it, the menu stays.
+        cx.simulate_mouse_move(row.center(), None, none);
+        assert_eq!(open(cx), (true, true));
+        let side = cx.debug_bounds("m-import-side").expect("side menu");
+        assert!(side.left() >= row.right() && side.top() < row.center().y);
+        let xshell = cx.debug_bounds("i-xshell").expect("Xshell");
+        assert!(cx.debug_bounds("i-other").is_some(), "all other programs");
+        assert!(side.size.width <= px(262.0).max(xshell.size.width + px(12.0)));
+        let first = cx.debug_bounds("i-xshell").expect("Xshell").center();
+        // On the way there across another row: it waits.
+        let below = cx.debug_bounds("menu-row-a-reconnect").expect("a row");
+        let below = below.center();
+        cx.simulate_mouse_move(below, None, none);
+        cx.simulate_mouse_move(first, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, true));
+        // A press in it is not one outside the menu.
+        cx.simulate_mouse_down(first, gpui::MouseButton::Left, none);
+        assert_eq!(open(cx), (true, true));
+        cx.simulate_mouse_up(below, gpui::MouseButton::Left, none);
+        // Staying on another row closes it.
+        cx.simulate_mouse_move(below, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, false));
+        // A click opens it, too; a press outside closes all.
+        cx.simulate_click(row.center(), none);
+        assert_eq!(open(cx), (true, true));
+        cx.simulate_click(gpui::point(px(900.0), px(500.0)), none);
+        assert_eq!(open(cx), (false, false));
+        // By keyboard: right goes in, left comes back, escape closes.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_menu(
+                MenuTarget::Menu(session),
+                gpui::point(px(10.0), px(40.0)),
+                cx,
+            );
+            window.focus(&ws.side_row, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right");
+        assert_eq!(open(cx), (true, true));
+        let on_row = |cx: &mut gpui::VisualTestContext| {
+            ws.update_in(cx, |ws, window, _| ws.side_row.is_focused(window))
+        };
+        assert!(!on_row(cx), "in the side menu");
+        cx.simulate_keystrokes("down up");
+        assert!(ws.update_in(cx, |ws, window, _| ws.side_first.is_focused(window)));
+        cx.simulate_keystrokes("left");
+        assert_eq!(open(cx), (true, false));
+        assert!(on_row(cx));
+        // The arrows reach the row like any other.
+        cx.simulate_keystrokes("down");
+        assert!(!on_row(cx));
+        cx.simulate_keystrokes("up");
+        assert!(on_row(cx));
+        // Closed by the mouse while the keyboard is in it: the keyboard is on its row, not lost.
+        cx.simulate_keystrokes("right");
+        assert!(!on_row(cx));
+        cx.simulate_mouse_move(row.center(), None, none);
+        cx.simulate_mouse_move(below, None, none);
+        cx.executor().advance_clock(SIDE_MENU_WAIT * 2);
+        assert_eq!(open(cx), (true, false));
+        assert!(on_row(cx));
+        // The arrows stay in it, at both ends, and Left leads out.
+        for keys in ["right down down down down down", "up up up up up up"] {
+            cx.simulate_keystrokes(keys);
+            assert_eq!(open(cx), (true, true));
+            assert!(!on_row(cx), "{keys}");
+        }
+        assert!(ws.update_in(cx, |ws, window, _| ws.side_first.is_focused(window)));
+        cx.simulate_keystrokes("left down");
+        assert_eq!(open(cx), (true, false));
+        assert!(!on_row(cx));
+        cx.simulate_keystrokes("escape");
+        assert_eq!(open(cx), (false, false));
+        // A program chosen: the menus are gone, and the keyboard isn't left in them.
+        ws.update_in(cx, |ws, window, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx);
+            ws.bar_peek = true;
+            window.focus(&ws.side_row, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("right");
+        ws.update_in(cx, |ws, window, cx| {
+            assert!(ws.side_first.is_focused(window));
+            ws.import_from_menu(ImportSource::Putty, window, cx);
+            assert!(ws.menu.is_none() && !ws.bar_peek);
+            assert!(!ws.side_first.is_focused(window) && !ws.side_row.is_focused(window));
+        });
+        // At the edge of a small window it stays inside.
+        cx.simulate_resize(gpui::size(px(480.0), px(300.0)));
+        ws.update_in(cx, |ws, _, cx| {
+            let at = gpui::point(px(10.0), px(40.0));
+            ws.open_menu(MenuTarget::Menu(session), at, cx);
+            ws.open_side_menu(cx);
+        });
+        cx.run_until_parked();
+        let last = cx.debug_bounds("i-xshell").expect("Xshell");
+        assert!(
+            last.right() <= px(480.0) && last.bottom() <= px(300.0),
+            "{last:?}"
+        );
     }
 }
 
@@ -22606,6 +25753,7 @@ mod pane_menu_ui_tests {
         assert!(has_history(&a, cx), "A was not");
 
         // TERM-146: the switch for long lines is the clicked pane's too.
+        crate::held_key::HeldKeys::hands_off(cx);
         right_click(&b, cx);
         ws.update(cx, |ws, _| {
             ws.menu_cursor = PANE_MENU
@@ -22676,6 +25824,7 @@ mod pane_menu_ui_tests {
                 .iter()
                 .position(|r| matches!(r, Some(("a-clear", _))))
         });
+        crate::held_key::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
         ws.read_with(cx, |ws, _| assert!(ws.menu.is_none()));

@@ -7,7 +7,7 @@ mod ftp_mock;
 #[path = "../../../crates/ftp/tests/mock/mod.rs"]
 mod tls_mock;
 
-use super::super::hosts_ui_tests::{in_profile, open};
+use super::super::hosts_ui_tests::{in_profile, in_profile_with, open};
 use super::*;
 use crate::file_conn::Conn;
 use crate::file_conn::own::Ask;
@@ -312,6 +312,16 @@ impl Ui<'_> {
                 panic!("{what}: {:?}", self.conn(v));
             }
             std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Until the open card has counted what it is about.
+    fn wait_card(&mut self, v: &Entity<CommanderView>) {
+        let start = Instant::now();
+        while !v.read_with(self.cx, |v, _| v.card_ready_for_test()) {
+            assert!(start.elapsed() < Duration::from_secs(20), "counted");
+            std::thread::sleep(Duration::from_millis(10));
+            self.cx.run_until_parked();
         }
     }
 
@@ -666,7 +676,9 @@ fn certificate(cx: &mut TestAppContext, p: Proto) {
         (Some(720.0), true),
         (None, false),
     ] {
-        ui.ws.update(ui.cx, |ws, cx| ws.set_sidebar_width(w, cx));
+        ui.ws.update(ui.cx, |ws, cx| {
+            ws.set_side_width(side_handle::Panel::Sessions, w, cx)
+        });
         ui.cx.run_until_parked();
         let drawn = v.read_with(ui.cx, |v, _| v.drawn_narrow_for_test());
         assert_eq!(drawn, narrow, "{w:?}");
@@ -681,6 +693,95 @@ fn certificate(cx: &mut TestAppContext, p: Proto) {
     ui.type_password(p.secret());
     ui.ready(&v);
     assert_in_no_file(p.secret());
+}
+
+#[test]
+fn a_password_typed_in_the_session_window_signs_in_over_ftps_only() {
+    // The form saves to the app's own store: in demo mode that is in memory, never the system's keychain.
+    let demo = [("MYXTERM_DEMO", "1")];
+    in_profile_with(&format!("{HERE}typed_in_the_form_child"), &demo);
+}
+
+/// The password field of the session window: "Save & connect" stores the password for this host, and the session signs in
+/// with it, but only once the certificate is trusted. A plain FTP session with the same login sends nothing.
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by a_password_typed_in_the_session_window_signs_in_over_ftps_only"]
+fn typed_in_the_form_child(cx: &mut TestAppContext) {
+    assert!(
+        std::env::var_os("MYXTERM_DEMO").is_some(),
+        "never the real store"
+    );
+    let (mock, _) = tls_server();
+    let plain = ftp_mock::Mock::spawn(ftp_mock::Opts::default());
+    let mut ui = ui(cx);
+    let e = ui.add(session(
+        "ftps",
+        mock.addr.port(),
+        FtpMode::ExplicitTls,
+        None,
+    ));
+    let id = e.id.clone();
+    ui.ws.update_in(ui.cx, |ws, window, cx| {
+        ws.open_editor(Some(id), Vec::new(), window, cx)
+    });
+    ui.cx.run_until_parked();
+    let ed = ui
+        .ws
+        .read_with(ui.cx, |ws, _| ws.editor.clone().expect("the form"));
+    ed.update(ui.cx, |ed, cx| {
+        ed.password_for_new_session(PASS, cx);
+        ed.save_for_test_and_connect(cx);
+    });
+    let start = Instant::now();
+    let v = loop {
+        ui.cx.run_until_parked();
+        let v = ui.ws.read_with(ui.cx, |ws, _| {
+            match ws.files_tab_of(&e.id).map(|i| &ws.tabs[i]) {
+                Some(Tab::Commander(v)) => Some(v.clone()),
+                _ => None,
+            }
+        });
+        if let Some(v) = v {
+            break v;
+        }
+        assert!(start.elapsed() < Duration::from_secs(20), "opened");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    ui.wait(&v, "the certificate card", |c| {
+        assert!(!is_password(c), "it is known");
+        matches!(c.login_ask(), Some(Ask::Certificate { .. }))
+    });
+    assert_eq!(mock.log(), ["AUTH TLS"], "no name, no password");
+    // (Demo mode has no file for a trusted certificate, so it ends here.)
+    let saved = ui
+        .ws
+        .read_with(ui.cx, |ws, _| ws.entry_by_id(&e.id).cloned().unwrap());
+    let login = saved.credential.expect("assigned");
+    let to = |encrypted| myxterm_vault::Destination {
+        host: "localhost",
+        encrypted,
+        prod: false,
+        exact_scope: false,
+        confirmed: false,
+        user: None,
+    };
+    let vault = crate::ssh_tab::login_vault();
+    let sent = vault.release_to(&login, &to(true)).expect("for FTPS");
+    assert_eq!(sent.username.as_deref(), Some("tester"));
+    assert_eq!(sent.secret.expose(), PASS.as_bytes());
+    assert!(vault.release_to(&login, &to(false)).is_err());
+
+    let mut other = session("plain", plain.addr.port(), FtpMode::Plain, None);
+    (other.host, other.credential) = ("localhost".into(), Some(login));
+    let other = ui.add(other);
+    let v = ui.open(&other);
+    ui.click("login-plain-yes");
+    ui.wait(&v, "the password is asked for", is_password);
+    assert!(
+        plain.log().is_empty(),
+        "nothing was sent: {:?}",
+        plain.log()
+    );
 }
 
 both!(
@@ -831,6 +932,16 @@ fn in_place_child(cx: &mut TestAppContext) {
         mock.file(b"/startup.cfg").is_none(),
         "nothing under the real name"
     );
+    // It came up by itself and took the keyboard from the list.
+    v.read_with(ui.cx, |v, cx| {
+        assert_eq!(v.focus_handle(cx), v.card_focus_for_test());
+    });
+    // The upload that waits for the answer is work that a close would end.
+    ui.ws.read_with(ui.cx, |ws, cx| {
+        let i = ws.files_tab_of(&e.id).unwrap();
+        assert_eq!(ws.files_work_of(&[i], cx), 1);
+        assert!(ws.close_asks(&[i], cx));
+    });
     // The keyboard: nothing is selected, so Enter answers nothing.
     let focus = v.read_with(ui.cx, |v, _| v.card_focus_for_test());
     ui.cx.update(|window, cx| window.focus(&focus, cx));
@@ -913,6 +1024,12 @@ fn close(cx: &mut TestAppContext, p: Proto) {
         let s = ws.close_sheet_text(&[i], cx);
         assert!(s.tail.contains("stops part-way"), "{s:?}");
         assert_eq!(s.tail.matches("transfer").count(), 1, "named once: {s:?}");
+        assert_eq!(ws.files_work_of(&[i], cx), 1);
+        assert!(
+            ws.closing_work(&[i], None, cx).is_empty(),
+            "not a second time"
+        );
+        assert!(!s.tail.contains("Commander tab"), "it is the tab: {s:?}");
         assert!(s.hosts[0].address.contains(&mock.label()), "{s:?}");
     });
 }
@@ -972,6 +1089,29 @@ fn focus(cx: &mut TestAppContext, p: Proto) {
             panic!("a files tab")
         };
         assert!(v.read(cx).login_idle(cx));
+    });
+
+    // A second tab group is in front: the tab still goes to the first one, with every tab that is no terminal, and the
+    // workspace shows the tab that it was saved with.
+    ui.ws.update_in(ui.cx, |ws, window, cx| {
+        ws.new_group(crate::tab_groups::Side::Right, window, cx);
+        assert_eq!((ws.main_strips().len(), ws.front_strip()), (2, 1));
+        let there = ws.strip_range(1).len();
+        let shell = myxterm_sessions::workspaces::SavedTab {
+            panes: vec![myxterm_sessions::workspaces::SavedPane::local(None)],
+            ..Default::default()
+        };
+        let w = myxterm_sessions::workspaces::SavedWorkspace {
+            tabs: vec![w.tabs[0].clone(), shell],
+            active: 0,
+            ..Default::default()
+        };
+        ws.add_cold_tabs(&w, true, false, window, cx);
+        assert_eq!(ws.strip_range(1).len(), there + 1, "only the shell");
+        let at = ws.active_in(window);
+        assert_eq!(ws.strip_of(at), 0);
+        assert!(matches!(&ws.tabs[at], Tab::Commander(v) if v.read(cx).own_kind(cx).is_some()));
+        assert!(ws.group_move_blocked(at).is_some());
     });
 }
 
@@ -1050,6 +1190,8 @@ fn prod_delete(cx: &mut TestAppContext, p: Proto) {
     let actions = v
         .read_with(ui.cx, |v, _| v.card_actions_for_test())
         .expect("the card");
+    // Until the folder is counted, nothing on the card acts.
+    ui.wait_card(&v);
     let focus = v.read_with(ui.cx, |v, _| v.card_focus_for_test());
     ui.cx.update(|window, cx| window.focus(&focus, cx));
     ui.keys("enter");

@@ -205,7 +205,7 @@ impl Workspace {
             return;
         };
         match view.update(cx, |v, cx| v.insert_command(&text, cx)) {
-            Ok(()) => window.focus(&view.focus_handle(cx), cx),
+            Ok(()) => self.show_pane(&view, window, cx),
             Err(why) => self.snippet_says(why.into(), window, cx),
         }
         cx.notify();
@@ -213,7 +213,7 @@ impl Workspace {
 
     /// In the panel when it is in sight, else at the bottom of the window.
     fn snippet_says(&mut self, why: String, window: &Window, cx: &mut Context<Self>) {
-        if self.side_shown(Side::Snippets) && self.strip_in(window) == MAIN_STRIP {
+        if self.side_shown(Side::Snippets) && !self.is_detached(self.strip_in(window)) {
             self.snip.note = Some(why);
         } else {
             self.info = Some(why);
@@ -306,9 +306,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (mut run_on, mut saved) = (None, None);
+        let (mut run_on, mut saved, mut sent) = (None, None, None);
         let done = match ev {
-            SheetEvent::Close | SheetEvent::Inserted => Ok(()),
+            SheetEvent::Close => Ok(()),
+            SheetEvent::Inserted(view) => {
+                sent = view.upgrade();
+                Ok(())
+            }
             SheetEvent::RunOn(text) => {
                 run_on = Some(text.clone());
                 Ok(())
@@ -340,12 +344,10 @@ impl Workspace {
             return;
         }
         if let Some((_, ret)) = self.snip.sheet.take() {
-            // Not back to the panel's filter: the next Enter there would open the sheet again.
-            let ret = ret.filter(|_| !matches!(ev, SheetEvent::Inserted));
-            match (run_on, ret) {
+            match (run_on, sent) {
                 (Some(text), _) => self.command_to_run_on(&text, window, cx),
-                (None, Some(f)) => window.focus(&f, cx),
-                (None, None) => self.refocus_active(window, cx),
+                (None, Some(view)) => self.show_pane(&view, window, cx),
+                (None, None) => self.focus_back(ret, window, cx),
             }
         }
         cx.notify();
@@ -488,7 +490,7 @@ impl Workspace {
         let mut body = vec![self.snip.filter.clone().into_any_element(), list];
         body.extend(note);
         body.push(buttons.into_any_element());
-        let (label, prod) = (self.snippet_target(MAIN_STRIP, cx))
+        let (label, prod) = (self.snippet_target(self.front_strip(), cx))
             .map_or_else(Default::default, |t| (t.label, t.prod));
         (label, prod, body)
     }

@@ -547,7 +547,7 @@ impl Workspace {
             match (after, last.is_some()) {
                 (Some(i), true) => self.insert_tab(self.strip_of(i), i + 1, Tab::Terminal(tab)),
                 (Some(i), false) => self.insert_tab(self.strip_of(i), i, Tab::Terminal(tab)),
-                (None, _) => self.push_tab(MAIN_STRIP, Tab::Terminal(tab)),
+                (None, _) => self.push_tab(self.front_strip(), Tab::Terminal(tab)),
             };
             tabs += 1;
             last = Some(key);
@@ -1461,7 +1461,12 @@ impl Workspace {
             .relative()
             .size_full()
             .overflow_hidden()
-            .on_drag_move(cx.listener(|ws, ev: &DragMoveEvent<Grip>, _, cx| ws.tmux_drag(ev, cx)))
+            .on_drag_move(cx.listener(move |ws, ev: &DragMoveEvent<Grip>, _, cx| {
+                // A drag is told to every grid on screen: one in another tab group has other bounds.
+                if ev.drag(cx).tab == key {
+                    ws.tmux_drag(ev, cx)
+                }
+            }))
             .capture_any_mouse_up(
                 cx.listener(move |ws, _: &MouseUpEvent, _, cx| ws.tmux_drop_line(key, cx)),
             )

@@ -752,6 +752,10 @@ mod tests {
 
     #[test]
     fn update_texts_and_default_tick() {
+        for (sessions, want) in [(0, true), (1, true), (2, false), (64, false)] {
+            assert_eq!(update_ticked_for(true, sessions), want, "{sessions}");
+            assert!(!update_ticked_for(false, sessions));
+        }
         assert!(update_ticked(false));
         assert!(
             !update_ticked(true),

@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::app_settings::{LOG_ROTATE_MB, LogFormat, LogStamps, ThemeChoice};
+use crate::select_text::{SelectText, list_text, page_text, select_text};
 use myxterm_l10n::{tr, trn};
 
 /// When a change takes effect.
@@ -83,6 +84,41 @@ fn tab_width_labels() -> [&'static str; crate::app_settings::TabWidth::ALL.len()
         tr!(ctx = "tab width", "Normal"),
         tr!(ctx = "tab width", "Wide"),
     ]
+}
+
+/// The "Session list" choices, in [`crate::app_settings::SessionList::ALL`] order (checked when compiling).
+fn session_list_labels() -> [&'static str; crate::app_settings::SessionList::ALL.len()] {
+    [
+        tr!(ctx = "session list", "Roomy"),
+        tr!(ctx = "session list", "Compact"),
+    ]
+}
+
+/// The page's texts that can be selected belong together. For their order each setting has two rows, its name with the
+/// help and its control ([`setting_text`], [`setting_value`]), behind the title of its section.
+const TEXTS: &str = "settings";
+
+/// The first row of section `section`: its title. Then two rows for each setting.
+fn section_row(section: &str) -> usize {
+    let at = SECTIONS.iter().position(|s| *s == section).unwrap_or(0);
+    at * (1 + 2 * SETTINGS.len())
+}
+
+fn setting_text_row(id: &str) -> usize {
+    let at = SETTINGS.iter().position(|d| d.id == id).unwrap_or(0);
+    section_row(SETTINGS[at].section) + 1 + 2 * at
+}
+
+/// Name, help and notes of setting `id`.
+#[track_caller]
+fn setting_text(id: &str, text: impl Into<gpui::SharedString>) -> SelectText {
+    list_text(TEXTS, setting_text_row(id), text)
+}
+
+/// A text of the control of setting `id`: a value that is only shown, or what is wrong with it.
+#[track_caller]
+pub(super) fn setting_value(id: &str, text: impl Into<gpui::SharedString>) -> SelectText {
+    list_text(TEXTS, setting_text_row(id) + 1, text)
 }
 
 /// The least width of a setting's name and help beside its control (B45); narrower, the control goes under them.
@@ -186,16 +222,18 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 82] = [
+pub(crate) const SETTINGS: [SettingDef; 85] = [
     SettingDef {
         id: "theme",
         section: "Appearance", // l10n: not-ui section key; shown through section_title()
         label: Msg(|| tr!("Theme").into()),
-        help: Msg(|| tr!("Follow the system, or always dark, light or high contrast.").into()),
+        help: Msg(|| {
+            tr!("Follow the system, or always dark, graphite (softer greys), light or high contrast.").into()
+        }),
         synonyms: Syns(|| {
             tr!(
                 ctx = "setting search words",
-                "color, colour, dark, light, mode, appearance, high contrast, night"
+                "color, colour, dark, light, mode, appearance, high contrast, night, graphite, grey, gray, dim, soft"
             )
         }),
         needs: Needs::Now,
@@ -254,6 +292,22 @@ pub(crate) const SETTINGS: [SettingDef; 82] = [
             tr!(
                 ctx = "setting search words",
                 "toolbar text, icons only, captions"
+            )
+        }),
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "session_list",
+        section: "Appearance", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Session list").into()),
+        help: Msg(|| {
+            tr!("How close the rows in the sidebar are. Compact shows more sessions at once.")
+                .into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "sidebar, tree, sessions, density, spacing, dense, tight, row height, roomy, cozy, compact"
             )
         }),
         needs: Needs::Now,
@@ -677,18 +731,48 @@ pub(crate) const SETTINGS: [SettingDef; 82] = [
         }),
         needs: Needs::Now,
     },
+    SettingDef {
+        id: "shift_arrows",
+        section: "Terminal", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Shift+arrow keys switch tabs and scroll").into()),
+        help: Msg(|| {
+            tr!("As in Xshell: Shift+Left and Shift+Right go to the previous and next tab, Shift+Up and Shift+Down scroll the terminal by a line. Off, the keys go to the program in the terminal (vim, mc, tmux). In text fields they select text either way.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "arrow keys, cursor keys, tabs, next tab, previous tab, scroll, line, xshell, shortcut, keyboard"
+            )
+        }),
+        needs: Needs::Now,
+    },
     // Issue #227. PROD sessions always ask (UI_SPEC §5), whatever this says.
     SettingDef {
         id: "confirm_close",
         section: "Terminal", // l10n: not-ui section key; shown through section_title()
         label: Msg(|| tr!("Confirm closing live sessions").into()),
         help: Msg(|| {
-            tr!("On: closing a tab or split pane with a connected session or a running program asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask.").into()
+            tr!("On: closing a tab or split pane with a connected session, a running program or files being copied asks first. Off: it closes at once. PROD sessions, files being copied in an FTP tab, a running Run on hosts and quitting MyXterm always ask.").into()
         }),
         synonyms: Syns(|| {
             tr!(
                 ctx = "setting search words",
                 "close, close tab, confirm, confirmation, ask, don't ask, warning, disconnect, prompt"
+            )
+        }),
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "close_on_exit",
+        section: "Terminal", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Close the tab when you end the session").into()),
+        help: Msg(|| {
+            tr!("Ctrl+D, exit or logout in the last shell closes the tab (in a split, the pane) at once. It stays open when the connection is lost, when the session ends without you, and if its files were being copied or edited. Off: the tab stays open with its output. Ctrl+D again, or exit, closes it.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "ctrl+d, exit, logout, disconnect, ended, close, tab, shell, powershell"
             )
         }),
         needs: Needs::Now,
@@ -1084,7 +1168,7 @@ pub(crate) const SETTINGS: [SettingDef; 82] = [
         section: "Backups", // l10n: not-ui section key; shown through section_title()
         label: Msg(|| tr!("Backup history").into()),
         help: Msg(|| {
-            tr!("MyXterm keeps copies of your settings on this computer. Inside are sessions, folders, tunnels, snippets, workspaces, environment labels and settings; never passwords or keys. A copy is made after the start, before an import, and after changes at most every 30 minutes. The newest 20 stay, and one a day for 30 more days.").into()
+            tr!("MyXterm keeps copies of your settings on this computer. Inside are sessions, folders, tunnels, snippets, quick commands, workspaces, environment labels and settings; never passwords or keys. A copy is made after the start, before an import, and after changes at most every 30 minutes. The newest 20 stay, and one a day for 30 more days.").into()
         }),
         synonyms: Syns(|| {
             tr!(
@@ -1608,6 +1692,7 @@ pub(super) fn apply_prod_right_paste(setting: bool) {
 
 impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pwsh_line_copied = false;
         self.menu = None;
         self.prod_right_paste_ask = None;
         self.env_labels_init(cx);
@@ -1678,9 +1763,11 @@ impl Workspace {
             None => self.push_tab(MAIN_STRIP, Tab::Settings),
         };
         self.activate(i, window, cx);
+        let held = window.focused(cx);
         if let Some(s) = &self.settings_search {
             window.focus(&s.focus_handle(cx), cx);
         }
+        self.keep_sheet(true, held, window, cx);
     }
 
     /// Whether a setting differs from its default (shows the Reset button).
@@ -1712,8 +1799,10 @@ impl Workspace {
             "prod_right_paste" => self.prod_right_paste != d.prod_right_paste,
             "ctrl_page_tabs" => self.ctrl_page_tabs != d.ctrl_page_switches_tabs,
             "alt_digit_tabs" => self.alt_digit_tabs != d.alt_digits_switch_tabs,
+            "shift_arrows" => self.shift_arrows != d.shift_arrows,
             "confirm_close" => self.confirm_close != d.confirm_close_live,
             "click_goes_to_tab" => self.click_goes_to_tab != d.click_goes_to_tab,
+            "close_on_exit" => self.close_on_exit != d.close_tab_on_exit,
             "ctrl_c_copies" => self.ctrl_c_copies != d.ctrl_c_copies,
             "ctrl_v_pastes" => self.ctrl_v_pastes != d.ctrl_v_pastes,
             "recent" => !self.recent.is_empty(),
@@ -1740,6 +1829,7 @@ impl Workspace {
             "restore_last_session" => self.restore_last != d.restore_last_session,
             "plus_opens" => self.plus_opens != d.plus_opens || self.plus_session != d.plus_session,
             "tab_width" => self.tab_width != d.tab_width,
+            "session_list" => self.session_list != d.session_list,
             "tab_title" => self.title_from != d.tab_title,
             "option_as_meta" => self.option_as_meta != d.option_as_meta,
             "connect_restored" => self.connect_restored != d.connect_restored,
@@ -1819,6 +1909,10 @@ impl Workspace {
                 self.mouse_paste = d.mouse_paste;
                 crate::terminal_view::set_mouse_paste(self.mouse_paste);
             }
+            "shift_arrows" => {
+                self.shift_arrows = d.shift_arrows;
+                crate::terminal_view::set_shift_arrows(self.shift_arrows);
+            }
             "ctrl_page_tabs" => {
                 self.ctrl_page_tabs = d.ctrl_page_switches_tabs;
                 crate::terminal_view::set_ctrl_page_tabs(self.ctrl_page_tabs);
@@ -1831,6 +1925,7 @@ impl Workspace {
             }
             "confirm_close" => self.confirm_close = d.confirm_close_live,
             "click_goes_to_tab" => self.click_goes_to_tab = d.click_goes_to_tab,
+            "close_on_exit" => self.close_on_exit = d.close_tab_on_exit,
             "ctrl_c_copies" => {
                 self.ctrl_c_copies = d.ctrl_c_copies;
                 crate::terminal_view::set_ctrl_c_copies(self.ctrl_c_copies);
@@ -1906,6 +2001,7 @@ impl Workspace {
                 self.plus_session = d.plus_session;
             }
             "tab_width" => self.tab_width = d.tab_width,
+            "session_list" => self.session_list = d.session_list,
             "tab_title" => self.title_from = d.tab_title,
             "log_sessions" => self.log_settings.enabled = d.logging.enabled,
             "log_folder" | "log_template" => {
@@ -1982,7 +2078,7 @@ impl Workspace {
                                     .text_size(px(20.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(c(color::TEXT))
-                                    .child(tr!("Settings")),
+                                    .child(page_text(TEXTS, tr!("Settings"))),
                             )
                             // People who look for OK or Apply (user remark 2026-12-25).
                             .child(
@@ -1995,8 +2091,9 @@ impl Workspace {
                                     .child(tr!("Changes are saved as you make them.")),
                             ),
                     )
-                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
-                        "Saved on this computer in settings.toml. No account needed."
+                    .child(div().text_color(c(color::TEXT_SECONDARY)).child(page_text(
+                        TEXTS,
+                        tr!("Saved on this computer in settings.toml. No account needed."),
                     ))),
             )
             .children(self.settings_search.clone().map(|s| {
@@ -2052,7 +2149,11 @@ impl Workspace {
                             .text_size(px(size::UI_TEXT))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(color::TEXT))
-                            .child(section_title(section)),
+                            .child(list_text(
+                                TEXTS,
+                                section_row(section),
+                                section_title(section),
+                            )),
                     )
                     .child(card)
                     .when(labels_row, |d| {
@@ -2062,7 +2163,11 @@ impl Workspace {
                                 .text_size(px(size::UI_TEXT))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
-                                .child(tr!(ctx = "settings", "Environment labels")),
+                                .child(select_text(
+                                    super::env_labels_page::CARD,
+                                    0,
+                                    tr!(ctx = "settings", "Environment labels"),
+                                )),
                         )
                         .child(self.env_labels_card(cx))
                     })
@@ -2094,7 +2199,10 @@ impl Workspace {
                     .flex()
                     .justify_center()
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child(tr!("No setting matches “{query}”.", query = query.trim())),
+                    .child(page_text(
+                        TEXTS,
+                        tr!("No setting matches “{query}”.", query = query.trim()),
+                    )),
             );
         }
         page = if wide {
@@ -2306,7 +2414,7 @@ impl Workspace {
                             .max_w(px(360.0))
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::WARN))
-                            .child(w)
+                            .child(setting_value(id, w))
                     }))
                     .into_any_element()
             }
@@ -2381,6 +2489,20 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "shift_arrows" => self
+                .switch(
+                    "set-shift-arrows",
+                    self.shift_arrows,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.shift_arrows = !ws.shift_arrows;
+                        crate::terminal_view::set_shift_arrows(ws.shift_arrows);
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
             "ctrl_page_tabs" => self
                 .switch(
                     "set-ctrl-page-tabs",
@@ -2411,6 +2533,28 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "close_on_exit" => {
+                let note = pwsh_ctrl_d_note(self.pwsh_line_copied, cx);
+                let switch = self.switch(
+                    "set-close-on-exit",
+                    self.close_on_exit,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.close_on_exit = !ws.close_on_exit;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                );
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_end()
+                    .gap_1()
+                    .child(switch)
+                    .when(cfg!(any(windows, test)), |d| d.child(note))
+                    .into_any_element()
+            }
             "confirm_close" => self
                 .switch(
                     "set-confirm-close",
@@ -2555,6 +2699,7 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.files_auto = !ws.files_auto;
+                        ws.release_docks();
                         ws.save_settings();
                         cx.notify();
                     },
@@ -2874,11 +3019,7 @@ impl Workspace {
                     self.tree.show_ssh_config,
                     locked.is_none(),
                     cx,
-                    |ws, _, cx| {
-                        ws.tree.show_ssh_config = !ws.tree.show_ssh_config;
-                        ws.save_settings();
-                        cx.notify();
-                    },
+                    |ws, _, cx| ws.toggle_ssh_config(cx),
                 )
                 .into_any_element(),
             "sidebar_right" => self
@@ -2917,6 +3058,24 @@ impl Workspace {
                 .plus_opens_control(locked.is_none(), cx)
                 .into_any_element(),
             "vnc_viewer" => self.vnc_viewer_control(locked.is_none(), cx),
+            "session_list" => {
+                use crate::app_settings::SessionList;
+                let choice = SessionList::ALL
+                    .iter()
+                    .position(|l| *l == self.session_list)
+                    .unwrap_or(0);
+                self.segments(
+                    "set-session-list",
+                    &session_list_labels(),
+                    choice,
+                    locked.is_none(),
+                    cx,
+                    |ws, i| {
+                        ws.session_list = SessionList::ALL.get(i).copied().unwrap_or_default();
+                    },
+                )
+                .into_any_element()
+            }
             "tab_width" => {
                 use crate::app_settings::TabWidth;
                 let choice = TabWidth::ALL
@@ -2967,7 +3126,7 @@ impl Workspace {
             }
             "recent" => div()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(tr!("{n} saved", n = self.recent.len()))
+                .child(setting_value(id, tr!("{n} saved", n = self.recent.len())))
                 .into_any_element(),
             "log_sessions" => self
                 .switch(
@@ -3064,7 +3223,7 @@ impl Workspace {
                             div()
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::ERROR))
-                                .child(e),
+                                .child(setting_value(id, e)),
                         )
                     })
                     .into_any_element()
@@ -3172,21 +3331,21 @@ impl Workspace {
                         .gap_2()
                         .items_center()
                         .text_color(c(color::TEXT))
-                        .child(crate::about::install_kind_label()),
+                        .child(setting_value(id, crate::about::install_kind_label())),
                 )
                 .child(
                     div()
                         .font_family(theme::MONO_FONT)
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(crate::about::data_location()),
+                        .child(setting_value(id, crate::about::data_location())),
                 )
                 .when_some(myxterm_paths::layout().read_only(), |d, why| {
                     d.child(
                         div()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::WARN))
-                            .child(why.to_string()),
+                            .child(setting_value(id, why.to_string())),
                     )
                 })
                 .when_some(myxterm_paths::layout().portable_note(), |d, note| {
@@ -3194,7 +3353,7 @@ impl Workspace {
                         div()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(crate::about::portable_note_color()))
-                            .child(note.to_string()),
+                            .child(setting_value(id, note.to_string())),
                     )
                 })
                 .into_any_element(),
@@ -3204,11 +3363,13 @@ impl Workspace {
                 .text_size(px(size::UI_SECONDARY))
                 .when(myxterm_paths::is_portable(), |d| {
                     d.text_color(c(color::WARN))
-                        .child(crate::about::portable_passwords())
+                        .child(setting_value(id, crate::about::portable_passwords()))
                 })
                 .when(!myxterm_paths::is_portable(), |d| {
-                    d.text_color(c(color::TEXT_SECONDARY))
-                        .child(crate::credentials_view::store_name_title())
+                    d.text_color(c(color::TEXT_SECONDARY)).child(setting_value(
+                        id,
+                        crate::credentials_view::store_name_title(),
+                    ))
                 })
                 .into_any_element(),
             "updates" => div()
@@ -3218,28 +3379,33 @@ impl Workspace {
                 .child(
                     div()
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(match self.upd.consent() {
-                            myxterm_update::schedule::Consent::Undecided => {
-                                tr!("Not chosen").to_string()
-                            }
-                            myxterm_update::schedule::Consent::Off => {
-                                tr!(ctx = "setting value", "Off").to_string()
-                            }
-                            myxterm_update::schedule::Consent::On if self.upd.on_by_default() => {
-                                tr!(
-                                    "{frequency} (default)",
-                                    frequency = crate::workspace::update_view::frequency_label(
-                                        self.upd.state.frequency
+                        .child(setting_value(
+                            id,
+                            match self.upd.consent() {
+                                myxterm_update::schedule::Consent::Undecided => {
+                                    tr!("Not chosen").to_string()
+                                }
+                                myxterm_update::schedule::Consent::Off => {
+                                    tr!(ctx = "setting value", "Off").to_string()
+                                }
+                                myxterm_update::schedule::Consent::On
+                                    if self.upd.on_by_default() =>
+                                {
+                                    tr!(
+                                        "{frequency} (default)",
+                                        frequency = crate::workspace::update_view::frequency_label(
+                                            self.upd.state.frequency
+                                        )
                                     )
-                                )
-                            }
-                            myxterm_update::schedule::Consent::On => {
-                                crate::workspace::update_view::frequency_label(
-                                    self.upd.state.frequency,
-                                )
-                                .to_string()
-                            }
-                        }),
+                                }
+                                myxterm_update::schedule::Consent::On => {
+                                    crate::workspace::update_view::frequency_label(
+                                        self.upd.state.frequency,
+                                    )
+                                    .to_string()
+                                }
+                            },
+                        )),
                 )
                 .child(
                     Self::button_kind(
@@ -3254,12 +3420,13 @@ impl Workspace {
             keys_page::SETTING => self.keys_control(cx),
             "environment_labels" => div()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(
+                .child(setting_value(
+                    id,
                     match myxterm_sessions::env_labels::installed().labels().len() {
                         0 => tr!("None of your own").to_string(),
                         n => trn!(n = n, one = "{n} label", other = "{n} labels"),
                     },
-                )
+                ))
                 .into_any_element(),
             "backups" => div()
                 .text_color(c(color::TEXT_SECONDARY))
@@ -3282,11 +3449,11 @@ impl Workspace {
             "terminal_type" => div()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(myxterm_sessions::DEFAULT_TERM)
+                .child(setting_value(id, myxterm_sessions::DEFAULT_TERM))
                 .into_any_element(),
             _ => div()
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(tr!(ctx = "theme", "System"))
+                .child(setting_value(id, tr!(ctx = "theme", "System")))
                 .into_any_element(),
         };
         let marker = match def.needs {
@@ -3341,14 +3508,14 @@ impl Workspace {
                             .gap_x_2()
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(c(color::TEXT))
-                            .child(gpui::SharedString::from(def.label.t()))
+                            .child(setting_text(id, gpui::SharedString::from(def.label.t())))
                             .when_some(marker, |d, m| {
                                 d.child(
                                     div()
                                         .text_size(px(size::UI_SECONDARY))
                                         .font_weight(FontWeight::NORMAL)
                                         .text_color(c(color::TEXT_TERTIARY))
-                                        .child(m),
+                                        .child(setting_text(id, m)),
                                 )
                             }),
                     )
@@ -3359,7 +3526,7 @@ impl Workspace {
                             .gap_x_2()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
-                            .child(div().min_w_0().child(help))
+                            .child(div().min_w_0().child(setting_text(id, help)))
                             .when(cut.is_some(), |d| {
                                 d.child(
                                     focusable_flat(div().id(("setting-more", more)))
@@ -3390,10 +3557,13 @@ impl Workspace {
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::WARN))
                                 .child(icon("lock", 12.0, color::WARN))
-                                .child(div().flex_1().min_w_0().child(tr!(
-                                    "Locked by {origin}: {why}",
-                                    origin = policy.origin,
-                                    why = why
+                                .child(div().flex_1().min_w_0().child(setting_text(
+                                    id,
+                                    tr!(
+                                        "Locked by {origin}: {why}",
+                                        origin = policy.origin,
+                                        why = why
+                                    ),
                                 ))),
                         )
                     }),
@@ -3443,6 +3613,12 @@ impl Workspace {
                 tr!(ctx = "theme", "System"),
             ),
             ("set-theme-dark", ThemeChoice::Dark, "moon", tr!("Dark")),
+            (
+                "set-theme-graphite",
+                ThemeChoice::Graphite,
+                "eye",
+                tr!(ctx = "theme", "Graphite"),
+            ),
             ("set-theme-light", ThemeChoice::Light, "sun", tr!("Light")),
             (
                 "set-theme-hc",
@@ -3557,11 +3733,14 @@ impl Workspace {
                 .max_w_full()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(if saved.is_empty() {
-                    tr!("Not set").to_string()
-                } else {
-                    saved
-                })
+                .child(setting_value(
+                    "vnc_viewer",
+                    if saved.is_empty() {
+                        tr!("Not set").to_string()
+                    } else {
+                        saved
+                    },
+                ))
                 .into_any_element();
         }
         let typed = self
@@ -3598,7 +3777,7 @@ impl Workspace {
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::ERROR))
-                        .child(e),
+                        .child(setting_value("vnc_viewer", e)),
                 )
             })
             .into_any_element()
@@ -3638,7 +3817,7 @@ impl Workspace {
                     div()
                         .text_size(px(size::CAPTION))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(tr!("Open a saved session once to choose it here. Until then \u{201c}+\u{201d} opens Connect\u{2026}.")),
+                        .child(setting_value("plus_opens", tr!("Open a saved session once to choose it here. Until then \u{201c}+\u{201d} opens Connect\u{2026}."))),
                 );
             } else {
                 let names: Vec<gpui::SharedString> = ids
@@ -3875,13 +4054,55 @@ fn agents_switch_works(demo: bool) -> bool {
     }
 }
 
+/// What makes Ctrl+D end PowerShell on Windows; it does nothing there unless the profile says so.
+/// Makes the profile first if there is none; pasted twice it does no harm. Not in Windows PowerShell 5: that runs no scripts by
+/// default, so with a profile it would show an error in every new tab.
+const PWSH_CTRL_D: &str = "if ($PSVersionTable.PSVersion.Major -lt 7) { 'Only for PowerShell 7' } else { if (!(Test-Path $PROFILE)) { New-Item $PROFILE -Force | Out-Null }; Add-Content $PROFILE \"`nSet-PSReadLineKeyHandler -Key Ctrl+d -Function DeleteCharOrExit\" }"; // l10n: not-ui a PowerShell command
+
+/// Under "Close the tab when you end the session", on Windows.
+fn pwsh_ctrl_d_note(copied: bool, cx: &mut Context<Workspace>) -> gpui::Div {
+    div()
+        .debug_selector(|| "pwsh-ctrl-d-note".into())
+        .max_w(px(crate::list_picker::WIDTH - 40.0))
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(px(2.0))
+        .text_size(px(size::UI_SECONDARY))
+        .text_color(c(color::TEXT_SECONDARY))
+        // Blocks of their own, so they wrap inside the card.
+        .child(div().w_full().child(tr!(
+            "Windows' own shells don't end with Ctrl+D. In PowerShell 7 (pwsh) you can change that: paste this line there once (it adds the setting to your profile) and open a new tab. In Windows PowerShell 5 and cmd, use exit."
+        )))
+        .child(div().w_full().font_family(theme::MONO_FONT).child(PWSH_CTRL_D))
+        .child(
+            focusable_flat(div().id("copy-pwsh-ctrl-d"))
+                .debug_selector(|| "copy-pwsh-ctrl-d".into())
+                .role(gpui::Role::Link)
+                .text_color(c(color::ACCENT))
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .child(if copied {
+                    tr!("Copied the line.")
+                } else {
+                    tr!("Copy the line")
+                })
+                .on_click(cx.listener(|ws, _, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(PWSH_CTRL_D.into()));
+                    ws.pwsh_line_copied = true;
+                    cx.notify();
+                })),
+        )
+}
+
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 82] = [
+const SETTING_RESET_IDS: [&str; 85] = [
     "reset-theme",
     "reset-ui-scale",
     "reset-ui-language",
     "reset-pin",
     "reset-labels",
+    "reset-session-list",
     "reset-ui-font",
     "reset-monitor-bar",
     "reset-term-font",
@@ -3909,7 +4130,9 @@ const SETTING_RESET_IDS: [&str; 82] = [
     "reset-prod-right-paste",
     "reset-ctrl-page-tabs",
     "reset-alt-digit-tabs",
+    "reset-shift-arrows",
     "reset-confirm-close",
+    "reset-close-on-exit",
     "reset-ctrl-c-copies",
     "reset-ctrl-v-pastes",
     "reset-option-meta",
@@ -3994,6 +4217,7 @@ fn vnc_client_row(
 
 #[cfg(test)]
 mod tests {
+    use super::super::hosts_ui_tests::{in_profile, open};
     use super::*;
 
     #[test]
@@ -4285,5 +4509,51 @@ mod tests {
         assert!(hits("usb").contains(&"data_location"));
         assert!(hits("password").contains(&"saved_passwords"));
         assert!(hits("keychain").contains(&"saved_passwords"));
+    }
+
+    #[test]
+    fn texts_of_the_page_can_be_selected_and_copied() {
+        in_profile("workspace::settings_page::tests::selected_child");
+    }
+
+    /// An explanation, a value that is only shown, a line of the terminal's rows and the labels' card. What the
+    /// order of a longer selection rests on: the settings' rows go on from section to section.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by texts_of_the_page_can_be_selected_and_copied"]
+    fn selected_child(cx: &mut gpui::TestAppContext) {
+        use crate::select_text::testing::mark_and_copy;
+        let (ws, cx) = open(cx, 0);
+        cx.simulate_resize(gpui::size(px(1300.0), px(9000.0)));
+        ws.update_in(cx, |ws, window, cx| ws.open_settings(window, cx));
+        let data = crate::about::data_location();
+        let help = SETTINGS[0].help.t();
+        let texts = [
+            ("theme", help.as_ref()),
+            ("data_location", data.as_str()),
+            (
+                "terminal_font",
+                "Font files (.ttf, .otf) in MyXterm's fonts folder are loaded at the next start, without installing them.",
+            ),
+            (
+                "environment_labels",
+                "No labels of your own yet. Add DEV, QA, DR, a customer name\u{2026}",
+            ),
+        ];
+        for (id, text) in texts {
+            let def = SETTINGS.iter().find(|d| d.id == id).expect(id);
+            ws.update(cx, |ws, cx| ws.show_settings_section(def.section, cx));
+            assert_eq!(mark_and_copy(text, cx), text);
+        }
+        let rows: Vec<usize> = ["theme", "log_folder", "data_location"]
+            .map(setting_text_row)
+            .to_vec();
+        assert!(rows.is_sorted(), "in the order of the page: {rows:?}");
+        for w in SECTIONS.windows(2) {
+            let last = SETTINGS
+                .iter()
+                .rfind(|d| d.section == w[0])
+                .expect("a setting");
+            assert!(setting_text_row(last.id) + 1 < section_row(w[1]), "{w:?}");
+        }
     }
 }

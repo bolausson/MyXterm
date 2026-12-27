@@ -7,8 +7,9 @@ can be undone. Nothing is sent anywhere. The list is in **Settings › Backups**
 
 | In it | Never in it |
 |---|---|
-| Saved sessions and folders, tunnels, snippets, workspaces and templates, environment labels, changed shortcuts, settings | Passwords, passphrases, private keys, one-time code keys (they are in your system's keychain) |
+| Saved sessions and folders, tunnels, snippets, quick commands, workspaces and templates, environment labels, changed shortcuts, settings | Passwords, passphrases, private keys, one-time code keys (they are in your system's keychain) |
 | | The list of saved credentials, known host keys, certificate pins, and what AI agents may do |
+| | The pictures of your own icons (the folder `icons` beside your settings: copy it yourself) |
 
 Known host keys and agent permissions are left out on purpose: an old copy could undo a decision about security. For the
 same reason a restore never turns AI agents on or off.
@@ -45,10 +46,10 @@ sessions.
 
 ## Export and restore from a file
 
-**Export backup…** writes the present state to one `.json` file, for example to move to another computer. It has no
-passwords in it, but anyone who has the file can read host names, user names, notes and snippets. **Restore from a file…**
-works like a restore from the list. Do it only with a file you trust: a backup can hold commands and programs that MyXterm
-runs, for example an editor or a snippet.
+**Export backup…** writes the present state to one `.json` file, for example to move to another computer. It has none of the
+saved passwords, but anyone who has the file can read host names, user names, notes, snippets and quick commands. A quick
+command holds what you typed into it, also a password. **Restore from a file…** works like a restore from the list. Do it
+only with a file you trust: a backup can hold commands and programs that MyXterm runs, for example an editor or a snippet.
 
 Backups with passwords and encrypted backups are not available yet. To keep several computers the same, use
 [sync](SYNC.md).
@@ -81,7 +82,7 @@ The first line names the columns, in any order. Only `host` is needed.
 **Export sessions as CSV…** (same menu, and the command box) writes your sessions with these columns. There are no
 passwords in it. Local shells, serial ports, web pages, FTP and S3 don't fit in a
 table and are left out; the message says how many.
-A table holds less than MyXterm does (no colours, logs or tunnels): to keep everything, use a backup.
+A table holds less than MyXterm does (no colours, icons, logs or tunnels): to keep everything, use a backup.
 
 ## Recently deleted sessions
 

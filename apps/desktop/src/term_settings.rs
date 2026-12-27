@@ -1,6 +1,7 @@
 //! Settings → Terminal: font, font size and colour scheme (TERM-126), applied live to every terminal pane through the
 //! [`crate::theme::TerminalLook`] global. Design review: docs/reviews/ui/FABLE_2026-12-12_terminal-settings.md (local).
 
+use super::settings_page::setting_value;
 use super::*;
 use crate::app_settings::TerminalScheme;
 use crate::list_picker::{ListPicker, PickItem, PickerEvent, Swatch};
@@ -668,7 +669,9 @@ impl Workspace {
                 ws.set_term_scheme(scheme_of_id(id), cx);
             }
             // Back to the pane it was opened from, unless the click that closed it has gone to another control.
-            if float.is_none_or(|(_, p, _)| p.read(cx).focus_handle(cx).is_focused(window)) {
+            if float.is_none_or(|(_, p, _)| {
+                ws.gives_keyboard_back(&p.read(cx).focus_handle(cx), window, cx)
+            }) {
                 ws.refocus_active(window, cx);
             }
             cx.notify();
@@ -678,12 +681,18 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The colours of all terminals, if they are open over window `win`.
+    pub(super) fn scheme_float_in(&self, win: super::strips::WinId) -> Option<&Entity<ListPicker>> {
+        let (_, picker, _) = self.term_ui.float.as_ref().filter(|f| f.0 == win)?;
+        Some(picker)
+    }
+
     pub(super) fn scheme_float_box(
         &self,
         win: super::strips::WinId,
         window: &Window,
     ) -> Option<impl IntoElement + use<>> {
-        let (_, picker, _) = self.term_ui.float.as_ref().filter(|f| f.0 == win)?;
+        let picker = self.scheme_float_in(win)?;
         let x = (window.viewport_size().width - px(crate::list_picker::WIDTH)) / 2.0;
         Some(
             gpui::deferred(
@@ -869,7 +878,7 @@ impl Workspace {
                         .max_w(px(crate::list_picker::WIDTH - 40.0))
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(n),
+                        .child(setting_value("terminal_font", n)),
                 )
             })
             .when_some(crate::assets::user_fonts_dir(), |d, dir| {
@@ -895,7 +904,7 @@ impl Workspace {
                         .text_color(c(color::TEXT_SECONDARY))
                         // Its own block, so the hint wraps inside the card (issue #391 follow-up):
                         // as a bare flex item it kept one line and ran past the card's edge.
-                        .child(div().w_full().child(text))
+                        .child(div().w_full().child(setting_value("terminal_font", text)))
                         .child(
                             focusable_flat(div().id("open-fonts-folder"))
 .px(px(4.0))
@@ -976,7 +985,9 @@ impl Workspace {
                         cx.stop_propagation();
                     }))
                     .when(enabled, |d| d.children(self.term_ui.size_input.clone()))
-                    .when(!enabled, |d| d.child(size.to_string())),
+                    .when(!enabled, |d| {
+                        d.child(setting_value("terminal_font_size", size.to_string()))
+                    }),
             )
             .child(step("set-term-size-up", "plus", 1, enabled && size < max))
             .child(
@@ -984,7 +995,7 @@ impl Workspace {
                     .pl_1()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::TEXT_SECONDARY))
-                    .child("px"),
+                    .child(setting_value("terminal_font_size", "px")),
             )
             .into_any_element()
     }
@@ -1021,7 +1032,7 @@ impl Workspace {
                             div()
                                 .text_size(px(size::UI_SECONDARY))
                                 .text_color(c(color::TEXT_SECONDARY))
-                                .child(n),
+                                .child(setting_value("terminal_scheme", n)),
                         )
                         .when(enabled, |d| {
                             d.child(
@@ -1091,7 +1102,7 @@ impl Workspace {
                         .max_w(px(crate::list_picker::WIDTH))
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(n),
+                        .child(setting_value("terminal_env_tint", n)),
                 )
             })
             .into_any_element()
@@ -1140,7 +1151,7 @@ impl Workspace {
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::ERROR))
-                        .child(e),
+                        .child(setting_value("terminal_colors", e)),
                 )
             })
             .children(swatches)

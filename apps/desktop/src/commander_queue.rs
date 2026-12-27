@@ -5,7 +5,7 @@
 use super::{CommanderView, HISTORY_ROWS, Side};
 use crate::file_conn::Outcome;
 use crate::files_panel::combo;
-use gpui::{Context, FocusHandle, KeyDownEvent, ScrollHandle, Window};
+use gpui::{Context, FocusHandle, KeyDownEvent, Window};
 use myxterm_file_login::Leftover;
 use myxterm_l10n::tr;
 
@@ -29,7 +29,6 @@ pub(super) struct QueueKeys {
     pub at: Option<QueueRow>,
     /// "Remove" was pressed once on this upload: its row says what the second press can cost.
     pub armed: Option<String>,
-    pub scroll: ScrollHandle,
     /// The selected row has to be scrolled to with the next draw.
     pub moved: std::cell::Cell<bool>,
 }
@@ -40,7 +39,6 @@ impl QueueKeys {
             focus: cx.focus_handle(),
             at: None,
             armed: None,
-            scroll: ScrollHandle::new(),
             moved: Default::default(),
         }
     }
@@ -113,6 +111,8 @@ impl CommanderView {
         let Some(first) = self.queue_rows(cx).into_iter().next() else {
             return false;
         };
+        // Folded away it is shown first.
+        crate::transfers_pane::unfold(self, cx);
         self.queue_keys.select(Some(first));
         window.focus(&self.queue_keys.focus, cx);
         cx.notify();

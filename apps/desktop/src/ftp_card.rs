@@ -543,6 +543,12 @@ impl CommanderView {
         }
     }
 
+    /// How many characters are in the card's password field.
+    #[cfg(test)]
+    pub(crate) fn login_typed_for_test(&self, cx: &App) -> usize {
+        (self.login.as_ref()).map_or(0, |f| f.fields.password.read(cx).char_count())
+    }
+
     /// Nothing is connected or being asked: the tab waits for Connect or Reconnect.
     pub(crate) fn login_idle(&self, cx: &App) -> bool {
         self.login.is_some()

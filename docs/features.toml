@@ -53,7 +53,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
-notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started. | 2026-12-12 (TERM-126): acceptance 4 in part: Settings > Terminal > Colour scheme is independent of the UI theme (Automatic follows it; MyXterm Night, Day, Night HC and two new original schemes, Slate (dark) and Sand (light), stay whatever the theme). Every scheme passes the crates/highlight contrast guard and the terminal palette tests; identity strip and PROD colours do not change with it. Scheme import (and the fuzzed import) is still to do."
+notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyXterm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started. | 2026-12-12 (TERM-126): acceptance 4 in part: Settings > Terminal > Colour scheme is independent of the UI theme (Automatic follows it; MyXterm Night, Day, Night HC and two new original schemes, Slate (dark) and Sand (light), stay whatever the theme). Every scheme passes the crates/highlight contrast guard and the terminal palette tests; identity strip and PROD colours do not change with it. Scheme import (and the fuzzed import) is still to do. | 2026-12-23: Graphite, a softer second dark theme (theme.rs, same contrast tests as Dark), with the terminal schemes MyXterm Graphite and MyXterm Graphite Black."
 
 [[feature]]
 id = "APP-003"
@@ -265,6 +265,7 @@ Regression requirements: REG-024, REG-052
 notes = "ARCH-001 (2026-11-27): demoted to P1. 2026-12-04 (feat/scoop-install): a copy installed with Scoop (bucket adramelech/scoop-bucket, manifest myxterm-rc; the executable under <scoop root>\\apps\\<app>\\<version or current>\\) is notify-only: the Updates page shows 'scoop update <app>' and never downloads, stages or swaps, so Scoop's recorded version stays right. Tested: path detection as unit tests on every OS (per-user, global, custom root, current junction, look-alike folders). Not verified: on a real Windows Scoop install (the path GetModuleFileName reports through Scoop's shim and shortcut, the Updates page there)."
 
 # ---------- Terminal ----------
+
 [[feature]]
 id = "TERM-001"
 name = "Local shells via PTY/ConPTY (bash, zsh, fish, sh, PowerShell, cmd, WSL), no orphans"
@@ -323,7 +324,7 @@ acceptance = '''
 Regression requirements: REG-004, REG-037
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups, drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; reorder by drag (insertion marker, Hosts fixed) and by keys (⌘⇧←/→; Ctrl+Alt+PgUp/PgDn off-mac, BUG-048) / menu / palette; rename shortcut ⌘⇧R / Ctrl+Shift+F2; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, move to window (single window)"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: tabs, pin, colours, badges, Open view, move to window by command. P1: tab groups (TERM-129), drag-out detach | v0.1: tabs: new/close/next/prev/⌘1-9, exited badge; no groups, pin, Open view | 2026-11-30 (feature/tab-context-menu, TAB_MENU_R1): tab context menu by right-click, Shift+F10 / Menu key on a focused tab and palette Tab actions… (per-kind rows: reconnect, duplicate, rename for the tab's life incl. F2, edit session, Files, split right, copy host / ssh command, disconnect keeping the tab with a confirmation naming what shares the connection, close / close others / left / right through the close guard), strip menu (new terminal / session / connect), middle-click close; reorder by drag (insertion marker, Hosts fixed) and by keys (⌘⇧←/→; Ctrl+Alt+PgUp/PgDn off-mac, BUG-048) / menu / palette; rename shortcut ⌘⇧R / Ctrl+Shift+F2; targets by tab key; unit-tested rules only, not verified on screen. Still missing: pin, colours, groups, move to window (single window)"
 
 [[feature]]
 id = "TERM-004"
@@ -629,6 +630,7 @@ Regression requirements: REG-021, REG-042
 wave = 1
 
 # ---------- SSH ----------
+
 [[feature]]
 id = "SSH-001"
 name = "Transport state machine with cancellation, timeouts, keepalive, IPv4/IPv6"
@@ -845,7 +847,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.5"
-notes = "2026-11-28 manual reconnect (GAP_ANALYSIS_2026-11-28 rank 1): apps/desktop/src/reconnect.rs Link state machine (Live -> Dropped -> Reconnecting -> Live | Failed; repeated exit notices keep the first reason; stale results ignored) + plan() that re-resolves the pane's stored session id (unsaved tabs: the identity they were opened with), refuses a deleted session or one that now points to another kind/user/host/port/jump, and never reads screen text. In-pane reconnect bar under the terminal (never a modal, never takes focus): EXITED/DISCONNECTED/RECONNECT FAILED + reason (stream disconnect reason; PTY children now report 'exit code N' / 'killed by signal N' via Session::exit_reason), Reconnect (R, Enter), Duplicate as new tab (N), Close (Cmd+W / Ctrl+Shift+W). PROD: Reconnect and Duplicate arm on the first press and run on the second (same two-step as PROD multi-input and PROD remote desktops); Enter can only arm, never confirm; Esc disarms; a session marked PROD after the pane opened is re-bound and asks again. Session menu / palette 'Reconnect dropped in tab' (ReconnectDropped action): every dropped pane of the active tab, PROD panes arm first. Same pane: TerminalView::restart replaces the Session in place with the same grid size; the earlier scrollback is carried over as plain text (Session::transcript + reconnect_prelude: control characters stripped, so nothing replays or triggers replies) above a dim '— reconnected HH:MM · new shell, previous process lost —' marker (serial: '— reconnected HH:MM —'; local time through jiff, already in the graph, since chrono is unmaintained, RUSTSEC-2026-0543); nothing is sent to the new session. Built-in engine: ssh_tab::prepare builds a new UiBroker + AuthPane per reconnect, so sign-in runs again in the pane and stored credentials follow the unchanged release rules; the plan carries only the SshTarget (no secret fields). Tests: 9 reconnect.rs unit tests (state machine, same session id across attempts and failures, PROD two-step and Enter, destination refusal, unsaved tabs, engine plan carries only the destination, marker text and clock format) + 3 terminal-crate tests (PTY exit code, prelude sanitising, seeded session shows old transcript, marker, then new output). Not yet: automatic reconnect with exponential backoff and attempt cap (acceptance 2), link-drop/VPN/netem and sleep/wake handling and Degraded state (1, 4), tmux/screen detection and 'attach to tmux on reconnect' (3), colours in the carried-over scrollback (plain text only; on the alternate screen only that screen is kept), visual check of the bar in dark/light/HC, Windows/Linux runtime. | 2026-12-03 (RC1 re-test S7.02, BUG-039): the PROD two-step is back for the pane's R, N and bar buttons (BUG-022 had made them one press, so one click reconnected PROD); the armed bar reads \"PROD: press R again or click Reconnect to connect to …\". | 2026-12-19 automatic reconnect (issue #327, Fable review FABLE_AUTO_RECONNECT_2026-12-19 M1–M13): crate auto-reconnect (scheduler: per-destination budget 3 at a time, 10 per hour, jittered backoff from 5 s to a 10-minute deadline, one timer, sleep/wake stops, revision/token re-check at fire time); terminal EndKind (Exited, ClosedByPeer, Lost, Failed) from the SSH transport end; ssh/sshterm unattended sign-in (keys and agent only; no password, kbd-int, passphrase prompt, security key, stored-secret release; unknown host key stops); desktop: Settings > Workspaces switch (off by default, policy-lockable), Edit session > SSH 'Never reconnect automatically' (ssh.no_auto_reconnect), AUTO RECONNECT / AUTO STOPPED bar with Stop and Esc, RECONNECTED notice that drops input until Enter in the pane, pane stays out of multi-input. Not automatic: PROD, unsaved, never signed in, remote command, LEGACY algorithms, stored password (incl. proxy/jump), non-built-in engine. Tests: auto-reconnect crate units, 4 engine end-classification tests, 3 unattended tests, 5 desktop units, GPUI workspace cycle test. Still not: Degraded state, netem/VPN change tests, tmux attach, hand check."
+notes = "2026-11-28 manual reconnect (GAP_ANALYSIS_2026-11-28 rank 1): apps/desktop/src/reconnect.rs Link state machine (Live -> Dropped -> Reconnecting -> Live | Failed; repeated exit notices keep the first reason; stale results ignored) + plan() that re-resolves the pane's stored session id (unsaved tabs: the identity they were opened with), refuses a deleted session or one that now points to another kind/user/host/port/jump, and never reads screen text. In-pane reconnect bar under the terminal (never a modal, never takes focus): EXITED/DISCONNECTED/RECONNECT FAILED + reason (stream disconnect reason; PTY children now report 'exit code N' / 'killed by signal N' via Session::exit_reason), Reconnect (R, Enter), Duplicate as new tab (N), Close (Cmd+W / Ctrl+Shift+W). PROD: Reconnect and Duplicate arm on the first press and run on the second (same two-step as PROD multi-input and PROD remote desktops); Enter can only arm, never confirm; Esc disarms; a session marked PROD after the pane opened is re-bound and asks again. Session menu / palette 'Reconnect dropped in tab' (ReconnectDropped action): every dropped pane of the active tab, PROD panes arm first. Same pane: TerminalView::restart replaces the Session in place with the same grid size; the earlier scrollback is carried over as plain text (Session::transcript + reconnect_prelude: control characters stripped, so nothing replays or triggers replies) above a dim '— reconnected HH:MM · new shell, previous process lost —' marker (serial: '— reconnected HH:MM —'; local time through jiff, already in the graph, since chrono is unmaintained, RUSTSEC-2026-0543); nothing is sent to the new session. Built-in engine: ssh_tab::prepare builds a new UiBroker + AuthPane per reconnect, so sign-in runs again in the pane and stored credentials follow the unchanged release rules; the plan carries only the SshTarget (no secret fields). Tests: 9 reconnect.rs unit tests (state machine, same session id across attempts and failures, PROD two-step and Enter, destination refusal, unsaved tabs, engine plan carries only the destination, marker text and clock format) + 3 terminal-crate tests (PTY exit code, prelude sanitising, seeded session shows old transcript, marker, then new output). Not yet: automatic reconnect with exponential backoff and attempt cap (acceptance 2), link-drop/VPN/netem and sleep/wake handling and Degraded state (1, 4), tmux/screen detection and 'attach to tmux on reconnect' (3), colours in the carried-over scrollback (plain text only; on the alternate screen only that screen is kept), visual check of the bar in dark/light/HC, Windows/Linux runtime. | 2026-12-03 (RC1 re-test S7.02, BUG-039): the PROD two-step is back for the pane's R, N and bar buttons (BUG-022 had made them one press, so one click reconnected PROD); the armed bar reads \"PROD: press R again or click Reconnect to connect to …\". | 2026-12-19 automatic reconnect (issue #327, Fable review FABLE_AUTO_RECONNECT_2026-12-19 M1–M13): crate auto-reconnect (scheduler: per-destination budget 3 at a time, 10 per hour, jittered backoff from 5 s to a 10-minute deadline, one timer, sleep/wake stops, revision/token re-check at fire time); terminal EndKind (Exited, ClosedByPeer, Lost, Failed) from the SSH transport end; ssh/sshterm unattended sign-in (keys and agent only; no password, kbd-int, passphrase prompt, security key, stored-secret release; unknown host key stops); desktop: Settings > Workspaces switch (off by default, policy-lockable), Edit session > SSH 'Never reconnect automatically' (ssh.no_auto_reconnect), AUTO RECONNECT / AUTO STOPPED bar with Stop and Esc, RECONNECTED notice that drops input until Enter in the pane, pane stays out of multi-input. Not automatic: PROD, unsaved, never signed in, remote command, LEGACY algorithms, stored password (incl. proxy/jump), non-built-in engine. Tests: auto-reconnect crate units, 4 engine end-classification tests, 3 unattended tests, 5 desktop units, GPUI workspace cycle test. Still not: Degraded state, netem/VPN change tests, tmux attach, hand check. | 2026-12-24: Ctrl+D or a typed `exit` closes a pane whose session has ended (from 700 ms after the end; Ctrl+D also from the reconnect bar and from the card of a changed host key); the bar's R, N, Enter and Tab act only after 700 ms without typing; setting close_tab_on_exit, off by default, closes it when the user ends the session: Ctrl+D or a line that isn't empty within 3 s, the end is orderly (without a status only after Ctrl+D, a word such as exit, or a line that the terminal showed), the user is in that pane, and its files are neither copied nor edited. After such a close Ctrl+D and Enter go nowhere for 800 ms. Tests: workspace::tab_window::ui_tests::ctrl_d_or_exit_closes_a_tab_that_has_ended, a_line_typed_over_the_end_of_a_session_connects_nothing, a_tab_closes_when_its_session_is_left_if_the_user_wants_that, a_tab_that_is_still_needed_stays_open, a_second_impatient_key_reaches_no_other_session; terminal_view: what_counts_as_an_end_by_the_user."
 acceptance = '''
 1. Simulated link drop, interface/VPN change and server kill (netem + process kill) produce Degraded/Disconnected/Reconnecting transitions with diagnostics (REG-006). [all; netem on Linux, interface change simulated per platform adapter]
 2. Retries use exponential backoff with a cap and stop after a bounded count (no infinite loop); CPU during backoff waits ~0 % (REG-038) (ambiguity: cap and count values not specified). [all]
@@ -1020,6 +1022,7 @@ Regression requirements: REG-007, REG-038, REG-048
 notes = "ARCH-001 (2026-11-27): demoted to P1"
 
 # ---------- Files ----------
+
 [[feature]]
 id = "SFTP-001"
 name = "SFTP engine: separate channel, adaptive pipelining, streamed cancellable listings"
@@ -1165,7 +1168,6 @@ acceptance = '''
 '''
 wave = 2
 
-
 [[feature]]
 id = "SFTP-109"
 name = "Settings: Download folder and Ask where to save each download"
@@ -1182,6 +1184,25 @@ acceptance = '''
 3. A Settings folder that is missing stops the download with a message naming it. [all]
 4. Empty: downloads go to the system Downloads folder (~/Загрузки on Russian Linux). [linux]
 '''
+
+[[feature]]
+id = "SFTP-110"
+name = "The transfers under the files have a height of the user's: a handle on the line above them, folded to the title row"
+area = "sftp"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User wish 2026-12-27"
+acceptance = '''
+1. A strip of 8 px with an arrow is between the files and the title row of the transfers, in the Files panel and in the Commander. Without transfers there is none. [all]
+2. Dragging it sets the height of the rows, for the Files panels and for the Commanders, kept across restarts (settings.toml `transfers_height`, `commander_transfers_height`; without them the rows are as high as they need, up to a limit). A double click goes back to that. [all]
+3. Dragged to the bottom, or with a click on the arrow, only the title row stays, with the count, Pause and Retry; the height before comes back. Folded, the title row says how many questions wait and how many transfers failed; a click there unfolds. A question that is folded away takes no key. [all]
+4. Two transfers and four files stay in sight; where a window is too low, the transfers give way first. [all]
+5. The mouse on the handle and on the scroll bars of files and transfers takes no keyboard and marks no other tab group. The bars are beside the last column and beside the buttons of a row. [all]
+6. The command box has Taller transfer list, Shorter transfer list, and Fold or unfold transfers. [all]
+'''
+notes = "apps/desktop/src/transfers_pane.rs, the arrow is side_handle.rs's. Tests: transfers_tests.rs, app_settings the_transfers_heights_round_trip. Not tried by hand on Windows and macOS."
+
 [[feature]]
 id = "SFTP-108"
 name = "Files dock: drag files and folders out to Finder / Explorer / the desktop to download them"
@@ -1231,6 +1252,7 @@ Regression requirements: REG-003, REG-016, REG-045
 wave = 1
 
 # ---------- Tunnels, serial ----------
+
 [[feature]]
 id = "TUN-001"
 name = "Tunnel manager: local/remote/dynamic, groups, autostart, loopback default, conflict detection"
@@ -1280,6 +1302,7 @@ Regression requirements: REG-038, REG-047
 wave = 2
 
 # ---------- Sessions & workspaces ----------
+
 [[feature]]
 id = "SESS-001"
 name = "Session store for 10k+ sessions with in-memory fuzzy filter"
@@ -1308,7 +1331,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.1"
-notes = "v0.3: session editor (type row, Basic incl. environment, Advanced SSH / Network / Bookmark pages, ssh preview), right-click + menu-bar actions (connect, edit, duplicate, copy as ssh, delete with confirm), folder rename / open all / remove (keep sessions), favorites flag; custom environment: a Custom… chip with a name field (max 12 characters, uppercase neutral tag; prod/production/prd/live are PROD everywhere incl. Run-On; imported unknown tags open as custom; keyboard Tab stops, GPUI-tested); no bulk edit or inheritance yet; folder menu and the custom field not yet verified in the running app"
+notes = "v0.3: session editor (type row, Basic incl. environment, Advanced SSH / Network / Bookmark pages, ssh preview), right-click + menu-bar actions (connect, edit, duplicate, copy as ssh, delete with confirm), folder rename / open all / remove (keep sessions), favorites flag; custom environment: a Custom… chip with a name field (max 12 characters, uppercase neutral tag; prod/production/prd/live are PROD everywhere incl. Run-On; imported unknown tags open as custom; keyboard Tab stops, GPUI-tested); no bulk edit or inheritance yet; folder menu and the custom field not yet verified in the running app | 2026-12-23: the editor keeps its top edge on every page and can be moved by its title row or Ctrl+Shift+F7 (sheet_move.rs)."
 acceptance = '''
 1. Folder defaults apply to children that don't override; a session override never leaks to its folder or siblings; clearing restores the inherited value (REG-055). [all]
 2. Favorites, recent, tags and environments (prod/staging/lab/custom) can be filtered in the tree and the box; PROD sessions carry the PROD text tag in the tree (UI_SPEC §5). [all]
@@ -1388,7 +1411,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
-notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Wired: Session > Import from PuTTY… (command palette too; same import flow as MobaXterm, SSH sessions only, others skipped and counted). Pending: live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
+notes = "v0.3: parser done (crates/sessions/src/putty.rs): .reg export (UTF-16LE/UTF-8/REGEDIT4) and ~/.putty/sessions files; SSH host/port/user/key file/compression/X11/agent/keepalive/remote command, Folder/Name names, proxy and .ppk/Windows key paths reported; 13 unit tests incl. truncated/garbage input. Wired: Session > Import from > PuTTY (command palette too; same import flow as MobaXterm, SSH sessions only, others skipped and counted). Pending: live Windows registry read, dry-run UI, golden fixture from a real PuTTY"
 acceptance = '''
 1. PuTTY sessions import from the Windows registry [Windows] and from a .reg export file [all].
 2. Host, port, user, protocol, key file, proxy and terminal settings map to session fields per a golden fixture; unmapped fields appear in the report. [all]
@@ -1426,7 +1449,7 @@ status = "partial"
 test_status = "partial"
 mobaxterm = "both"
 source = "M07 T7.2"
-notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Wired: Session > Import from SecureCRT… (command palette too; SSH sessions and folders). Pending: verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
+notes = "v0.3: SecureCRT parser done (crates/sessions/src/securecrt.rs): XML export (no DOCTYPE/entities, bounded depth/size) and Config/Sessions/*.ini tree; folders, host/port/user, saved passwords counted never read, Firewall Name and key paths reported; 10 unit tests. Wired: Session > Import from > SecureCRT (command palette too; SSH sessions and folders). Pending: verification against a real SecureCRT export; Royal TS not started (Royal TSX gap 2026-11-28: import credential names only, never passwords; the user re-enters secrets into the keychain)"
 acceptance = '''
 1. SecureCRT sessions import from an XML export (File > Export Settings) and from the Config/Sessions folder of .ini files, preserving folders. [all]
 2. Host, port, user and protocol map to session fields; firewall/jump, key-path and other unmapped settings appear in the report; non-SSH sessions are listed as skipped. [all]
@@ -1491,6 +1514,7 @@ wave = 2
 notes = "2026-12-26: closed at one place, Session::admits (crates/terminal/src/lib.rs); apps/desktop/src/watch_only.rs is the switch, the plate and the note; watch_only_tests.rs lists every way that writes to a pane and fails when the sources have a new one. The terminal's own replies and a transfer that already runs go on. Not kept over a restart of the app. Tried on Windows 11."
 
 # ---------- P1 ----------
+
 [[feature]]
 id = "EDIT-001"
 name = "Built-in remote editor (syntax, encodings, large files, safe save)"
@@ -1526,7 +1550,7 @@ acceptance = '''
 3. Text that looks like a password is not saved without a warning.
 4. A snippets file that is damaged or from a newer version is never written over.
 '''
-notes = "2026-12-25: crates/snippets (snippets.toml, variables) and the Snippets side of the panel under the session tree, its two sheets and the rows in the command box (apps/desktop/src/sidebar_snippets.rs, snippet_sheet.rs). Not done: macros (recorded keys), prompt detection, folders, snippets per session, several lines for Run on hosts. Tried on Windows 11, without Run on hosts; Linux not verified."
+notes = "2026-12-25: crates/snippets (snippets.toml, variables) and the Snippets side of the panel under the session tree, its two sheets and the rows in the command box (apps/desktop/src/sidebar_snippets.rs, snippet_sheet.rs). Not done: macros (recorded keys), prompt detection, folders, snippets per session, several lines for Run on hosts. Tried on Windows 11, without Run on hosts; Linux not verified. | 2026-12-25: quick commands. View > Quick commands shows a row of buttons above the status bar, in sets (quick_commands.toml): a text with Enter where it is written, a text file, one of the app's commands or a program; PROD and administrator sessions get a text only after a question."
 
 [[feature]]
 id = "AUTO-002"
@@ -1733,6 +1757,7 @@ acceptance = '''
 '''
 
 # ---------- P2 ----------
+
 [[feature]]
 id = "PROTO-003"
 name = "Embedded RDP sessions"
@@ -2555,6 +2580,7 @@ acceptance = '''
 2. Per-user values on shared/linked sessions live in the local override layer and are never written to the shared file (file hash unchanged). [all]
 3. Deleting a referenced credential asks for confirmation showing the reference count; affected sessions show "missing credential" and never fall back silently. [all]
 4. Credential values are stored only in the OS keychain or in the user's own opt-in encrypted vault file (key derived from a master password that is never stored; no plaintext, no key beside the data, no silent fallback between stores; ADR-0008) (scan test, REG-032). [all]
+5. The session editor has a password field for an SSH, RDP or FTPS session (not for plain FTP or an anonymous login) without a saved login, or with one for another user or server than the form names. Save writes the session first, then a named credential for exactly that host, then the session's reference to it; Save & connect connects after that. If the store refuses, the session is there without a login and says so. If only the user name differs from the login's and the field is empty, Save asks before anything is saved: the same password for the new user (a login of its own, or the login itself gets the name if nothing else uses it and it is for exactly this host), or none. [all]
 Regression requirements: REG-032, REG-055
 '''
 wave = 2
@@ -3094,6 +3120,7 @@ acceptance = '''
 '''
 
 # Added 2026-11-27 from docs/research/GAP_ANALYSIS_2026-11-27.md §5 (lead-approved).
+
 [[feature]]
 id = "TERM-120"
 name = "Tile view: show N tabs/sessions as an auto grid in one tab (2 and 4 pane presets, up to 16), entry point for broadcast"
@@ -3256,6 +3283,7 @@ acceptance = '''
 '''
 
 # Added 2026-11-28 from docs/research/ROYAL_TSX_GAP_2026-11-28.md (SESS-115 and AUTO-107 were proposed in GAP_ANALYSIS_2026-11-28.md §5).
+
 [[feature]]
 id = "SESS-115"
 name = "External tools: run a user-defined local program for the selected session with ${host}/${port}/${user}/${session} variables (structured argv, no secret variables)"
@@ -3514,7 +3542,7 @@ tier = "P2"
 status = "partial"
 test_status = "partial"
 source = "docs/research/USER_WANTS_2026-11-30.md"
-notes = "User research 2026-11-30: Small counts (tabby #7176 6, #5327); helps Windows switchers. 2026-12-26 (partial): Xshell sessions are imported. Open: Windows Terminal profiles."
+notes = "User research 2026-11-30: Small counts (tabby #7176 6, #5327); helps Windows switchers. 2026-12-26 (partial): Xshell sessions are imported, with keys and passwords (SESS-133). Open: Windows Terminal profiles."
 acceptance = '''
 1. WT ssh/wsl profiles become sessions/shell profiles; unknown keys reported. [all]
 2. .xsh host/port/user/key paths imported; no passwords. [all]
@@ -3553,6 +3581,69 @@ acceptance = '''
 6. Glyphs hold 3:1 on every row, card and picker plane in dark, light and high contrast. [all]
 '''
 notes = "2026-12-19: implemented (review docs/reviews/ui/FABLE_TINT_ICONS_2026-12-19.md, local; B-M1..B-M8 applied, B-S9 list picker with an icon column, B-S10 bounded look table shared with TERM-128, B-S13/14 duplicate, import and Hosts/palette carry the icon; MobaXterm icon numbers not mapped, no OS logos, no tab icons). Glyphs drawn for the project; contact sheet checked at 16 and 32 px on the dark, light and HC row planes in a browser (CSS mask, same alpha-mask rendering as GPUI), not in the app. Tests: sessions icon::tests, look::tests::odd_icon_values_*, tests::session_icons_*, folder_icons_*, clearing_an_empty_folders_icon_keeps_the_folder; desktop session_icons::tests (embedded, filled/stroked, protocol mark, search words, 3:1), session_editor the_icon_is_picked_from_the_keyboard_and_saved / an_unknown_icon_is_kept_on_save, sidebar_tree icons_are_changed_from_the_tree_menu (throw-away profile). Not checked by hand: the rendered tree, picker and cards on macOS, Windows and Linux at 100 and 150 %."
+
+[[feature]]
+id = "SESS-124"
+name = "Folder choice in the session window: a searchable list beside the name, preset from the highlight in the tree"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. The session window shows the folder under the session name for every session type; its button (or Down in the field) opens a list of all folders with a search and "No folder". A new folder is typed as a path (DC-East/Firewalls). [all]
+2. New session starts with the highlighted folder, or the folder of the highlighted session; "New session here" keeps the folder it was opened for. An existing session shows its own. [all]
+3. Enter picks, Esc closes only the list, and the keyboard returns to the button. [all]
+'''
+notes = "2026-12-24: implemented. The folder was on the Bookmark page before, with the first 12 folders as buttons."
+
+[[feature]]
+id = "SESS-128"
+name = "Session details below the session list: name, host, user, port and description, edited in place"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. View > Session details shows or hides a pane below the session list (off at first, remembered). It has the name, host, user name, protocol, port and description of the highlighted session; a folder shows its number of sessions, several rows how many are selected. The pane never changes its height. [all]
+2. A click (or Enter on the focused value) edits it in place: Enter saves, Escape cancels, Tab saves and goes to the next value, leaving the field saves a valid value. A wrong value stays open with the reason. One change is one undo step. Protocol, and what a session type doesn't have, isn't edited. [all]
+3. Where the session window asks before it saves (another server, user or port of a PROD session) or a saved login is concerned (another user or server), the session window opens with the new value and asks as always; nothing is saved before. [all]
+4. A locked list and hosts from ~/.ssh/config are shown and not changed. [all]
+'''
+notes = "2026-12-24: implemented. The checks are the session window's own (SessionEditor::with_detail). An S3 session shows and edits the host, port and access key ID of a server of its own; at Amazon only the address is shown. The pane is hidden in windows lower than 480 px."
+
+[[feature]]
+id = "SESS-127"
+name = "Own icons for sessions and folders: a picture file (PNG, JPG, ICO, BMP, SVG), kept as a small copy"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "GitHub issue #343 (\"for custom image files please open a new request\"); user request, 2026-12-24"
+acceptance = '''
+1. Every icon list (tree menu "Change icon…" on sessions or folders, Edit session > Bookmark > Icon) has "Add your own…": the system's file dialog, then the picture is the icon. It is in the list from then on, for every session and folder. [all]
+2. The picture is read once. MyXterm keeps a copy of at most 64 x 64 pixels in the `icons` folder of its data folder; the original may be moved or deleted, and a portable copy takes its icons along. [all]
+3. An own icon is drawn in its own colours in the tree, the Hosts list and cards, the palette and the lists; a non-SSH session keeps its protocol visible (as in SESS-123). [all]
+4. An own icon is removed in the list (button on its row, or Delete; the second press removes). Sessions and folders that used it show their default icon, and have it again when the same picture is added again. [all]
+5. The sessions file holds only `own-` and 16 hex digits made from the picture's content, never a path; an unknown number draws the default icon and is kept. [all]
+6. A file that isn't such a picture, is larger than 16 MB or can't be read changes nothing, and the reason is shown. [all]
+'''
+notes = "2026-12-24: implemented. No new dependency: the image and SVG code that GPUI brings along. MyXterm 0.1.5 shows the default icon for an own one and keeps it."
+
+[[feature]]
+id = "SESS-126"
+name = "Setting: Shift+arrow keys switch tabs and scroll the terminal"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. Off (default), the keys go to the program in the terminal. On, Shift+Left and Shift+Right go to the previous and next tab from every tab, terminals included, and Shift+Up and Shift+Down scroll the terminal by a line (on the alternate screen they go to the program). [all]
+2. In a text field and in the session editor they do what they always did. [all]
+'''
+notes = "2026-12-24: implemented as a key context of the window's root. A remote desktop that has the keyboard still gets the keys, as with Ctrl+Tab."
 
 [[feature]]
 id = "PROTO-105"
@@ -3949,6 +4040,20 @@ acceptance = '''
 '''
 
 [[feature]]
+id = "APP-117"
+name = "Session list setting (Roomy / Compact): lower rows in the sidebar"
+area = "app"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-24"
+acceptance = '''
+1. Settings > Appearance > Session list: Roomy (default, 28 px a row) or Compact (18 px); applies at once and survives a restart. [all]
+2. Clicks, drag and drop, renaming, Page Up/Down and menus hit the row they are drawn at in both. [all]
+'''
+notes = "2026-12-24: implemented, for the sidebar only; densities for the whole app are APP-003. All rows of the tree share one height (uniform_list), read from the setting; the Hosts page and the pickers keep theirs."
+
+[[feature]]
 id = "SAFE-130"
 name = "ADMIN class for elevated local shells on Windows (strict paste, left out of multi-input)"
 area = "safety"
@@ -4051,20 +4156,69 @@ acceptance = '''
 
 [[feature]]
 id = "SESS-133"
-name = "Import Xshell sessions (.xsh files and the Sessions folder)"
+name = "Import Xshell sessions (.xsh files and the Sessions folder) with their SSH keys and saved passwords"
 area = "sessions"
 tier = "P1"
 status = "implemented"
 test_status = "partial"
 mobaxterm = "none"
 source = "Owner 2026-12-21 (NyaTerm parity N7)"
-notes = "2026-12-25: crates/sessions/src/xshell.rs. Key names measured in a file written by Xshell 5.2; versions 6 and later (UTF-16) only by the vendor's description. An .xts export has to be unpacked first. Serial sessions are skipped: Xshell stores list positions that were not measured. Not tried with a real Xshell 7 or 8 folder."
+notes = "2026-12-25: crates/sessions/src/xshell.rs. Key names measured in files written by Xshell 5.2 (code page of the computer) and 7.1, 8.0 and 8.1 (UTF-16). An .xts export has to be unpacked first. Serial sessions are skipped: Xshell stores list positions that were not measured. SSH, Telnet and RDP; description, keepalive, compression, agent forwarding (system OpenSSH only), local and SOCKS forwards on loopback; login scripts, remote commands, proxies, other forwards and X11 forwarding are reported, not applied. SSH keys: crates/ssh/src/nsssh.rs reads Xshell's .pri key files (ed25519 and RSA, with or without passphrase; worked out from key files next to Xshell's own OpenSSH exports), apps/desktop/src/import_keys.rs copies the keys the sessions use to ~/.ssh before the sessions are saved: as they are (a passphrase stays) or with one new passphrase for all; a key counts only when a signature with it verifies, nothing is overwritten. Saved passwords: crates/sessions/src/xshell_passwords.rs (RC4 and SHA-256 with the master password, checked with real files of 7.1 and 8.1); they come along only when the user types Xshell's master password in the last step (apps/desktop/src/import_passwords.rs), straight into the OS credential store, one credential per user and password for its own hosts. Entry ids are a hash of folder and name: the same for one file and for the whole folder. Own icons (SESS-127): the picture is copied into MyXterm's icons if it is on this computer, one step that can be undone. Quick commands (AUTO-001): the sets beside the Sessions folder (worked out from files of Xshell 8.2); its own menu commands and scripts are counted; a set that is here by its name stays as it is. Not checked by hand."
 acceptance = '''
-1. One .xsh file, or the Sessions folder with its sub-folders, imports SSH and Telnet sessions: folder, name, host, port, user, compression, X11. [all]
-2. Saved passwords are counted, never read; keys of Xshell's key store, proxies or jump hosts and port forwardings are in the report. [all]
+1. One .xsh file, or the Sessions folder with its sub-folders, imports SSH, Telnet and RDP sessions: folder, name, host, port, user, description, keepalive, compression, port forwards on loopback. [all]
+2. X11 forwarding is never switched on; what is left out is in the report: X11, login scripts, remote commands, proxies or jump hosts, other port forwards. [all]
 3. An .xts file is refused with the way out (unpack it and choose the folder). [all]
-4. Hostile or damaged files never crash the import (REG-025); importing again adds nothing twice. [all]
+4. Hostile or damaged files never crash the import (REG-025); one that can't be read doesn't stop the others; importing again adds nothing twice and offers saved sessions the key or password they still lack. [all]
+5. Keys of Xshell's key store are copied to ~/.ssh only in a step of their own, never over a file; Cancel there saves no session. [all]
+6. Saved passwords come along only with +1 explicit choice, Xshell's master password, each for its own servers, and MyXterm asks before it sends one until a server has accepted it. PROD sessions are left out until their box is ticked; one without a user name is named and stays behind. [all]
 '''
+
+[[feature]]
+id = "SESS-137"
+name = "Fold the groups Local, Favorites and ~/.ssh/config of the session list; the View menu hides ~/.ssh/config"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User wish 2026-12-25"
+acceptance = '''
+1. A click on the group's header, or a palette command, folds its rows away and back; the count stays; settings.toml `folded_groups` keeps it across restarts. [all]
+2. While filtering, matches in a folded group show. [all]
+3. View > Hosts from ~/.ssh/config is the setting of Settings > Hosts, with a check while it is on; a policy that locks the setting greys it. [all]
+'''
+notes = "Tests: session_tree folded_groups_show_only_their_header, sidebar_tree groups_fold_and_the_ssh_hosts_hide."
+
+[[feature]]
+id = "AUTO-109"
+name = "Send text: a line at the bottom whose text goes to the sessions chosen"
+area = "automation"
+tier = "P2"
+status = "implemented"
+test_status = "partial"
+source = "User wish 2026-12-24"
+acceptance = '''
+1. View > Send text shows or hides a line above the status bar; off at first, remembered. Enter sends the line and Enter to the chosen destination and keeps the keyboard; Up and Down bring back earlier lines, Escape goes back to the terminal. [all]
+2. The destination says where the text goes and to how many sessions; PROD among them is marked. The question and exceptions of AUTO-001 apply. [all]
+'''
+notes = "2026-12-24, first part: View > Send text shows a line above the status bar (off at first). Enter sends it, with Enter, to the chosen destination: the current session, all in this window, all windows, the visible ones, the connected ones. The same question and exceptions as for quick commands. Up and Down bring back earlier lines (kept while MyXterm runs). Several lines: AUTO-102."
+
+[[feature]]
+id = "SESS-136"
+name = "A handle on the inner edge of the session list and of the Files panel: drag, snap closed, arrow; the Files panel's width is the user's"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User wish 2026-12-26"
+acceptance = '''
+1. A strip of 8 px with an arrow is on the inner edge of the session list (left or right) and of the Files panel (main window, each tab group, windows of their own). [all]
+2. Dragging it sets the width, which is kept across restarts (settings.toml `sidebar_width`, `files_width`; without them the widths are as before). [all]
+3. Dragged below half of the least width the panel closes when the button comes up; the width before that drag comes back when it is opened. Closed, only the arrow at the edge takes the mouse (a click, or a drag that opens the panel); beside it, text selection and the terminal's scroll bar reach the edge. [all]
+4. A click on the arrow is the same act as the menu entry and the shortcut, which its tooltip shows. [all]
+5. The mouse on the handle never takes the keyboard. A panel that closes with the keyboard in it gives it to the tab in front. [all]
+6. Each terminal gets one window change per drag; an idle handle draws nothing. [all]
+'''
+notes = "apps/desktop/src/side_handle.rs. Tests: side_handle_tests.rs, files_auto the_dock_keeps_the_users_width_and_leaves_the_terminal_room, app_settings the_files_width_round_trips."
 
 [[feature]]
 id = "SESS-134"
@@ -4114,7 +4268,6 @@ acceptance = '''
 3. Cmd+Shift+M / Ctrl+Shift+M opens Commander for the current SSH tab. [all]
 '''
 
-
 [[feature]]
 id = "APP-121"
 name = "Right-click menu in text fields: Cut, Copy, Paste, Select all"
@@ -4130,6 +4283,41 @@ acceptance = '''
 2. Cut and Copy are greyed without a selection; Paste pastes one line; Escape closes and changes nothing. [all]
 3. Shift+F10 or the Menu key opens the menu from the keyboard; arrows, Enter and Escape work in it; a rename field stays open under it. [all]
 '''
+
+[[feature]]
+id = "APP-130"
+name = "Select and copy the text of pages, questions, notifications, errors and sign-in cards"
+area = "app"
+tier = "P2"
+status = "implemented"
+test_status = "passing"
+source = "User request, 2026-12-23"
+acceptance = '''
+1. Dragging selects, from one text of a box into the next; a double click takes a word (a host, path or fingerprint whole), a third click the text. A text that is cut short is copied whole. [all]
+2. Ctrl+C (macOS Command+C) copies the selection and ends it; the next one goes to the terminal. Another key, or a press elsewhere, ends it, too, and does what it always did. Nothing takes the keyboard from the terminal or a button. [all]
+3. The right button opens a menu: Copy, Copy the whole message. In a question that has the keyboard, Ctrl+C with nothing selected copies all of it. [all]
+4. A notification stays while its text is selected. [all]
+5. The texts of a page belong together: titles, values, results and explanations. What stands on one line is copied as one line. A link still opens by a click, but not at the end of a drag. With "Copy on select" the mouse is enough. [all]
+'''
+notes = "2026-12-24: implemented (select_text.rs). Used by the close, tree and unsaved-edits questions, toasts, banners, the pane's notes and reconnect bar, sign-in, host-key, RDP, VNC and file cards, and the error lines of forms. Then the pages: About, Settings, SSH keys, network tools, tunnels, credentials, updates with the restart sheet, Run on hosts, workspaces, the status bar and the identity strip. Not: rows that act on a click, buttons, plates, centred texts of empty pages."
+
+[[feature]]
+id = "TERM-129"
+name = "Tab groups: the window in parts, each with its own tab bar"
+area = "terminal"
+tier = "P1"
+status = "partial"
+test_status = "partial"
+mobaxterm = "none"
+source = "TERM-003 (P1: tab groups)"
+acceptance = '''
+1. A terminal tab moves into a new group on the right, on the left, above or below, and to any other group, from its menu; dragging it onto another group's bar moves it there. The session goes on: nothing reconnects. [all]
+2. One group is marked: the keyboard, new tabs, Next tab and every command mean that one. Whatever puts the keyboard into another group's terminal moves the mark with it. A session that ends in another group takes neither the keyboard nor the mark. [all]
+3. A group goes with its last tab and its space goes to its neighbour. The first group holds Hosts and stays. Closing a group asks as closing its tabs does. [all]
+4. The line between groups is dragged, and never leaves a group too small to use; the terminals get one size change per drag. [all]
+'''
+notes = "2026-12-24, first part, main window only: up to 6 groups, side by side, one below the other or nested. New tab group in a tab's menu (Move tab), in a tab bar's menu and in the palette; Next and Previous tab group; arrange side by side, one below the other or in equal sizes; Close this tab group. Hosts, Settings, the other pages, remote desktops, web pages and FTP sessions stay in the first group. Missing: dragging a tab to the edge of a terminal for a new group, groups after a restart and in saved workspaces, groups in detached windows, resizing a group with the keyboard (equal sizes and arranging have commands)."
+
 [[feature]]
 id = "TERM-140"
 name = "New-output mark on background tabs"

@@ -129,7 +129,7 @@ fn file(path: &Path) -> Result<Read, ImportError> {
         Program::Kitty => kitty::parse_reg(&bytes),
         Program::SuperPutty => superputty::parse(&bytes),
         Program::SecureCrt => securecrt::parse_xml(&bytes),
-        Program::Xshell => xshell::parse_session(&name, &bytes),
+        Program::Xshell => xshell::parse_file(path),
         Program::WindTerm => windterm::parse(&bytes),
         Program::MRemoteNg => mremoteng::parse(&bytes),
         Program::Remmina => remmina::parse_session(&name, &bytes),

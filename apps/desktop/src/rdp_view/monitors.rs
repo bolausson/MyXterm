@@ -314,7 +314,8 @@ impl Render for MonitorWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let me = cx.entity();
         let body = (self.rdp).update(cx, |v, cx| v.monitor(me, window, cx));
-        div()
+        // A window of the app: a key that is released here is up everywhere.
+        crate::held_key::guard(div())
             .size_full()
             .bg(c(color::TERMINAL))
             .children(body.ok().flatten())

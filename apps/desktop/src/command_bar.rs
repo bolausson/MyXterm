@@ -680,7 +680,7 @@ impl Workspace {
             Self::bar_icon_button(
                 "cb-theme",
                 "theme",
-                tr!("Theme: follow system, dark, light, high contrast"),
+                tr!("Theme: follow system, dark, graphite, light, high contrast"),
                 cx,
             )
             .on_click(cx.listener(|ws, ev: &gpui::ClickEvent, _, cx| {
@@ -763,9 +763,12 @@ impl Workspace {
     /// would hold them is unpinned.
     /// The least width [`Self::tab_bar_tail`] takes (its 8 px minimum, the ☰ button while unpinned, drawn window
     /// controls), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
-    pub(super) fn tab_bar_tail_w(&self, window: &Window) -> f32 {
+    pub(super) fn tab_bar_tail_w(&self, s: usize, window: &Window) -> f32 {
         let mut w = 8.0 + 4.0; // min width + right padding
-        if self.strip_in(window) != MAIN_STRIP {
+        if !self.strip_in_corner(s, true) {
+            // Another tab group's bar is in the window's corner: the buttons are there (TERM-129).
+            w += if self.bar_pinned { 0.0 } else { MIN_DRAG - 8.0 };
+        } else if self.is_detached(s) {
             // A detached window has no command bar: its tab bar is its title bar (issue #342, Fable M-6).
             w += MIN_DRAG - 8.0;
             if Self::csd(window) {
@@ -782,12 +785,20 @@ impl Workspace {
         w
     }
 
-    pub(super) fn tab_bar_tail(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn tab_bar_tail(
+        &self,
+        s: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         // A detached window has no command bar: the empty end of its tab bar moves the window, and with client-side
         // decorations it draws the window controls (issue #342, Fable M-6). No ☰: the command bar is the main
         // window's.
-        let detached = self.strip_in(window) != MAIN_STRIP;
+        let detached = self.is_detached(s);
         let unpinned = !self.bar_pinned || detached;
+        // With tab groups only the bar in the window's top right corner has the buttons.
+        let corner = self.strip_in_corner(s, true);
+        let place = (self.strips[s].win, self.strips[s].group);
         div()
             .flex_1()
             .min_w(px(8.0))
@@ -796,18 +807,22 @@ impl Workspace {
             .drag_over::<super::tab_menu_view::DraggedTab>(|style, _, _, _| {
                 style.border_l_2().border_color(c(color::ACCENT))
             })
-            .on_drop(
-                cx.listener(|ws, d: &super::tab_menu_view::DraggedTab, window, cx| {
-                    // The end of this window's strip.
-                    let n = ws.strip_range(ws.strip_in(window)).end;
-                    ws.drop_tab(d, n, cx);
-                }),
-            )
+            .on_drop(cx.listener(
+                move |ws, d: &super::tab_menu_view::DraggedTab, window, cx| {
+                    // The end of this strip, wherever it is in the list now.
+                    let here = |s: &strips::Strip| (s.win, s.group) == place;
+                    if let Some(s) = ws.strips.iter().position(here) {
+                        ws.drop_tab_on(d, s, None, window, cx);
+                    }
+                },
+            ))
             // The strip's empty area: New local terminal / New session… / Connect… (TAB_MENU_R1).
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
                     ws.open_tab_menu(MenuTarget::Strip, ev.position, false, window, cx);
+                    // The menu has the keyboard now: the press doesn't hand it to the window.
+                    cx.stop_propagation();
                 }),
             )
             .flex()
@@ -826,7 +841,7 @@ impl Workspace {
                     .min_w(px(if unpinned { MIN_DRAG } else { 0.0 })),
                 cx,
             ))
-            .when(unpinned, |d| {
+            .when(unpinned && corner, |d| {
                 d.when(!detached, |d| {
                     // One gear on screen: the peeking bar covers this row and draws its own.
                     d.map(|d| {
@@ -916,7 +931,7 @@ impl Workspace {
                 .on_click(cx.listener(|ws, _, window, cx| {
                     // A detached window's drawn close button is its close button (issue #342, Fable M-6).
                     let s = ws.strip_in(window);
-                    if s != MAIN_STRIP {
+                    if ws.is_detached(s) {
                         let win = ws.strips[s].win;
                         if ws.detached_should_close(win, window, cx) {
                             window.remove_window();
@@ -929,15 +944,24 @@ impl Workspace {
     }
 
     /// Invisible 5 px handles on the window edges for resizing, only with client-side decorations.
-    pub(super) fn csd_resize_edges(&self, window: &Window) -> Option<impl IntoElement + use<>> {
+    pub(super) fn csd_resize_edges(
+        &self,
+        win: strips::WinId,
+        window: &Window,
+    ) -> Option<impl IntoElement + use<>> {
         if !Self::csd(window) || window.is_maximized() {
             return None;
         }
         const E: f32 = 5.0;
         let edge = |id: &'static str, e: ResizeEdge, cursor: CursorStyle| {
+            let handles = self.handles_at.clone();
             div().id(id).absolute().cursor(cursor).on_mouse_down(
                 MouseButton::Left,
-                move |_, window, cx| {
+                move |ev, window, cx| {
+                    // The arrow of a hidden panel is at the window's edge, too.
+                    if Self::on_arrow(&handles, win, ev.position) {
+                        return;
+                    }
                     cx.stop_propagation();
                     window.start_window_resize(e);
                 },

@@ -20,7 +20,7 @@ use gpui::{
     KeyDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use myxterm_file_login::{Problem, Target, typed_server};
-use myxterm_l10n::tr;
+use myxterm_l10n::{tr, trn};
 use myxterm_sessions::s3::{S3Addressing, S3Options, S3Problem, S3Security, S3Service};
 use myxterm_sessions::terminal::{
     BellMode, PASTE_BLOCK_MAX, PASTE_PAUSE_MAX, PasteWait, Picture, TerminalOptions,
@@ -45,9 +45,48 @@ pub enum EditorEvent {
     CredentialsChanged,
 }
 
+/// A password typed in the editor. The workspace stores it once the session itself is saved: until then the saved session
+/// can still name another server ([`SessionEditor::take_typed`]).
+pub enum Typed {
+    /// For a session without a saved login: it gets one of its own.
+    New(myxterm_vault::Secret),
+    /// The password of this login, which is another user's: the user said that it is the same.
+    SameAs(String),
+    /// "Change password\u{2026}": the new password of the session's login.
+    Change {
+        id: String,
+        label: String,
+        secret: myxterm_vault::Secret,
+    },
+}
+
+/// Whether two user names are one account. A Windows account is written in several ways: `CORP\ann`, `ann@corp.example`,
+/// `ann`.
+fn same_user(windows: bool, a: &str, b: &str) -> bool {
+    if !windows {
+        return a.trim() == b.trim();
+    }
+    let parts = |user: &str| {
+        let (domain, name) = crate::rdp_view::split_domain(user.trim());
+        let name = name.split('@').next().unwrap_or_default().to_lowercase();
+        (domain.to_lowercase(), name)
+    };
+    let (a, b) = (parts(a), parts(b));
+    a.1 == b.1 && (a.0 == b.0 || a.0.is_empty() || b.0.is_empty())
+}
+
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
 /// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
 type PasswordChange = crate::password_change::PasswordFields;
+
+/// The session as the form has it, and what can be chosen before there is a host: type, environment, icon, favourite.
+type Opened = (
+    Result<Entry, String>,
+    Kind,
+    Option<String>,
+    Option<String>,
+    bool,
+);
 
 /// A saved SSH session that can carry an RDP/VNC tunnel.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -201,6 +240,8 @@ enum Field {
     SerialPort,
     Baud,
     ViaQuery,
+    /// A new session's password, stored on Save.
+    Password,
     PwSecret,
     PwAgain,
     /// The setup key of a one-time code (OTP-001).
@@ -253,18 +294,15 @@ enum Group {
     Sharp,
     /// RDP: which monitors show the desktop (PROTO-105).
     Monitors,
-    SignIn,
     Env,
     Pages,
     Presets,
     ProxyMode,
-    ProxyCred,
     TermType,
     LogMode,
     LogExists,
     LogFormat,
     LogStamps,
-    Folders,
     FilesAuto,
     Tint,
     Picture,
@@ -299,18 +337,15 @@ impl Group {
             Group::KeepAlive => "g-keep-alive",
             Group::Sharp => "g-sharp",
             Group::Monitors => "g-monitors",
-            Group::SignIn => "g-sign-in",
             Group::Env => "g-env",
             Group::Pages => "g-pages",
             Group::Presets => "g-presets",
             Group::ProxyMode => "g-proxy-mode",
-            Group::ProxyCred => "g-proxy-cred",
             Group::TermType => "g-term",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
             Group::LogFormat => "g-log-format",
             Group::LogStamps => "g-log-stamps",
-            Group::Folders => "g-folders",
             Group::Tint => "g-tint",
             Group::Picture => "g-picture",
             Group::PictureFit => "g-picture-fit",
@@ -408,6 +443,12 @@ impl Check {
 enum Button {
     Close,
     PortsRefresh,
+    /// "Sign in with": opens the list of saved logins.
+    SignIn,
+    /// The chosen login isn't for this server: allow it.
+    AllowHost,
+    /// The proxy's password: the same list.
+    ProxyCred,
     PwChange,
     PwForget,
     PwSave,
@@ -427,6 +468,8 @@ enum Button {
     Icon,
     /// Local shell: the drop-down list of shells (issue #456).
     Shell,
+    /// The list of folders, at the folder field.
+    Folders,
     PickLogFolder,
     /// Terminal page: the session's own background image.
     PickPicture,
@@ -491,6 +534,10 @@ struct Shape {
     ports_listed: bool,
     /// RDP/VNC: no tunnel host chosen, so the search field shows.
     via_search: bool,
+    /// No saved login (any more), and the session can sign in with one: the password field shows.
+    password: bool,
+    /// The chosen login is for other servers: "Allow it for …" shows.
+    allow_host: bool,
     /// The chosen credential is in the index: Change / Forget password show.
     pw_listed: bool,
     /// The Change password fields are open.
@@ -503,6 +550,7 @@ struct Shape {
     own_x: OwnXShape,
     builtin: bool,
     proxy: ProxyMode,
+    /// There are folders to choose from: the button of their list shows.
     folders: bool,
     putty: bool,
     raw_log: bool,
@@ -546,6 +594,19 @@ pub(crate) const AGENT_NOTES_MAX: usize = 500;
 /// Issue #292: the remote commands "Become root" sets.
 const BECOME_SU: &str = "su -";
 const BECOME_SUDO: &str = "sudo -i";
+/// PROD: the question on the "Allow it" button stands at least this long before a click answers it.
+const ARM_READ: std::time::Duration = std::time::Duration::from_millis(700);
+
+/// The login of a row of the list; `None` for its first one.
+fn login_id(row: &str) -> Option<String> {
+    (row != crate::login_picker::NONE).then(|| row.to_string())
+}
+
+/// The first choice of the proxy's password.
+fn no_proxy_password() -> &'static str {
+    tr!("No password")
+}
+
 fn become_note() -> &'static str {
     tr!(
         "Runs instead of the login shell, so leaving root ends the session. su asks for the root password, sudo for yours, in the tab: type it there. MyXterm doesn't store or send that password. Works with both SSH engines."
@@ -685,13 +746,19 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         }
     }
     if signs_in(s.kind, s.anonymous) {
-        o.push(G::SignIn.into());
+        o.push(B::SignIn.into());
+        if s.password {
+            o.push(F::Password.into());
+        }
         if s.kind == Kind::Ssh {
             o.extend([Stop::from(F::Key), B::PickKey.into()]);
             o.extend([C::AskSignIn, C::Monitor].map(Stop::Check));
         }
         if s.kind == Kind::Rdp {
             o.push(C::Blank.into());
+        }
+        if s.allow_host {
+            o.push(B::AllowHost.into());
         }
         if s.pw_listed {
             if !s.pw_fields {
@@ -731,7 +798,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
     }
     o.push(F::Folder.into());
     if s.folders {
-        o.push(G::Folders.into());
+        o.push(B::Folders.into());
     }
     o.push(G::Pages.into());
     match s.page {
@@ -795,7 +862,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                         F::ProxyUser.into(),
                     ]);
                     if s.builtin {
-                        o.push(G::ProxyCred.into());
+                        o.push(B::ProxyCred.into());
                     }
                 }
             }
@@ -1009,6 +1076,29 @@ fn kind_name(k: Kind) -> &'static str {
     k.name()
 }
 
+/// A value that can be changed below the session list, without this window (`session_details`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    Name,
+    /// The address of a web session.
+    Host,
+    User,
+    Port,
+    Notes,
+}
+
+impl Detail {
+    /// The longest text of its field here.
+    pub fn max_len(self) -> usize {
+        match self {
+            Detail::Name => 128,
+            Detail::Host => myxterm_sessions::web::MAX_URL_LEN * 4,
+            Detail::User | Detail::Notes => 1024,
+            Detail::Port => 5,
+        }
+    }
+}
+
 /// The type tiles, in display order.
 const KINDS: [Kind; 10] = [
     Kind::Ssh,
@@ -1160,6 +1250,23 @@ pub struct SessionEditor {
     icon: Option<String>,
     /// The icon picker, while open.
     icon_picker: Option<(Entity<crate::list_picker::ListPicker>, Subscription)>,
+    /// The list of folders while it is open.
+    folder_list: Option<(Entity<crate::list_picker::ListPicker>, Subscription)>,
+    /// When a press outside closed it: the same press on its button doesn't open it again.
+    folder_closed: Option<std::time::Instant>,
+    /// The open list of saved logins, and the button it belongs to ("Sign in with" or the proxy's password).
+    login_list: Option<(Button, Entity<crate::list_picker::ListPicker>, Subscription)>,
+    /// The list closed by a press outside it, and when: the press on its own button then doesn't reopen it.
+    login_closed: Option<(Button, std::time::Instant)>,
+    /// The press on the list's own button that closes it: its click doesn't open it again.
+    login_pressed: bool,
+    /// PROD: "Allow it" was pressed once, for this login and server.
+    allow_armed: Option<(String, String, std::time::Instant)>,
+    /// Reads which servers the logins are for.
+    _logins_task: Option<Task<()>>,
+    read_details: fn(Vec<String>) -> futures::channel::oneshot::Receiver<Result<(), String>>,
+    /// Adds a server to a login, on the vault thread.
+    allow_login: fn(&str, &str, bool) -> Result<(), String>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     ftp_port: Entity<TextInput>,
@@ -1198,6 +1305,8 @@ pub struct SessionEditor {
     tls_forget_armed: bool,
     /// See [`Self::set_vnc_tab_possible`].
     vnc_tab_possible: bool,
+    /// RDP "As in Settings" opens in a tab.
+    rdp_tab: bool,
     /// The saved session is PROD (Forget is never offered for it, whatever the unsaved chip says).
     saved_prod: bool,
     /// The result of "Forget TLS record…" (text, error).
@@ -1261,6 +1370,12 @@ pub struct SessionEditor {
     credential: Option<String>,
     /// "Change password" fields for the chosen credential, while open.
     pw_change: Option<PasswordChange>,
+    /// "Password", for a session without a saved login.
+    password: Entity<SecureInput>,
+    /// The login whose details were asked for ([`Self::read_login`]).
+    login_read: Option<String>,
+    /// The session as it was saved has a login that isn't for its server (it is a copy, or its host was changed before).
+    login_misfits: bool,
     /// "Forget password" pressed once: the next press deletes it.
     pw_forget_armed: bool,
     /// A Change / Forget running on the vault thread (BUG-019): what it is doing.
@@ -1269,10 +1384,18 @@ pub struct SessionEditor {
     code: code::CodeRow,
     /// The outcome of the last Change / Forget: text and whether it failed.
     pw_notice: Option<(String, bool)>,
+    /// Dragged by its title row.
+    moved: crate::sheet_move::SheetMove,
     _pw_task: Option<gpui::Task<()>>,
+    /// Something was typed in one of the text fields.
+    typed: bool,
+    /// What the form held when it was opened ([`Self::mark_opened`]).
+    opened: Option<Opened>,
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
+    /// When it came on screen.
+    confirm_since: Option<std::time::Instant>,
     /// Logging page (TERM-014): `None` = the app setting.
     log_mode: LogMode,
     log_folder: Entity<TextInput>,
@@ -1370,6 +1493,38 @@ fn num<T: ToString>(v: Option<T>) -> String {
 fn none_if_empty(s: String) -> Option<String> {
     let t = s.trim();
     (!t.is_empty()).then(|| t.to_string())
+}
+
+#[cfg(test)]
+mod number_tests {
+    use super::*;
+
+    /// 99999 is a number: what is wrong with it is that ports end at 65535.
+    #[test]
+    fn a_number_that_is_too_high_is_called_that() {
+        let port = |s| parse_port("port", s);
+        assert_eq!(port(" 2222 "), Ok(Some(2222)));
+        assert_eq!(port(""), Ok(None));
+        assert_eq!(
+            port("99999"),
+            Err("port: 99999 is too high, the highest is 65535".into())
+        );
+        assert!(port("2x").unwrap_err().contains("not a number"));
+        let secs = parse_num::<u32>("keepalive", "99999999999").unwrap_err();
+        assert_eq!(secs, "keepalive: 99999999999 is too large");
+    }
+}
+
+fn parse_port(what: &str, s: &str) -> Result<Option<u16>, String> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if digits(s.trim()) && s.trim().parse::<u16>().is_err() {
+        return Err(tr!(
+            "{what}: {s} is too high, the highest is 65535",
+            what = what,
+            s = s.trim()
+        ));
+    }
+    parse_num(what, s)
 }
 
 fn parse_num<T: std::str::FromStr>(what: &str, s: &str) -> Result<Option<T>, String> {
@@ -1680,15 +1835,37 @@ impl SessionEditor {
                     this.error = None;
                     this.confirm = None;
                     this.copied = false;
+                    this.typed = true;
                     cx.notify();
                 }),
             );
             input
         };
         let e = &base;
+        let password = cx.new(|cx| {
+            let optional = tr!(ctx = "password field", "optional");
+            let name = tr!(ctx = "session editor", "Password");
+            SecureInput::new(optional, cx).accessible(name, optional)
+        });
+        let mut typed = 0;
+        cx.observe(&password, move |this: &mut Self, password, cx| {
+            // It notifies for Ctrl and Shift, too: what Ctrl+Enter just said has to stay.
+            let now = password.read(cx).char_count();
+            if std::mem::replace(&mut typed, now) != now {
+                this.error = None;
+            }
+            cx.notify();
+        })
+        .detach();
         let host = field(tr!("server.example or 192.0.2.10"), &e.host, true, 253, cx);
         // Bytes, not characters: an RDP name may be 256 characters of any script (SSH still checks its own 64).
         let user = field(tr!("login (optional)"), opt(&e.user), true, 1024, cx);
+        for input in [&host, &user] {
+            cx.subscribe(input, |this: &mut Self, _, _: &InputEvent, cx| {
+                this.read_login(cx)
+            })
+            .detach();
+        }
         let port = field("22", &num(e.port), true, 5, cx);
         // Characters, not bytes, are checked at Save (2048); the field takes the bytes of that many.
         let url = field(
@@ -2024,6 +2201,17 @@ impl SessionEditor {
             paste_wait: e.terminal.paste_wait,
             icon: icon_id,
             icon_picker: None,
+            folder_list: None,
+            folder_closed: None,
+            login_list: None,
+            login_closed: None,
+            login_pressed: false,
+            allow_armed: None,
+            _logins_task: None,
+            allow_login: crate::login_picker::allow_blocking,
+            read_details: |ids| {
+                crate::vault_io::spawn(move || crate::vault_io::read_details_until_refused(&ids))
+            },
             telnet_port,
             rdp_port,
             vnc_port,
@@ -2057,6 +2245,7 @@ impl SessionEditor {
             }),
             tls_forget_armed: false,
             vnc_tab_possible: false,
+            rdp_tab: true,
             saved_prod: base
                 .environment
                 .as_deref()
@@ -2100,10 +2289,14 @@ impl SessionEditor {
             folders: folders.into_iter().map(|f| f.join("/")).collect(),
             credential: base.credential.clone(),
             pw_change: None,
+            password,
+            login_read: None,
+            login_misfits: false,
             pw_forget_armed: false,
             pw_busy: None,
             code: code::CodeRow::load(),
             pw_notice: None,
+            moved: Default::default(),
             _pw_task: None,
             credentials,
             key_passphrases: Vec::new(),
@@ -2137,7 +2330,10 @@ impl SessionEditor {
             workdir,
             shell_path,
             error: None,
+            typed: false,
+            opened: None,
             confirm: None,
+            confirm_since: None,
             log_mode: base_log.mode,
             log_folder,
             log_template,
@@ -2270,6 +2466,11 @@ impl SessionEditor {
 
     pub fn set_vnc_tab_possible(&mut self, possible: bool) {
         self.vnc_tab_possible = possible;
+    }
+
+    /// Where an RDP session "As in Settings" opens: in a tab, or in the system's client.
+    pub fn set_rdp_tab(&mut self, tab: bool) {
+        self.rdp_tab = tab;
     }
 
     /// Whether update checks run by themselves (gate R2, SHOULD 3).
@@ -2504,7 +2705,7 @@ impl SessionEditor {
     }
 
     /// The entry the form describes, validated. The error names the field.
-    fn build(&self, cx: &App) -> Result<Entry, String> {
+    pub(crate) fn build(&self, cx: &App) -> Result<Entry, String> {
         let mut e = self.base.clone();
         if self.kind != Kind::S3 {
             // Nothing of another type may make the file need a newer version (`[session.s3]` does).
@@ -2613,7 +2814,7 @@ impl SessionEditor {
                 } else {
                     (&self.vnc_port, myxterm_sessions::VNC_PORT)
                 };
-                e.port = parse_num::<u16>(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(field, cx),
                 )?
@@ -2681,7 +2882,7 @@ impl SessionEditor {
             Kind::Mosh => {
                 e.host = self.text(&self.host, cx).trim().to_string();
                 e.user = none_if_empty(self.text(&self.user, cx));
-                e.port = parse_num(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.port, cx),
                 )?;
@@ -2753,7 +2954,7 @@ impl SessionEditor {
                 }
                 e.host = host;
                 e.user = None;
-                e.port = parse_num::<u16>(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.telnet_port, cx),
                 )?
@@ -2771,7 +2972,7 @@ impl SessionEditor {
             Kind::Ssh => {
                 e.host = self.text(&self.host, cx).trim().to_string();
                 e.user = none_if_empty(self.text(&self.user, cx));
-                e.port = parse_num(
+                e.port = parse_port(
                     tr!(ctx = "field named in an error", "port"),
                     &self.text(&self.port, cx),
                 )?;
@@ -2974,11 +3175,12 @@ impl SessionEditor {
         if host.is_empty() {
             return Err(tr!("proxy host is required").into());
         }
-        let port = parse_num::<u16>(tr!("proxy port"), &self.text(&self.proxy_port, cx))?
-            .unwrap_or(match kind {
+        let port = parse_port(tr!("proxy port"), &self.text(&self.proxy_port, cx))?.unwrap_or(
+            match kind {
                 ProxyKind::Socks5 => 1080,
                 ProxyKind::Http => 3128,
-            });
+            },
+        );
         e.ssh.proxy = Some(Proxy {
             kind,
             host,
@@ -2989,13 +3191,393 @@ impl SessionEditor {
         Ok(())
     }
 
+    /// The field of `detail` for the session's type.
+    fn detail_field(&self, detail: Detail) -> &Entity<TextInput> {
+        let web = self.kind == Kind::Web;
+        match detail {
+            Detail::Name => &self.name,
+            Detail::Host if web => &self.url,
+            Detail::Host => &self.host,
+            Detail::User => &self.user,
+            Detail::Port => match self.kind {
+                Kind::Telnet => &self.telnet_port,
+                Kind::Rdp => &self.rdp_port,
+                Kind::Vnc => &self.vnc_port,
+                Kind::Ftp => &self.ftp_port,
+                Kind::S3 => &self.s3.port,
+                Kind::Ssh | Kind::Mosh | Kind::Web | Kind::Serial | Kind::Local => &self.port,
+            },
+            Detail::Notes => &self.notes,
+        }
+    }
+
+    /// `entry` with one value changed, and nothing else, or why this window would not save it like that.
+    pub fn with_detail(
+        entry: &Entry,
+        detail: Detail,
+        text: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Result<Entry, String> {
+        // Neither concerns anything else in the session, which may be something this version can't save as it is.
+        let plain = none_if_empty(text.to_string());
+        match (detail, plain) {
+            (Detail::Name, Some(name)) => {
+                return Ok(Entry {
+                    name,
+                    ..entry.clone()
+                });
+            }
+            (Detail::Notes, notes) => {
+                return Ok(Entry {
+                    notes,
+                    ..entry.clone()
+                });
+            }
+            _ => {}
+        }
+        // A new form takes the keyboard; this one is never shown.
+        let focused = window.focused(cx);
+        let form = cx.new(|cx| {
+            SessionEditor::new(Some(entry), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        match focused {
+            Some(h) => window.focus(&h, cx),
+            None => window.blur(cx),
+        }
+        let field = form.read(cx).detail_field(detail).clone();
+        field.update(cx, |f, cx| f.set_text(text, cx));
+        let built = form.read(cx).build(cx)?;
+        let mut new = entry.clone();
+        match detail {
+            Detail::Name => new.name = built.name,
+            Detail::Host => {
+                (new.host, new.web) = (built.host, built.web);
+                // An S3 server is typed with its port, too.
+                if new.kind == Kind::S3 {
+                    new.port = built.port;
+                }
+            }
+            Detail::User => new.user = built.user,
+            Detail::Port => new.port = built.port,
+            Detail::Notes => new.notes = built.notes,
+        }
+        Ok(new)
+    }
+
+    /// Fills in one value, with the keyboard in its field. Nothing is saved until the user presses Save.
+    pub fn fill_in(
+        &mut self,
+        detail: Detail,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let field = self.detail_field(detail).clone();
+        field.update(cx, |f, cx| f.set_text(text, cx));
+        window.focus(&field.focus_handle(cx), cx);
+        cx.notify();
+    }
+
+    /// The keyboard goes on to the next field, or back.
+    pub fn next_field(&mut self, back: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.move_focus(!back, window, cx);
+        // Typing replaces what is there, as it does below the list.
+        for detail in [Detail::Name, Detail::Host, Detail::User, Detail::Port] {
+            let field = self.detail_field(detail).clone();
+            if field.focus_handle(cx).is_focused(window) {
+                field.update(cx, |f, cx| f.select_whole(cx));
+            }
+        }
+    }
+
+    /// The changes that wait for a second Save.
+    #[cfg(test)]
+    pub fn asks_to_confirm(&self) -> Vec<String> {
+        self.confirm.clone().unwrap_or_default()
+    }
+
     fn risky_changes(&self, new: &Entry) -> Vec<String> {
         let mut out = risky_changes(&self.base, new, self.is_new);
         out.extend(new_network_listeners(new, &self.forward_consent));
         out
     }
 
+    /// The session can sign in with a saved password and has none (any more), or only one for another user or server. (System
+    /// OpenSSH on Windows and the system's RDP client ask for it themselves.)
+    fn takes_password(&self, cx: &App) -> bool {
+        let sent = match self.kind {
+            Kind::Ssh => cfg!(unix) || self.engine == Engine::Builtin,
+            Kind::Rdp => self.tunnel_via.is_none() && self.embed.unwrap_or(self.rdp_tab),
+            // Telnet and serial send one unencrypted: that is a choice of its own, made in Credentials.
+            Kind::Telnet | Kind::Serial => false,
+            // So does plain FTP; there the sign-in card asks for that choice.
+            Kind::Ftp => !self.ftp_anonymous && self.ftp_encrypted(),
+            Kind::Local | Kind::Mosh | Kind::Vnc | Kind::Web | Kind::S3 => false,
+        };
+        // Asked for each time, or an account without one: there is nothing to save.
+        let never = (self.kind == Kind::Ssh && self.ask_sign_in)
+            || (self.kind == Kind::Rdp && self.blank_password);
+        // One that was deleted isn't in the list.
+        let has = (self.credential.as_ref())
+            .is_some_and(|id| self.credentials.iter().any(|(i, _)| i == id));
+        sent && !never && (!has || self.not_this_login(cx).is_some())
+    }
+
+    /// FTPS: a saved password is sent only after the server's certificate is verified.
+    fn ftp_encrypted(&self) -> bool {
+        self.ftp_mode == myxterm_sessions::ftp::FtpMode::ExplicitTls
+    }
+
+    /// Host or user name changed, or the login's password is about to be: whose the chosen login is has to be known now
+    /// ([`Self::not_this_login`]).
+    fn read_login(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.credential.clone() else {
+            return;
+        };
+        if self.login_read.as_ref() == Some(&id) {
+            return;
+        }
+        self.login_read = Some(id.clone());
+        self.login_misfits = false;
+        let its = self.base.credential.as_ref() == Some(&id) && !self.base.host.is_empty();
+        let saved = its.then(|| self.base.clone());
+        let read = crate::vault_io::spawn({
+            let id = id.clone();
+            move || {
+                if !crate::vault_io::is_cached(&id) {
+                    // Not readable: the form stays as it is, and connecting says why.
+                    let _ = crate::vault_io::read_details_blocking(std::slice::from_ref(&id));
+                }
+                let (Some(login), Some(saved)) = (crate::vault_io::cached(&id), saved) else {
+                    return false;
+                };
+                let host = match crate::ssh_tab::named_by_ssh(&saved) {
+                    Some((_, host)) => host,
+                    None => saved.host.trim().to_string(),
+                };
+                !login.allows_host(&host)
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let misfits = read.await.unwrap_or(false);
+            let _ = this.update(cx, |this, cx| {
+                if this.login_read.as_ref() == Some(&id) {
+                    this.login_misfits = misfits;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Why the chosen login isn't the one for this session, if it is for another user than the form names, or the session
+    /// has it from another server than the form names now.
+    fn not_this_login(&self, cx: &App) -> Option<String> {
+        let id = self.credential.as_deref()?;
+        let login = crate::vault_io::cached(id)?;
+        let user = self.text(&self.user, cx);
+        let user = user.trim();
+        if let Some(whose) = &login.username
+            && !user.is_empty()
+            && !same_user(self.kind == Kind::Rdp, user, whose)
+        {
+            // As in `other_users_login`: Save asks about those that it can copy.
+            if self.chosen_password().is_some() && self.same_server(&login, cx) {
+                return Some(tr!(
+                    "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one.",
+                    whose = whose,
+                    user = user
+                ));
+            }
+            return Some(tr!(
+                "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own.",
+                whose = whose,
+                user = user
+            ));
+        }
+        let host = self.text(&self.host, cx);
+        let host = host.trim();
+        let had = !self.base.host.is_empty() && self.base.credential.as_deref() == Some(id);
+        let moved = self.login_misfits || !host.eq_ignore_ascii_case(self.base.host.trim());
+        if !had || !moved || host.is_empty() || login.allows_host(host) {
+            return None;
+        }
+        // The new login is for the same user, unless the form names one.
+        let whose = login.username.as_deref().unwrap_or(user);
+        Some(match whose.is_empty() {
+            true => tr!(
+                "The saved login isn't for {host}. Type the password here to give the session a login of its own.",
+                host = host
+            ),
+            false => tr!(
+                "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own.",
+                host = host,
+                user = whose
+            ),
+        })
+    }
+
+    /// The form names a server that the chosen login is for.
+    fn same_server(&self, login: &myxterm_vault::Credential, cx: &App) -> bool {
+        let host = self.text(&self.host, cx);
+        let host = host.trim();
+        if self.base.credential.as_ref() == Some(&login.id) && !self.base.host.is_empty() {
+            // The saved name can be an alias that only ssh knows: then `login_misfits` has the answer.
+            return !self.login_misfits && host.eq_ignore_ascii_case(self.base.host.trim());
+        }
+        !host.is_empty() && login.allows_host(host)
+    }
+
+    /// The chosen login, if it is a password that can be given to another user, too: one of a password manager can't be
+    /// copied.
+    fn chosen_password(&self) -> Option<String> {
+        let (id, _, password, external) = self.chosen_credential()?;
+        (password && !external).then_some(id)
+    }
+
+    /// Save would leave the session with another user's login and no password for the user in the form: (the login, whose
+    /// it is, the user in the form). Then Save asks if the password is the same.
+    pub fn other_users_login(&self, cx: &App) -> Option<(String, String, String)> {
+        if !self.takes_password(cx) || !self.password.read(cx).is_empty() {
+            return None;
+        }
+        let id = self.chosen_password()?;
+        let login = crate::vault_io::cached(&id)?;
+        let user = self.text(&self.user, cx).trim().to_string();
+        let whose = login.username.clone()?;
+        let other = !user.is_empty() && !same_user(self.kind == Kind::Rdp, &user, &whose);
+        (other && self.same_server(&login, cx)).then_some((id, whose, user))
+    }
+
+    /// The session `new`, as this form saves it, has the login that it was opened with: nobody chose another one or none.
+    pub fn login_untouched(&self, new: &Entry) -> bool {
+        new.credential == self.base.credential
+            && new.kind == self.base.kind
+            && !new.desktop.blank_password
+            // The public login takes none.
+            && !(new.kind == Kind::Ftp && new.ftp.anonymous)
+    }
+
+    /// Back in the form, at the user name.
+    pub fn focus_user(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(h) = self.stop_handle(Field::User.into(), cx) {
+            window.focus(&h, cx);
+        }
+    }
+
+    /// Why "Change password..." must not change the chosen login: it isn't this session's. One line, as Save shows it.
+    fn not_this_password(&self, cx: &App) -> Option<String> {
+        self.not_this_login(cx)?;
+        let what = match self.takes_password(cx) {
+            true => tr!(
+                "That login is for another user or server. Type this session's password under \u{201c}Password\u{201d}."
+            ),
+            false => tr!(
+                "That login is for another user or server. Choose another one under \u{201c}Sign in with\u{201d}."
+            ),
+        };
+        Some(what.into())
+    }
+
+    /// The form is complete: what it holds now is no change of the user's.
+    pub fn mark_opened(&mut self, cx: &App) {
+        self.opened = Some(self.chosen(cx));
+    }
+
+    fn chosen(&self, cx: &App) -> Opened {
+        let (kind, env) = (self.kind, self.env.clone());
+        let (icon, favorite) = (self.icon.clone(), self.favorite);
+        (self.build(cx), kind, env, icon, favorite)
+    }
+
+    /// Whether something was typed or chosen in the form that is lost if it closes.
+    pub fn touched(&self, cx: &App) -> bool {
+        let secret = !self.password.read(cx).is_empty()
+            || self.pw_change.as_ref().is_some_and(|p| p.typed(cx))
+            || self.code_typed(cx);
+        let chosen = |opened: &Opened| *opened != self.chosen(cx);
+        self.typed || secret || self.opened.as_ref().is_some_and(chosen)
+    }
+
+    /// Why a password that is typed here can't be stored, or a setup key that Save would lose.
+    fn typed_problem(&self, cx: &App) -> Option<String> {
+        if self.code_typed(cx) {
+            return Some(
+                tr!("The setup key of the one-time code isn't saved yet. Press \u{201c}Save setup key\u{201d} first, or Cancel beside it.")
+                    .into(),
+            );
+        }
+        if let Some(p) = self.pw_change.as_ref().filter(|p| p.typed(cx)) {
+            return match self.chosen_credential() {
+                None => Some(tr!("This credential no longer exists.").into()),
+                Some((.., true)) => {
+                    Some(tr!("This password lives in a password manager: change it there.").into())
+                }
+                Some(_) => self
+                    .not_this_password(cx)
+                    .or_else(|| {
+                        // Changed while its fields were open: the login may be another machine's (GHSA-46cm-f6wh-mw2h).
+                        self.password_waits_for_save(cx).map(|_| {
+                            tr!("The address, route or user was changed here. Press Cancel below the new password, save the session, then change its password.")
+                                .into()
+                        })
+                    })
+                    .or_else(|| p.check(cx).err().map(str::to_string)),
+            };
+        }
+        let typed = self.password.read(cx);
+        if typed.is_empty() || !self.takes_password(cx) {
+            return None;
+        }
+        if let Some(why) = typed.input_problem() {
+            return Some(crate::secure_input::problem_text(why).into());
+        }
+        // FTP has no user name to fall back on: a login without one could never sign in.
+        let nobody = self.kind == Kind::Ftp && self.text(&self.user, cx).trim().is_empty();
+        nobody.then(|| tr!("Type the user name first.").into())
+    }
+
+    /// The password typed here, once the session is saved. Its field is wiped.
+    pub fn take_typed(&mut self, cx: &mut Context<Self>) -> Option<Typed> {
+        if let Some(p) = self.pw_change.as_ref().filter(|p| p.typed(cx)) {
+            let secret = p.take(cx).ok()?;
+            let (id, label, ..) = self.chosen_credential()?;
+            return Some(Typed::Change { id, label, secret });
+        }
+        if !self.takes_password(cx) || self.password.read(cx).is_empty() {
+            return None;
+        }
+        let secret = self.password.update(cx, |t, cx| {
+            t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
+        });
+        Some(Typed::New(secret))
+    }
+
+    /// Save by a key. The second press of two quick ones doesn't confirm what the first one has just put on screen.
+    fn save_by_key(&mut self, connect: bool, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let unread = (self.confirm_since.filter(|_| self.confirm.is_some()))
+            .is_some_and(|t| now.duration_since(t) < crate::import_passwords::UNREAD);
+        if !unread {
+            self.save(connect, cx);
+        }
+    }
+
+    /// The Save buttons, by mouse or key.
+    fn press_save(&mut self, connect: bool, ev: &gpui::ClickEvent, cx: &mut Context<Self>) {
+        match ev {
+            gpui::ClickEvent::Keyboard(_) => self.save_by_key(connect, cx),
+            _ => self.save(connect, cx),
+        }
+    }
+
     fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
+        // It would be lost: the form closes.
+        if let Some(why) = self.typed_problem(cx) {
+            self.error = Some(why);
+            return cx.notify();
+        }
         match self.build(cx) {
             Ok(entry) => {
                 let risky = self.risky_changes(&entry);
@@ -3004,6 +3586,7 @@ impl SessionEditor {
                     // (UI_SPEC §5). The buttons then read "Confirm …" so the second step is visible (S13.02).
                     self.error = None;
                     self.confirm = Some(risky);
+                    self.confirm_since = Some(cx.background_executor().now());
                     cx.notify();
                     return;
                 }
@@ -3020,8 +3603,25 @@ impl SessionEditor {
     }
 
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.moved.key(ev, window.viewport_size(), cx) {
+            cx.notify();
+            return cx.stop_propagation();
+        }
         let k = &ev.keystroke;
+        let own_enter = [Button::SignIn, Button::AllowHost, Button::ProxyCred];
         match k.key.as_str() {
+            // Escape closes an open list first, wherever the keyboard is.
+            "escape" if self.login_list.is_some() => self.close_logins(window, cx),
+            // These buttons' own Enter: it never saves a half typed password.
+            "enter"
+                if !k.modifiers.secondary(cx)
+                    && own_enter.into_iter().any(|b| {
+                        let h = self.stop_handle(b.into(), cx);
+                        h.is_some_and(|h| h.is_focused(window))
+                    }) =>
+            {
+                return;
+            }
             // The Change password fields take Enter and Escape while they are open.
             "escape" if self.code.setup.is_some() => self.close_code_setup(window, cx),
             "enter" if self.code.setup.is_some() && !k.modifiers.secondary(cx) => {
@@ -3032,7 +3632,10 @@ impl SessionEditor {
                 self.save_password(window, cx)
             }
             "escape" => cx.emit(EditorEvent::Cancel),
-            "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
+            "enter" if k.modifiers.secondary(cx) => {
+                self.take_highlighted(window, cx);
+                self.save_by_key(k.modifiers.shift, cx)
+            }
             "tab" => self.move_focus(!k.modifiers.shift, window, cx),
             _ => return,
         }
@@ -3059,6 +3662,8 @@ impl SessionEditor {
                 .tunnel_via
                 .as_deref()
                 .is_some_and(|id| self.tunnel_hosts.iter().any(|h| h.id == *id)),
+            password: self.takes_password(cx),
+            allow_host: self.other_server(cx).is_some(),
             pw_listed,
             pw_fields: pw_shown && self.pw_change.is_some(),
             engine_hint: cfg!(windows)
@@ -3330,7 +3935,7 @@ impl SessionEditor {
             Field::Baud => &self.baud,
             Field::ViaQuery => &self.via_query,
             // Secret fields are not text inputs: see `secret_entity`.
-            Field::PwSecret | Field::PwAgain | Field::CodeKey => return None,
+            Field::Password | Field::PwSecret | Field::PwAgain | Field::CodeKey => return None,
             Field::Name => &self.name,
             Field::EnvCustom => &self.env_text,
             Field::Key => &self.key,
@@ -3364,6 +3969,9 @@ impl SessionEditor {
     fn secret_entity(&self, f: Field) -> Option<&Entity<SecureInput>> {
         if f == Field::CodeKey {
             return self.code.setup.as_ref().map(|s| &s.key);
+        }
+        if f == Field::Password {
+            return Some(&self.password);
         }
         let p = self.pw_change.as_ref()?;
         match f {
@@ -3448,7 +4056,8 @@ impl SessionEditor {
             let drawn = self.rendered.borrow();
             tab_order(&self.shape(cx))
                 .into_iter()
-                .filter(|s| drawn.contains(s))
+                // Before the first frame (Tab opened the window) nothing is drawn yet.
+                .filter(|s| drawn.is_empty() || drawn.contains(s))
                 .collect()
         };
         let at = order.iter().position(|s| {
@@ -3850,6 +4459,10 @@ impl SessionEditor {
         }
         self.kind = kind;
         self.error = None;
+        // Not every type draws these fields.
+        if let Some(p) = self.pw_change.take() {
+            p.clear(cx);
+        }
         // Switching type while on the Logging page stays there when the new type logs too.
         let keep = self.page == Page::Logging && has_terminal_page(kind);
         match kind {
@@ -4398,62 +5011,37 @@ impl SessionEditor {
         }
     }
 
-    /// The folders that exist, one click each, under the Folder field.
-    fn folder_chips(&self, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
-        let folder = self.text(&self.folder, cx);
-        let mut chips = Vec::new();
-        for f in self.folders.iter().take(12) {
-            let f2 = f.clone();
-            chips.push((
-                div()
-                    .id(gpui::SharedString::from(format!("fold-{f}")))
-                    .h(px(22.0))
-                    .px_2()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .rounded(px(size::R_SM))
-                    .bg(c(color::RAISED))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(color::HOVER)))
-                    .text_size(px(size::UI_SECONDARY))
-                    .text_color(c(color::TEXT_SECONDARY))
-                    .child(icon("folder", 12.0, color::TEXT_TERTIARY))
-                    .child(f.clone()),
-                folder.trim() == f,
-                pick(move |this, _, cx| {
-                    this.folder.update(cx, |i, cx| i.set_text(&f2, cx));
-                }),
-            ));
-        }
-        (!chips.is_empty())
-            .then(|| self.choices(Group::Folders, div().flex().flex_wrap().gap_1(), chips, cx))
-    }
-
     /// The Bookmark page's icon button (issue #343): the glyph and name in use; Enter, Space, a click or Down opens
     /// the picker under it. Picking only changes the form; Save writes it.
     fn icon_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        use myxterm_sessions::icon::SessionIcon;
+        use crate::session_icons::Glyph;
+        use myxterm_sessions::icon::{OwnIcon, SessionIcon};
         let known = self.icon.as_deref().and_then(SessionIcon::parse);
-        let (glyph, label) = match (known, self.icon.as_deref()) {
-            (Some(i), _) => (
-                crate::session_icons::session_asset(i),
-                crate::session_icons::session_name(i),
+        let own = self.icon.as_deref().and_then(OwnIcon::parse);
+        let kind_glyph = Glyph::from(crate::workspace::kind_icon(self.kind));
+        let (glyph, label): (Glyph, SharedString) = match (known, own, self.icon.as_deref()) {
+            (Some(i), _, _) => (
+                crate::session_icons::session_asset(i).into(),
+                crate::session_icons::session_name(i).into(),
             ),
-            (None, Some(_)) => (
-                crate::workspace::kind_icon(self.kind),
-                tr!(ctx = "session icon", "From a newer MyXterm (kept)"),
+            (None, Some(own), _) => match crate::own_icons::name(own) {
+                Some(name) => (own.into(), name),
+                None => (kind_glyph, tr!("Own icon that isn't here (kept)").into()),
+            },
+            (None, None, Some(_)) => (
+                kind_glyph,
+                tr!(ctx = "session icon", "From a newer MyXterm (kept)").into(),
             ),
-            (None, None) => (
-                crate::workspace::kind_icon(self.kind),
-                tr!(ctx = "session icon", "Connection type (default)"),
+            (None, None, None) => (
+                kind_glyph,
+                tr!(ctx = "session icon", "Connection type (default)").into(),
             ),
         };
         self.drop_down(
             Button::Icon,
             "se-icon",
             Some(glyph),
-            label.into(),
+            label,
             self.icon_picker.as_ref(),
             Self::toggle_icon_picker,
             cx,
@@ -4466,7 +5054,7 @@ impl SessionEditor {
         &self,
         stop: Button,
         id: &'static str,
-        glyph: Option<&'static str>,
+        glyph: Option<crate::session_icons::Glyph>,
         label: SharedString,
         open: Option<&(Entity<crate::list_picker::ListPicker>, Subscription)>,
         toggle: fn(&mut Self, &mut Window, &mut Context<Self>),
@@ -4501,7 +5089,7 @@ impl SessionEditor {
                     cx.stop_propagation();
                 }
             }))
-            .children(glyph.map(|g| icon(g, 16.0, color::TEXT_SECONDARY)))
+            .children(glyph.map(|g| g.draw(16.0, color::TEXT_SECONDARY)))
             .child(
                 div()
                     .flex_1()
@@ -4530,6 +5118,128 @@ impl SessionEditor {
             .into_any_element()
     }
 
+    /// "Folder": where the session is kept in the tree. An existing folder is chosen from the list, a new one is typed.
+    fn folder_field(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let open = self.folder_list.as_ref().map(|(p, _)| p.clone());
+        let button = (!self.folders.is_empty()).then(|| {
+            self.stop(
+                Button::Folders.into(),
+                div()
+                    .id("se-folders")
+                    .debug_selector(|| "se-folders".into())
+                    .role(gpui::Role::Button)
+                    .aria_label(tr!("Choose a folder"))
+                    .size(px(30.0))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(size::R_MD))
+                    .bg(c(color::RAISED))
+                    .border_1()
+                    .border_color(c(color::CONTROL_BORDER))
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .cursor_pointer(),
+                cx,
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                let closed = this.folder_closed.take();
+                if closed.is_none_or(|at| at.elapsed() > std::time::Duration::from_millis(300)) {
+                    this.toggle_folder_list(window, cx)
+                }
+            }))
+            .child(icon("chevron-down", 14.0, color::TEXT_SECONDARY))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label(tr!(ctx = "session editor", "Folder")))
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    // Down opens the list, from the field and from the button.
+                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
+                        let plain = !ev.keystroke.modifiers.modified();
+                        if ev.keystroke.key == "down" && plain && this.folder_list.is_none() {
+                            this.toggle_folder_list(window, cx);
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .child(div().flex_1().min_w_0().child(self.input(Field::Folder)))
+                    .children(button)
+                    .when_some(open, |d, list| {
+                        d.child(
+                            div().absolute().top_full().left_0().child(
+                                gpui::deferred(
+                                    gpui::anchored()
+                                        .snap_to_window_with_margin(px(8.0))
+                                        .child(div().pt(px(4.0)).child(list)),
+                                )
+                                .with_priority(2),
+                            ),
+                        )
+                    }),
+            )
+    }
+
+    /// Opens the list of folders under its field, or closes it.
+    fn toggle_folder_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.folder_list.is_some() {
+            return self.close_folder_list(window, cx);
+        }
+        if self.folders.is_empty() {
+            return;
+        }
+        let row = |id: &str, label: &str| crate::list_picker::PickItem {
+            id: id.to_string().into(),
+            label: label.to_string().into(),
+            detail: None,
+            swatch: None,
+            font: None,
+            icon: Some("folder".into()),
+            words: None,
+        };
+        let mut items = vec![row("", tr!("No folder"))];
+        items.extend(self.folders.iter().map(|f| row(f, f)));
+        let now = self.text(&self.folder, cx).trim().to_string();
+        let name = tr!(ctx = "list name", "Folder");
+        let list = cx.new(|cx| {
+            // As wide as the field: a path is long.
+            crate::list_picker::ListPicker::new(name, items, now.into(), true, cx).wide(600.0)
+        });
+        let sub = cx.subscribe_in(
+            &list,
+            window,
+            |this, _, ev: &crate::list_picker::PickerEvent, window, cx| {
+                if let crate::list_picker::PickerEvent::Picked(folder) = ev {
+                    this.folder.update(cx, |t, cx| t.set_text(folder, cx));
+                } else {
+                    this.folder_closed = Some(std::time::Instant::now());
+                }
+                this.close_folder_list(window, cx);
+            },
+        );
+        window.focus(&list.read(cx).focus_handle(cx), cx);
+        self.folder_list = Some((list, sub));
+        cx.notify();
+    }
+
+    /// Closes it. The keyboard goes back to its button, unless a click has put it somewhere else by now.
+    fn close_folder_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((list, _)) = self.folder_list.take() {
+            if list.read(cx).has_focus(window, cx)
+                && let Some(h) = self.stop_handle(Button::Folders.into(), cx)
+            {
+                window.focus(&h, cx);
+            }
+            cx.notify();
+        }
+    }
+
     /// Opens the icon picker under its button, or closes it.
     fn toggle_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.icon_picker.is_some() {
@@ -4538,21 +5248,28 @@ impl SessionEditor {
         }
         let items = crate::session_icons::session_items(self.kind);
         let current = self.icon.clone().unwrap_or_default();
-        let picker = cx.new(|cx| {
-            crate::list_picker::ListPicker::new(
-                tr!(ctx = "list name", "Icon"),
-                items,
-                current.into(),
-                true,
-                cx,
-            )
-        });
+        let picker = crate::own_icons::picker(items, current, cx);
         let sub = cx.subscribe_in(
             &picker,
             window,
-            |this, _, ev: &crate::list_picker::PickerEvent, window, cx| {
-                if let crate::list_picker::PickerEvent::Picked(id) = ev {
-                    this.icon = (!id.is_empty()).then(|| id.to_string());
+            move |this, picker, ev: &crate::list_picker::PickerEvent, window, cx| {
+                use crate::list_picker::PickerEvent;
+                match ev {
+                    PickerEvent::Remove(id) => {
+                        let gone = crate::own_icons::remove_from(picker, id, cx);
+                        if gone && this.icon.as_deref() == Some(id.as_ref()) {
+                            this.icon = None;
+                        }
+                        cx.notify();
+                        return;
+                    }
+                    PickerEvent::Picked(id) if id == crate::own_icons::ADD_ID => {
+                        this.add_own_icon(cx);
+                    }
+                    PickerEvent::Picked(id) => {
+                        this.icon = (!id.is_empty()).then(|| id.to_string());
+                    }
+                    PickerEvent::Dismissed => {}
                 }
                 this.close_icon_picker(window, cx);
             },
@@ -4562,10 +5279,31 @@ impl SessionEditor {
         cx.notify();
     }
 
+    /// "Add your own…": the system's file dialog, then the picture is in the form; Save writes it.
+    fn add_own_icon(&mut self, cx: &mut Context<Self>) {
+        let chosen = crate::own_icons::choose(cx);
+        cx.spawn(async move |this, cx| {
+            let Some(added) = chosen.await else { return };
+            let _ = this.update(cx, |this, cx| {
+                match added {
+                    Ok(icon) => {
+                        this.icon = Some(icon.id());
+                        this.error = None;
+                    }
+                    Err(why) => this.error = Some(why),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     /// Closes the icon picker; the keyboard goes back to its button.
     fn close_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.icon_picker.take().is_some() {
-            if let Some(h) = self.stop_handle(Button::Icon.into(), cx) {
+        if let Some((list, _)) = self.icon_picker.take() {
+            if list.read(cx).has_focus(window, cx)
+                && let Some(h) = self.stop_handle(Button::Icon.into(), cx)
+            {
                 window.focus(&h, cx);
             }
             cx.notify();
@@ -4751,6 +5489,7 @@ impl SessionEditor {
         let change = PasswordChange::new(cx);
         window.focus(&change.secret.focus_handle(cx), cx);
         self.pw_change = Some(change);
+        self.read_login(cx);
         self.pw_forget_armed = false;
         self.pw_notice = None;
         cx.notify();
@@ -4760,12 +5499,14 @@ impl SessionEditor {
     fn close_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(p) = self.pw_change.take() {
             p.clear(cx);
+            // What Save said may have been about these fields.
+            self.error = None;
             // Back to Change password (it shows again), else the sign-in choice: never to the sheet itself, where
             // the next Tab would start over at the top (S14.01).
             let back: Stop = if self.shape(cx).pw_listed {
                 Button::PwChange.into()
             } else {
-                Group::SignIn.into()
+                Button::SignIn.into()
             };
             if let Some(h) = self.stop_handle(back, cx) {
                 window.focus(&h, cx);
@@ -4786,6 +5527,10 @@ impl SessionEditor {
             return;
         }
         let Some(p) = &self.pw_change else { return };
+        if let Some(why) = self.not_this_password(cx) {
+            self.pw_notice = Some((why, true));
+            return cx.notify();
+        }
         // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
         let secret = match p.take(cx) {
             Ok(s) => s,
@@ -5028,6 +5773,25 @@ impl SessionEditor {
                             )),
                         ),
                 );
+            // Before anything is saved: the others get the new password, too.
+            let here = usize::from(self.base.credential.as_ref() != Some(id));
+            let n = crate::vault_io::sessions_using(id) + here;
+            if n > 1 {
+                col = col.child(
+                    div()
+                        .debug_selector(|| "pw-shared".into())
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(tr!(
+                            "It is {n}: all of them sign in with the new password.",
+                            n = trn!(
+                                n = n,
+                                one = "used by {n} session",
+                                other = "used by {n} sessions"
+                            )
+                        )),
+                );
+            }
         }
         if let Some(b) = &self.pw_busy {
             col = col.child(
@@ -5051,69 +5815,474 @@ impl SessionEditor {
                     .aria_label(n.clone())
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(if *failed { color::WARN } else { color::OK }))
-                    .child(n.clone()),
+                    .child(crate::select_text::select_text(
+                        "password-notice",
+                        0,
+                        n.clone(),
+                    )),
             );
         }
         Some(col.into_any_element())
     }
 
+    /// The first choice of "Sign in with": no saved login.
+    fn no_login(&self) -> &'static str {
+        match self.kind {
+            Kind::Ssh => tr!("SSH keys / agent"),
+            Kind::Rdp | Kind::Ftp => tr!("Type the password"),
+            Kind::S3 => tr!("Type the secret key"),
+            Kind::Telnet | Kind::Serial | Kind::Local | Kind::Vnc | Kind::Mosh | Kind::Web => {
+                tr!("None (type it)")
+            }
+        }
+    }
+
+    /// The rows of the list `which` opens, for the server typed so far.
+    fn login_rows(&self, which: Button, cx: &App) -> Vec<crate::list_picker::PickItem> {
+        let (none, user) = match which {
+            Button::ProxyCred => (no_proxy_password(), &self.proxy_user),
+            _ => (self.no_login(), &self.user),
+        };
+        let (target, user) = (self.login_target(which, cx), self.text(user, cx));
+        let known = crate::vault_io::cached;
+        crate::login_picker::items(none, &self.credentials, target.as_ref(), &user, known)
+    }
+
+    /// Where a login chosen with `which` would be sent.
+    fn login_target(&self, which: Button, cx: &App) -> Option<crate::login_picker::Target> {
+        let proxy = which == Button::ProxyCred;
+        let kind = self.kind;
+        // Whether the session itself is encrypted; none for a type that sends no saved login by itself or on a key.
+        let session = match kind {
+            Kind::Ssh | Kind::Rdp => Some(true),
+            Kind::Telnet => Some(false),
+            Kind::Ftp => (!self.ftp_anonymous).then(|| self.ftp_encrypted()),
+            Kind::S3 => {
+                let aws = self.s3.service == S3Service::Aws;
+                Some(aws || self.s3.security == S3Security::Https)
+            }
+            Kind::Serial | Kind::Local | Kind::Mosh | Kind::Vnc | Kind::Web => None,
+        };
+        let encrypted = if proxy { false } else { session? };
+        // Through an SSH tunnel RDP opens in the system's client, which asks for the password itself.
+        if !proxy && kind == Kind::Rdp && self.tunnel_via.is_some() {
+            return None;
+        }
+        let host = match (proxy, kind) {
+            (true, _) => self.text(&self.proxy_host, cx),
+            (false, Kind::S3) => self.s3_host(cx).unwrap_or_default(),
+            (false, _) => self.text(&self.host, cx),
+        };
+        Some(crate::login_picker::Target {
+            host,
+            encrypted,
+            prod: self.editor_prod(),
+        })
+    }
+
+    /// The server an S3 session's key is for, once the form names one.
+    fn s3_host(&self, cx: &App) -> Option<String> {
+        let (host, port, s3) = self.s3_parts(cx).ok()?;
+        let e = Entry {
+            kind: Kind::S3,
+            host,
+            port,
+            s3,
+            ..Entry::default()
+        };
+        Some(Target::of(&e).ok()?.host_port().0)
+    }
+
+    /// Opens the list of saved logins under its button, or closes it. `typed`: what was typed on the button.
+    fn toggle_logins(
+        &mut self,
+        which: Button,
+        typed: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.login_list.is_some() {
+            return self.close_logins(window, cx);
+        }
+        let items = self.login_rows(which, cx);
+        let chosen = match which {
+            Button::ProxyCred => &self.proxy_credential,
+            _ => &self.credential,
+        };
+        let chosen = chosen.clone().unwrap_or_default();
+        let list = cx.new(|cx| {
+            let name = tr!(ctx = "list name", "Login");
+            let mut p = crate::list_picker::ListPicker::new(name, items, chosen.into(), true, cx);
+            if !typed.is_empty() {
+                p.search_for(typed, cx);
+            }
+            p
+        });
+        let sub = cx.subscribe_in(
+            &list,
+            window,
+            move |this, _, ev: &crate::list_picker::PickerEvent, window, cx| {
+                this.close_logins(window, cx);
+                if let crate::list_picker::PickerEvent::Picked(id) = ev {
+                    this.pick_login(which, login_id(id), window, cx);
+                }
+            },
+        );
+        window.focus(&list.read(cx).focus_handle(cx), cx);
+        self.login_list = Some((which, list, sub));
+        let all = self.credentials.iter().map(|(id, _)| id.clone()).collect();
+        self.read_logins(all, cx);
+        cx.notify();
+    }
+
+    /// Closes the list. The keyboard goes back to its button, unless a click has put it somewhere else by now.
+    fn close_logins(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((which, list, _)) = self.login_list.take() {
+            if list.read(cx).has_focus(window, cx)
+                && let Some(h) = self.stop_handle(which.into(), cx)
+            {
+                window.focus(&h, cx);
+            }
+            self.login_closed = Some((which, std::time::Instant::now()));
+            cx.notify();
+        }
+    }
+
+    /// Ctrl+Enter in the open list: takes the highlighted login, then saves.
+    fn take_highlighted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((which, list, _)) = &self.login_list else {
+            return;
+        };
+        let (which, id) = (*which, list.read(cx).highlighted().map(|i| i.id.clone()));
+        self.close_logins(window, cx);
+        if let Some(id) = id {
+            self.pick_login(which, login_id(&id), window, cx);
+        }
+    }
+
+    fn pick_login(
+        &mut self,
+        which: Button,
+        id: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if which == Button::ProxyCred {
+            self.proxy_credential = id;
+            self.error = None;
+        } else {
+            if self.credential != id {
+                self.close_password_change(window, cx);
+                self.pw_forget_armed = false;
+                self.pw_notice = None;
+                if id.is_some() {
+                    // The picked one signs in, not the typed one.
+                    self.password.update(cx, |t, cx| t.clear(cx));
+                }
+            }
+            // A saved password and "no password" exclude each other.
+            self.blank_password &= id.is_none();
+            self.credential = id;
+            self.allow_armed = None;
+            self.read_login(cx);
+            self.read_key_name(cx);
+        }
+        // Only a press outside the list closes it with the same press that lands on the button.
+        self.login_closed = None;
+        self.confirm = None;
+        cx.notify();
+    }
+
+    /// Reads which servers the chosen logins are for, so the form can say when the host doesn't fit.
+    pub fn read_chosen_logins(&mut self, cx: &mut Context<Self>) {
+        let chosen = [&self.credential, &self.proxy_credential];
+        let ids = chosen.into_iter().flatten().cloned().collect();
+        self.read_logins(ids, cx);
+    }
+
+    /// Reads which servers the logins are for, on the vault thread, once per run: the list then finds them by server
+    /// and shows those for this one first.
+    fn read_logins(&mut self, mut unread: Vec<String>, cx: &mut Context<Self>) {
+        unread.retain(|id| !crate::vault_io::is_cached(id));
+        if unread.is_empty() {
+            return;
+        }
+        if let Some((_, list, _)) = &self.login_list {
+            let note = tr!("Reading which servers they are for\u{2026}");
+            list.update(cx, |l, cx| l.set_status(Some(note.into()), cx));
+        }
+        let rx = (self.read_details)(unread);
+        self._logins_task = Some(cx.spawn(async move |this, cx| {
+            let failed = match rx.await {
+                Ok(r) => r.err(),
+                Err(_) => Some(crate::vault_io::lost().to_string()),
+            };
+            let _ = this.update(cx, |this, cx| {
+                if let Some((which, list, _)) = &this.login_list {
+                    let items = this.login_rows(*which, cx);
+                    // A login that can't be read is still listed, by its name.
+                    let status = failed.map(|why| {
+                        tr!(
+                            "Not every login can be found by its server: {why}",
+                            why = why
+                        )
+                        .into()
+                    });
+                    list.clone().update(cx, |l, cx| {
+                        l.set_items(items, cx);
+                        l.set_status(status, cx);
+                    });
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// The chosen login and this server, if the login isn't sent here only because it was saved for others.
+    fn other_server(&self, cx: &App) -> Option<(String, String)> {
+        // On Windows the system's ssh asks in the terminal and never gets a saved password.
+        if cfg!(windows) && self.system_ssh() {
+            return None;
+        }
+        // Asked for each time: no saved one is sent.
+        if self.kind == Kind::Ssh && self.ask_sign_in {
+            return None;
+        }
+        let target = self.login_target(Button::SignIn, cx)?;
+        let id = self.credential.clone()?;
+        let login = crate::vault_io::cached(&id);
+        let host = crate::login_picker::not_for(login.as_ref(), &target)?;
+        Some((id, host))
+    }
+
+    fn system_ssh(&self) -> bool {
+        self.kind == Kind::Ssh && self.engine == Engine::System
+    }
+
+    /// The next press on "Allow it" allows it: it was pressed before for the same login and server, or no PROD is
+    /// involved, neither in the form nor in the session as saved.
+    fn allow_confirmed(&self, login: &str, host: &str) -> bool {
+        let armed = self.allow_armed.as_ref();
+        !(self.editor_prod() || self.saved_prod)
+            || armed.is_some_and(|(l, h, _)| l == login && h == host)
+    }
+
+    /// "Allow it for …": the login may be sent to this server, too. A PROD session asks twice.
+    fn allow_host(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pw_busy.is_some() {
+            return;
+        }
+        let Some((id, host)) = self.other_server(cx) else {
+            return;
+        };
+        if !self.allow_confirmed(&id, &host) {
+            self.allow_armed = Some((id, host, std::time::Instant::now()));
+            return cx.notify();
+        }
+        // The second click of a double click: nobody has read the question yet.
+        if self
+            .allow_armed
+            .as_ref()
+            .is_some_and(|a| a.2.elapsed() < ARM_READ)
+        {
+            return;
+        }
+        self.allow_armed = None;
+        let store = crate::credentials_view::store_name();
+        let (login, server) = (id.clone(), host.clone());
+        let allow = self.allow_login;
+        let open = crate::vault_io::cached(&id).is_some_and(|c| c.allow_unencrypted);
+        self.run_password_job(
+            tr!("Saving in the {store}\u{2026}", store = store),
+            move || allow(&id, &host, open),
+            move |this, r, window, cx| {
+                let done = r.is_ok();
+                // Its button is gone then: the keyboard goes on from the login, if it was still there.
+                let there = this.stop_handle(Button::AllowHost.into(), cx);
+                if done
+                    && there.is_some_and(|h| h.is_focused(window))
+                    && let Some(h) = this.stop_handle(Button::SignIn.into(), cx)
+                {
+                    window.focus(&h, cx);
+                }
+                // Another login was chosen meanwhile: nothing is said about that one.
+                if this.credential.as_ref() != Some(&login) {
+                    return;
+                }
+                this.pw_notice = Some(match r {
+                    Ok(()) if this.system_ssh() => (
+                        tr!(
+                            "This login may be used for {host} now. If ~/.ssh/config turns that name into another address, that address must be allowed as well.",
+                            host = server
+                        ),
+                        false,
+                    ),
+                    Ok(()) => (
+                        tr!("This login may be used for {host} now.", host = server),
+                        false,
+                    ),
+                    Err(e) => (
+                        tr!("Not allowed for {host}: {e}", host = server, e = e),
+                        true,
+                    ),
+                });
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// The note for a login saved for other servers, and the label of its button.
+    fn other_server_text(&self, host: &str) -> (String, &'static str) {
+        let login = self.credential.as_deref().and_then(crate::vault_io::cached);
+        let note = if login
+            .as_ref()
+            .is_some_and(crate::login_picker::for_any_server)
+        {
+            tr!(
+                "This login isn't tied to a server. Its password is sent to {host} only when the login names that server.",
+                host = host
+            )
+        } else if self.system_ssh() {
+            tr!(
+                "This login was saved for other servers. Its password is sent to {host} only if ~/.ssh/config says that this is another name for one of them.",
+                host = host
+            )
+        } else {
+            tr!(
+                "This login was saved for other servers, so its password isn't sent to {host}.",
+                host = host
+            )
+        };
+        let open = login.is_some_and(|c| c.allow_unencrypted);
+        let note = if open {
+            tr!(
+                "{note} It may be sent unencrypted: allowing it includes that.",
+                note = note
+            )
+        } else {
+            note
+        };
+        let id = self.credential.as_deref().unwrap_or_default();
+        let prod = self.editor_prod() || self.saved_prod;
+        let button = if prod && self.allow_confirmed(id, host) {
+            tr!("Allow it for this PROD server? Click again")
+        } else {
+            tr!("Allow it for this server, too")
+        };
+        (note, button)
+    }
+
+    /// A field-like button that opens the list of saved logins: the chosen one and a chevron. Typing on it opens the
+    /// list with that search.
+    fn login_button(&self, which: Button, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let (id, chosen, none) = match which {
+            Button::ProxyCred => (
+                "se-proxy-login",
+                &self.proxy_credential,
+                no_proxy_password(),
+            ),
+            _ => ("se-login", &self.credential, self.no_login()),
+        };
+        let label = match chosen {
+            None => none.to_string(),
+            Some(id) => {
+                let known = self.credentials.iter().find(|(i, _)| i == id);
+                known.map_or_else(|| tr!("(deleted login)").to_string(), |(_, l)| l.clone())
+            }
+        };
+        let open = self.login_list.as_ref().filter(|(w, ..)| *w == which);
+        let open = open.map(|(_, l, _)| l.clone());
+        let button = self
+            .stop(
+                which.into(),
+                div()
+                    .id(id)
+                    .debug_selector(move || id.into())
+                    .h(px(30.0))
+                    .w(px(crate::list_picker::WIDTH))
+                    .max_w_full()
+                    .px(px(10.0))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(size::R_MD))
+                    .bg(c(color::RAISED))
+                    .border_1()
+                    .border_color(c(color::CONTROL_BORDER))
+                    .text_color(c(color::TEXT))
+                    .cursor_pointer(),
+                cx,
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(move |this, _, _, _| {
+                    // The list closes on this same press: before or after this runs. However long the button is held,
+                    // letting go doesn't open it again.
+                    let closed = this.login_closed.take().is_some_and(|(w, at)| {
+                        w == which && at.elapsed() < std::time::Duration::from_millis(300)
+                    });
+                    this.login_pressed =
+                        closed || this.login_list.as_ref().is_some_and(|l| l.0 == which);
+                }),
+            )
+            .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, window, cx| {
+                let closing = std::mem::take(&mut this.login_pressed);
+                if !closing || matches!(ev, gpui::ClickEvent::Keyboard(_)) {
+                    this.toggle_logins(which, "", window, cx)
+                }
+            }))
+            .on_key_down(cx.listener(move |this, ev: &KeyDownEvent, window, cx| {
+                let k = &ev.keystroke;
+                let m = &k.modifiers;
+                let typed = k.key_char.as_deref().filter(|t| {
+                    !(m.control || m.alt || m.platform)
+                        && !t.trim().is_empty()
+                        && !t.chars().any(char::is_control)
+                });
+                if this.login_list.is_none() && (k.key == "down" || typed.is_some()) {
+                    let typed = typed.filter(|_| k.key != "down").unwrap_or_default();
+                    this.toggle_logins(which, typed, window, cx);
+                    cx.stop_propagation();
+                }
+            }))
+            .child(icon("key", 14.0, color::TEXT_SECONDARY))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child(label),
+            )
+            .child(icon("chevron-down", 14.0, color::TEXT_SECONDARY));
+        div()
+            .relative()
+            .child(button)
+            .when_some(open, |d, list| {
+                d.child(
+                    div().absolute().top_full().left_0().child(
+                        gpui::deferred(
+                            gpui::anchored()
+                                .snap_to_window_with_margin(px(8.0))
+                                .child(div().pt(px(4.0)).child(list)),
+                        )
+                        .with_priority(2),
+                    ),
+                )
+            })
+            .into_any_element()
+    }
+
     /// "Sign in with": SSH keys/agent (default) or a named credential from the Credentials tab.
     fn credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let chip = |id: Option<String>, label: String, on: bool| {
-            let key = gpui::SharedString::from(format!("cred-{}", id.as_deref().unwrap_or("-")));
-            let chip = div()
-                .id(key)
-                .h(px(26.0))
-                .px_2()
-                .flex()
-                .items_center()
-                .gap_1()
-                .rounded(px(size::R_MD))
-                .cursor_pointer()
-                .bg(c(if on { color::SELECTED } else { color::HOVER }))
-                .hover(|s| s.bg(c(color::HOVER)))
-                .text_size(px(size::UI_SECONDARY))
-                .text_color(c(color::TEXT))
-                .child(icon(
-                    if on { "check" } else { "key" },
-                    12.0,
-                    color::TEXT_SECONDARY,
-                ))
-                .child(label);
-            let pick = pick(move |this, window, cx| {
-                if this.credential != id {
-                    this.close_password_change(window, cx);
-                    this.pw_forget_armed = false;
-                    this.pw_notice = None;
-                }
-                this.credential = id.clone();
-                // A saved password and "no password" exclude each other.
-                this.blank_password &= id.is_none();
-                this.confirm = None;
-                this.read_key_name(cx);
-            });
-            (chip, on, pick)
-        };
         let ssh = self.kind == Kind::Ssh;
         let rdp = self.kind == Kind::Rdp;
-        let mut items = vec![chip(
-            None,
-            if ssh {
-                tr!("SSH keys / agent").into()
-            } else if self.kind == Kind::S3 {
-                tr!("Type the secret key").into()
-            } else if rdp || self.kind == Kind::Ftp {
-                tr!("Type the password").into()
-            } else {
-                tr!("None (type it)").into()
-            },
-            self.credential.is_none(),
-        )];
-        for (id, label) in self.credentials.iter().take(12) {
-            let on = self.credential.as_deref() == Some(id.as_str());
-            items.push(chip(Some(id.clone()), label.clone(), on));
-        }
-        let row = self.choices(Group::SignIn, div().flex().flex_wrap().gap_2(), items, cx);
+        let row = self.login_button(Button::SignIn, cx);
+        let other = self
+            .other_server(cx)
+            .map(|(_, h)| self.other_server_text(&h));
         let missing = self
             .credential
             .as_ref()
@@ -5123,7 +6292,12 @@ impl SessionEditor {
             .flex_col()
             .gap(px(4.0))
             .child(Self::label(tr!("Sign in with")))
-            .child(row.when(ssh && self.ask_sign_in, |d| d.opacity(0.5)))
+            .child(
+                div()
+                    .when(ssh && self.ask_sign_in, |d| d.opacity(0.5))
+                    .child(row),
+            )
+            .when(self.takes_password(cx), |d| d.child(self.password_field(cx)))
             .when(ssh, |d| {
                 d.child(self.key_row(cx)).child(self.checkbox(
                     Check::AskSignIn,
@@ -5196,6 +6370,31 @@ impl SessionEditor {
                         tr!("System OpenSSH on Windows: the credential's login name is used when Username is empty; ssh asks for the password in the terminal, and stored or remembered passwords aren't used. The built-in SSH engine (Advanced) uses them.")
                     }),
             )
+            .when_some(other, |d, (note, button)| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_2()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child(div().max_w_full().child(note))
+                        .child(
+                            self.stop(
+                                Button::AllowHost.into(),
+                                Workspace::button(
+                                    "se-allow-host",
+                                    "check",
+                                    button,
+                                    false,
+                                ),
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| this.allow_host(window, cx))),
+                        ),
+                )
+            })
             .children(self.password_actions(cx))
             .when(cfg!(windows) && ssh && self.credential.is_some() && !missing && self.engine == Engine::System, |d| {
                 d.child(
@@ -5211,6 +6410,49 @@ impl SessionEditor {
                 )
             })
             .children(self.code_row(cx))
+    }
+
+    /// What is said under "Password".
+    pub(crate) fn password_note(&self, cx: &App) -> Option<String> {
+        match self.password.read(cx).is_empty() {
+            true => self.not_this_login(cx),
+            false if self.kind == Kind::Rdp && self.gateway.on && self.gateway.same_user => {
+                Some(tr!(
+                    "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it.",
+                    store = crate::credentials_view::store_name()
+                ))
+            }
+            false if matches!(self.kind, Kind::Rdp | Kind::Ftp) => Some(tr!(
+                "Save stores it in the {store}, for this server only, and the session signs in with it.",
+                store = crate::credentials_view::store_name()
+            )),
+            false => Some(tr!(
+                "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more.",
+                store = crate::credentials_view::store_name()
+            )),
+        }
+    }
+
+    /// "Password", under "Sign in with" ([`Self::takes_password`]).
+    fn password_field(&self, cx: &App) -> gpui::Div {
+        let note = self.password_note(cx);
+        div()
+            .pt_1()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                div()
+                    .w(px(320.0))
+                    .max_w_full()
+                    .child(self.field(tr!(ctx = "session editor", "Password"), Field::Password)),
+            )
+            .children(note.map(|note| {
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(note)
+            }))
     }
 
     /// Under "X11 forwarding": which X server and how much the remote programs may do (SSH-018).
@@ -5422,31 +6664,7 @@ impl SessionEditor {
 
     /// The proxy password: none, or a named credential (its secret is read only while connecting).
     fn proxy_credential_picker(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let choices = std::iter::once((None, tr!("No password").to_string())).chain(
-            self.credentials
-                .iter()
-                .take(12)
-                .map(|(id, label)| (Some(id.clone()), label.clone())),
-        );
-        let mut items = Vec::new();
-        for (i, (id, label)) in choices.enumerate() {
-            let on = self.proxy_credential == id;
-            items.push((
-                Self::chip(SharedString::from(format!("proxy-cred-{i}")), label, on, cx),
-                on,
-                pick(move |this, _, _| {
-                    this.proxy_credential = id.clone();
-                    this.error = None;
-                    this.confirm = None;
-                }),
-            ));
-        }
-        let row = self.choices(
-            Group::ProxyCred,
-            div().flex().flex_wrap().gap_2(),
-            items,
-            cx,
-        );
+        let row = self.login_button(Button::ProxyCred, cx);
         let missing = self
             .proxy_credential
             .as_ref()
@@ -7181,6 +8399,18 @@ impl SessionEditor {
     }
 }
 
+#[cfg(test)]
+impl SessionEditor {
+    pub(crate) fn save_new_for_test(&mut self, host: &str, cx: &mut Context<Self>) {
+        self.host.update(cx, |t, cx| t.set_text(host, cx));
+        self.save(false, cx);
+    }
+
+    pub(crate) fn folder_for_test(&self, cx: &App) -> String {
+        self.text(&self.folder, cx).to_string()
+    }
+}
+
 impl Render for SessionEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.rendered.get_mut().clear();
@@ -7305,14 +8535,7 @@ impl Render for SessionEditor {
                             .children(self.env_custom_note()),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(self.field(tr!(ctx = "session editor", "Folder"), Field::Folder))
-                    .children(self.folder_chips(cx)),
-            );
+            .child(self.folder_field(cx));
         let kind_items = KINDS
             .iter()
             .map(|&k| self.type_tile(k, !fit.type_labels, cx))
@@ -7374,7 +8597,11 @@ impl Render for SessionEditor {
                 .gap_2()
                 .text_size(px(size::UI_TEXT))
                 .text_color(c(color::ERROR))
-                .child(e.clone()),
+                .child(crate::select_text::select_text(
+                    "editor-error",
+                    0,
+                    e.clone(),
+                )),
             (None, Some(p)) => {
                 let p2 = p.clone();
                 div()
@@ -7428,10 +8655,21 @@ impl Render for SessionEditor {
             .absolute()
             .inset_0()
             .flex()
+            .flex_col()
             .items_center()
-            .justify_center()
-            .bg(theme::scrim())
+            .bg(self.moved.veil())
             .occlude()
+            .on_mouse_move(cx.listener(|this, ev, window, cx| {
+                if this.moved.drag(ev, window.viewport_size()) {
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, _| this.moved.release()),
+            )
+            // A fixed top edge: centred, the whole sheet jumped with the height of the page that is open.
+            .child(div().flex_none().h(gpui::relative((1.0 - SHEET_MAX) / 2.0)))
             .child(
                 div()
                     .track_focus(&self.focus)
@@ -7449,6 +8687,7 @@ impl Render for SessionEditor {
                         }),
                     )
                     // DES-007 §5.9 / R2 #4: 680 wide, subtle border; RAISED in dark/HC, SURFACE in light.
+                    .debug_selector(|| "session-editor".into())
                     .w(px(SHEET_W))
                     .max_w(gpui::relative(SHEET_MAX))
                     .max_h(gpui::relative(SHEET_MAX))
@@ -7469,6 +8708,16 @@ impl Render for SessionEditor {
                     // Header
                     .child(
                         div()
+                            .debug_selector(|| "session-editor-title".into())
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(|this, ev, window, cx| {
+                                    this.moved.press(ev);
+                                    // The field being filled in keeps the keyboard.
+                                    window.prevent_default();
+                                    cx.notify();
+                                }),
+                            )
                             .flex_none()
                             .px_5()
                             .pt_4()
@@ -7489,20 +8738,37 @@ impl Render for SessionEditor {
                                     .child(title),
                             )
                             .children(self.env.as_deref().map(|e| env_plate(e, true)))
+                            // A press on Close doesn't take hold of the sheet.
                             .child(
-                                self.stop(Button::Close.into(), div().id("ed-close"), cx)
-                                    .size(px(28.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(size::R_MD))
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(c(color::HOVER)))
-                                    .tooltip(crate::files_panel::tip(tr!("Close"), &["esc"]))
-                                    .on_click(
-                                        cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
-                                    )
-                                    .child(icon("close", 14.0, color::TEXT_TERTIARY)),
+                                div()
+                                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation()
+                                    })
+                                    .child(
+                                        self.stop(
+                                            Button::Close.into(),
+                                            div()
+                                                .id("ed-close")
+                                                .debug_selector(|| "ed-close".into()),
+                                            cx,
+                                        )
+                                        .size(px(28.0))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(size::R_MD))
+                                        .cursor_pointer()
+                                        .hover(|s| s.bg(c(color::HOVER)))
+                                        .tooltip(crate::files_panel::tip(tr!("Close"), &["esc"]))
+                                        .on_click(
+                                            cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
+                                        )
+                                        .child(icon(
+                                            "close",
+                                            14.0,
+                                            color::TEXT_TERTIARY,
+                                        )),
+                                    ),
                             ),
                     )
                     // Everything between the header and the footer scrolls, so Save and Cancel stay visible
@@ -7681,7 +8947,9 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                            cx.listener(|this, ev, _, cx| {
+                                                this.press_save(false, ev, cx)
+                                            }),
                                         ),
                                     )
                                     .child(
@@ -7697,11 +8965,22 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(true, cx)),
+                                            cx.listener(|this, ev, _, cx| {
+                                                this.press_save(true, ev, cx)
+                                            }),
                                         ),
                                     ),
                             ),
-                    ),
+                    )
+                    .map(|sheet| {
+                        let window = window.viewport_size();
+                        let width = px(SHEET_W).min(window.width * SHEET_MAX);
+                        let home = gpui::point(
+                            (window.width - width) / 2.0,
+                            window.height * ((1.0 - SHEET_MAX) / 2.0),
+                        );
+                        self.moved.apply(sheet, home, window)
+                    }),
             )
     }
 }
@@ -7927,6 +9206,8 @@ mod tests {
             },
             ports_listed: false,
             via_search: true,
+            password: matches!(kind, Kind::Ssh | Kind::Rdp | Kind::Ftp),
+            allow_host: false,
             pw_listed: false,
             pw_fields: false,
             engine_hint: false,
@@ -7993,7 +9274,7 @@ mod tests {
                     f(F::User),
                     f(F::S3Bucket),
                     f(F::S3Folder),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -8012,7 +9293,8 @@ mod tests {
                     g(G::FtpMode),
                     c(C::Anonymous),
                     f(F::FtpFolder),
-                    g(G::SignIn),
+                    b(B::SignIn),
+                    f(F::Password),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -8028,7 +9310,8 @@ mod tests {
                     f(F::Host),
                     f(F::User),
                     f(F::Port),
-                    g(G::SignIn),
+                    b(B::SignIn),
+                    f(F::Password),
                     f(F::Key),
                     b(B::PickKey),
                     c(C::AskSignIn),
@@ -8079,7 +9362,7 @@ mod tests {
                     f(F::TelnetPort),
                     f(F::ViaQuery),
                     g(G::Via),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -8100,7 +9383,7 @@ mod tests {
                     g(G::Parity),
                     g(G::StopBits),
                     g(G::Flow),
-                    g(G::SignIn),
+                    b(B::SignIn),
                     f(F::Name),
                     g(G::Env),
                     f(F::Folder),
@@ -8129,7 +9412,8 @@ mod tests {
                     g(G::Sharp),
                     g(G::KeepAlive),
                     b(B::ShareAdd),
-                    g(G::SignIn),
+                    b(B::SignIn),
+                    f(F::Password),
                     c(C::Blank),
                     f(F::Name),
                     g(G::Env),
@@ -8303,11 +9587,11 @@ mod tests {
                 Stop::Field(F::ProxyHost),
                 Stop::Field(F::ProxyPort),
                 Stop::Field(F::ProxyUser),
-                Stop::Group(G::ProxyCred),
+                Stop::Button(B::ProxyCred),
             ]
         );
         s.builtin = false;
-        assert!(!tab_order(&s).contains(&Stop::Group(G::ProxyCred)));
+        assert!(!tab_order(&s).contains(&Stop::Button(B::ProxyCred)));
         s.proxy = ProxyMode::Command;
         assert_eq!(
             after(&s, Stop::Group(G::ProxyMode)),
@@ -8334,6 +9618,7 @@ mod tests {
 
         // Sign-in: a stored credential's buttons, then the Change password fields in place of Change.
         let mut s = new_shape(Kind::Ssh);
+        s.password = false;
         s.pw_listed = true;
         assert_eq!(
             after(&s, Stop::Check(C::Monitor))[..2],
@@ -8375,7 +9660,7 @@ mod tests {
         s.copy_cmd = true;
         let o = tab_order(&s);
         let at = |x: Stop| o.iter().position(|y| *y == x).unwrap();
-        assert_eq!(at(Stop::Group(G::Folders)), at(Stop::Field(F::Folder)) + 1);
+        assert_eq!(at(Stop::Button(B::Folders)), at(Stop::Field(F::Folder)) + 1);
         assert_eq!(
             at(Stop::Button(B::CopyCmd)) + 1,
             at(Stop::Button(B::Cancel))
@@ -8402,6 +9687,9 @@ mod tests {
                             page,
                             ports_listed: bit(0),
                             via_search: bit(1),
+                            // With a saved login it shows only for another user.
+                            password: !bit(2),
+                            allow_host: bit(0),
                             pw_listed: bit(2),
                             pw_fields: bit(3),
                             engine_hint: bit(4),
@@ -8491,6 +9779,7 @@ mod tests {
             F::SerialPort,
             F::Baud,
             F::ViaQuery,
+            F::Password,
             F::PwSecret,
             F::PwAgain,
             F::Name,
@@ -8542,18 +9831,15 @@ mod tests {
                 G::KeepAlive,
                 G::Monitors,
                 G::Sharp,
-                G::SignIn,
                 G::Env,
                 G::Pages,
                 G::Presets,
                 G::ProxyMode,
-                G::ProxyCred,
                 G::TermType,
                 G::LogMode,
                 G::LogExists,
                 G::LogFormat,
                 G::LogStamps,
-                G::Folders,
                 G::FilesAuto,
                 G::Tint,
                 G::Picture,
@@ -8609,6 +9895,9 @@ mod tests {
             [
                 B::Close,
                 B::PortsRefresh,
+                B::SignIn,
+                B::AllowHost,
+                B::ProxyCred,
                 B::PwChange,
                 B::PwForget,
                 B::PwSave,
@@ -8625,6 +9914,7 @@ mod tests {
                 B::X11FullNo,
                 B::Icon,
                 B::Shell,
+                B::Folders,
                 B::PickLogFolder,
                 B::PickPicture,
                 B::LogPutty,
@@ -8670,7 +9960,7 @@ mod tests {
                 Stop::Field(Field::Folder),
             ]
         );
-        assert!(!o.contains(&Stop::Group(Group::SignIn)));
+        assert!(!o.contains(&Stop::Button(Button::SignIn)));
         assert!(!o.contains(&Stop::Field(Field::Host)));
         assert!(!has_terminal_page(Kind::Web));
     }
@@ -9309,6 +10599,154 @@ mod env_custom_ui_tests {
             .environment
     }
 
+    /// The sheet was centred, so its top edge, the type row and the page tabs jumped with the height of every page:
+    /// a click on the next tab landed beside it. It grows and shrinks at the bottom only.
+    #[gpui::test]
+    fn the_sheet_keeps_its_top_edge_on_every_page_and_type(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, None);
+        for (w, h) in [(1280.0, 800.0), (480.0, 400.0)] {
+            cx.simulate_resize(gpui::size(px(w), px(h)));
+            let mut seen = Vec::new();
+            for kind in [Kind::Ssh, Kind::Telnet, Kind::Rdp, Kind::Web, Kind::Local] {
+                for page in [Page::Advanced, Page::Network, Page::Logging, Page::Bookmark] {
+                    ed.update(cx, |e, cx| {
+                        (e.kind, e.page) = (kind, page);
+                        cx.notify();
+                    });
+                    cx.run_until_parked();
+                    let b = cx.debug_bounds("session-editor").expect("drawn");
+                    assert!(
+                        b.top() >= px(0.0) && b.bottom() <= px(h),
+                        "{kind:?} {page:?}: {b:?}"
+                    );
+                    seen.push((b.top(), b.size.height));
+                }
+            }
+            let top = seen[0].0;
+            assert!(seen.iter().all(|s| s.0 == top), "{w}x{h}: {seen:?}");
+            if h == 800.0 {
+                let height = seen[0].1;
+                assert!(seen.iter().any(|s| s.1 != height), "the pages differ");
+            }
+        }
+    }
+
+    /// Dragged by its title row, the sheet shows what is behind it. It stays in the window and where it was put, on every
+    /// page; a double click on the title row puts it back.
+    #[gpui::test]
+    fn the_sheet_is_moved_by_its_title_row(cx: &mut TestAppContext) {
+        use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, point};
+        let (ed, cx) = open(cx, None);
+        cx.simulate_resize(gpui::size(px(1280.0), px(800.0)));
+        cx.run_until_parked();
+        let sheet = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            cx.debug_bounds("session-editor").expect("drawn")
+        };
+        let home = sheet(cx);
+        let title = cx.debug_bounds("session-editor-title").expect("drawn");
+        let at = title.origin + point(px(60.0), px(20.0));
+        let drag = |to: gpui::Point<gpui::Pixels>, cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(at, None, Modifiers::none());
+            cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        };
+        drag(at + point(px(200.0), px(0.0)), cx);
+        let moved = sheet(cx);
+        assert_eq!(moved.origin, home.origin + point(px(200.0), px(0.0)));
+        // No button held any more: the pointer goes its own way.
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        assert_eq!(sheet(cx), moved);
+        // A page with another height: same place, still in the window.
+        for page in [Page::Network, Page::Bookmark, Page::Advanced] {
+            ed.update(cx, |e, cx| {
+                e.page = page;
+                cx.notify();
+            });
+            let b = sheet(cx);
+            assert_eq!(b.origin, moved.origin);
+            assert!(b.bottom() <= px(800.0), "{b:?}");
+        }
+        let there = at + point(px(200.0), px(0.0));
+        cx.simulate_event(MouseDownEvent {
+            button: MouseButton::Left,
+            position: there,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            button: MouseButton::Left,
+            position: there,
+            modifiers: Modifiers::none(),
+            click_count: 2,
+        });
+        assert_eq!(sheet(cx).origin, home.origin);
+        // By keyboard, from a text field, too: aside to the right, to the left, back.
+        let chord = if cfg!(target_os = "macos") {
+            "cmd-shift-f7"
+        } else {
+            "ctrl-shift-f7"
+        };
+        let mut by_key = || {
+            cx.simulate_keystrokes(chord);
+            sheet(cx).left()
+        };
+        let (right, left, back) = (by_key(), by_key(), by_key());
+        assert!(right > home.left() && left < home.left() && back == home.left());
+        // The field being filled in keeps the keyboard while the sheet is moved.
+        let host = ed.read_with(cx, |e, cx| e.host.read(cx).focus_handle(cx));
+        cx.update(|window, cx| window.focus(&host, cx));
+        drag(at + point(px(100.0), px(0.0)), cx);
+        cx.run_until_parked();
+        assert!(cx.update(|window, _| host.is_focused(window)));
+        assert_ne!(sheet(cx).origin, home.origin);
+        // Pressed on Close and let go beside it: neither closed nor moved.
+        cx.simulate_keystrokes(chord);
+        cx.simulate_keystrokes(chord);
+        let now = sheet(cx);
+        let close = cx.debug_bounds("ed-close").expect("drawn").center();
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = closed.clone();
+        let _sub = cx.update(|_, cx| {
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() || matches!(ev, EditorEvent::Cancel));
+            })
+        });
+        let beside = close + point(px(-200.0), px(150.0));
+        cx.simulate_mouse_down(close, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(beside, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(beside, MouseButton::Left, Modifiers::none());
+        assert!(!closed.get());
+        assert_eq!(sheet(cx), now);
+        cx.simulate_click(close, Modifiers::none());
+        assert!(closed.get(), "a click closes");
+        // Down to the lower edge and against it: it keeps its height.
+        let high = sheet(cx).size.height;
+        for step in 0..30 {
+            let from = cx
+                .debug_bounds("session-editor-title")
+                .expect("drawn")
+                .origin
+                + point(px(60.0), px(20.0));
+            cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+            let to = from + point(px(0.0), px(40.0 + step as f32));
+            cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+            cx.run_until_parked();
+        }
+        assert_eq!(sheet(cx).size.height, high);
+        // The window becomes small: the sheet is all there in the first frame.
+        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
+        cx.run_until_parked();
+        let b = sheet(cx);
+        assert!(
+            b.left() >= px(0.0) && b.right() <= px(480.0) && b.bottom() <= px(400.0),
+            "{b:?}"
+        );
+    }
+
     /// Review VNC-VIEW-R1 round 2, E1: Require TLS is offered only where the MyXterm tab can open the session.
     #[gpui::test]
     fn require_tls_shows_only_where_the_tab_opens_the_session(cx: &mut TestAppContext) {
@@ -9486,6 +10924,155 @@ mod env_custom_ui_tests {
         assert!(saved(&ed, cx).is_empty(), "all cleared");
     }
 
+    /// "Sign in with" lists every saved login: typing on it opens the list and filters at once, also by the servers a
+    /// login is for. One for other servers is used here only after a click that says so.
+    #[gpui::test]
+    fn a_saved_login_is_found_by_typing_and_allowed_for_a_new_server(cx: &mut TestAppContext) {
+        use myxterm_vault::credentials::{Credential, Kind as Secret};
+        let (ed, cx) = open(cx, None);
+        ed.update_in(cx, |e, _, cx| {
+            // The OS store is never asked here: what it knows is put in the cache.
+            e.read_details = |ids| {
+                for id in &ids {
+                    let n = id.trim_start_matches("pick-");
+                    let mut c = Credential::new(&format!("ops@web{n}"), Secret::Password);
+                    c.id = id.clone();
+                    c.username = Some("ops".into());
+                    c.hosts = vec![format!("web{n}"), format!("db{n}.example")];
+                    crate::vault_io::remember_details(&c);
+                }
+                crate::vault_io::spawn(|| Ok(()))
+            };
+            e.credentials = (0..48)
+                .map(|i| (format!("pick-{i}"), format!("ops@web{i}")))
+                .collect();
+            e.host.update(cx, |h, cx| h.set_text("db47.example", cx));
+        });
+        cx.executor().allow_parking();
+        let list = |cx: &mut VisualTestContext| {
+            ed.read_with(cx, |e, _| e.login_list.as_ref().map(|(_, l, _)| l.clone()))
+        };
+        let highlighted = |cx: &mut VisualTestContext| {
+            let l = list(cx).expect("open");
+            l.read_with(cx, |l, _| l.highlighted().map(|i| i.id.to_string()))
+        };
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("d");
+        cx.run_until_parked();
+        assert!(list(cx).is_some(), "typing opens it");
+        cx.simulate_input("b47");
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if highlighted(cx).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(
+            highlighted(cx).as_deref(),
+            Some("pick-47"),
+            "the last of 48"
+        );
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let state = |cx: &mut VisualTestContext| {
+            ed.read_with(cx, |e, cx| {
+                let other = e.other_server(cx).map(|(_, h)| h);
+                (e.credential.clone(), other, e.shape(cx).allow_host)
+            })
+        };
+        assert_eq!(state(cx), (Some("pick-47".into()), None, false));
+        let button = ed.read_with(cx, |e, cx| e.stop_handle(Button::SignIn.into(), cx));
+        assert!(cx.update(|window, _| button.expect("handle").is_focused(window)));
+        // Another server: said, and offered; the login itself doesn't change.
+        ed.update(cx, |e, cx| {
+            e.host.update(cx, |h, cx| h.set_text("new.example", cx))
+        });
+        cx.run_until_parked();
+        let want = (Some("pick-47".into()), Some("new.example".into()), true);
+        assert_eq!(state(cx), want);
+        // Allowed with a click; a PROD session asks once more. Nothing else gets the login's name.
+        ed.update_in(cx, |e, window, cx| {
+            e.allow_login = |id, host, _| {
+                let mut c = crate::vault_io::cached(id).expect("known");
+                c.hosts.push(host.into());
+                crate::vault_io::remember_details(&c);
+                Ok(())
+            };
+            e.env = Some("PROD".into());
+            let plain = e.other_server_text("new.example").1;
+            e.allow_host(window, cx);
+            assert!(
+                e.allow_armed.is_some() && e.pw_busy.is_none(),
+                "PROD: not on the first click"
+            );
+            assert_ne!(e.other_server_text("new.example").1, plain, "it asks");
+            // Another server in between: it asks again.
+            e.host.update(cx, |h, cx| h.set_text("second.example", cx));
+            assert_eq!(e.other_server_text("second.example").1, plain);
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_none(), "asked for the other one, not for this");
+            e.host.update(cx, |h, cx| h.set_text("new.example", cx));
+            e.allow_host(window, cx);
+            // The session as saved is PROD: switching the chip to None doesn't save the question.
+            (e.env, e.saved_prod) = (None, true);
+            assert!(e.pw_busy.is_none() && !e.allow_confirmed("pick-47", "second.example"));
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_none(), "a double click is one click");
+            let armed = e.allow_armed.as_mut().expect("armed");
+            armed.2 -= ARM_READ;
+            e.allow_host(window, cx);
+            assert!(e.pw_busy.is_some());
+        });
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if ed.read_with(cx, |e, _| e.pw_busy.is_none()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(state(cx), (Some("pick-47".into()), None, false));
+        let said = ed.read_with(cx, |e, _| e.pw_notice.clone().expect("said"));
+        assert!(said.0.contains("new.example") && !said.1, "{said:?}");
+        // A click into another field while the list is open: the typing goes there.
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert!(list(cx).is_some());
+        let field = ed.read_with(cx, |e, cx| e.user.read(cx).focus_handle(cx));
+        ed.update_in(cx, |e, window, cx| {
+            window.focus(&field, cx);
+            e.close_logins(window, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input("web3");
+        assert!(list(cx).is_none(), "it stays closed");
+        let user = ed.read_with(cx, |e, cx| e.text(&e.user, cx));
+        assert!(user.ends_with("web3"), "{user}");
+        assert_eq!(state(cx).0.as_deref(), Some("pick-47"));
+        // Escape changes nothing and leaves the editor open; the first row means no login.
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down escape");
+        cx.run_until_parked();
+        assert!(list(cx).is_none());
+        assert_eq!(state(cx).0.as_deref(), Some("pick-47"));
+        cx.simulate_keystrokes("down pageup pageup pageup pageup pageup pageup pageup enter");
+        cx.run_until_parked();
+        assert_eq!(state(cx), (None, None, false));
+        // RDP through a tunnel: the system's client asks for the password, so there is nothing to allow.
+        ed.update(cx, |e, cx| {
+            (e.kind, e.credential) = (Kind::Rdp, Some("pick-46".into()));
+            assert!(e.login_target(Button::SignIn, cx).is_some());
+            e.tunnel_via = Some("lab-jump".into());
+            assert!(e.login_target(Button::SignIn, cx).is_none() && e.other_server(cx).is_none());
+            // SSH that asks each time sends no saved password, so there is nothing to allow either.
+            (e.kind, e.engine, e.tunnel_via) = (Kind::Ssh, Engine::Builtin, None);
+            assert!(e.other_server(cx).is_some());
+            e.ask_sign_in = true;
+            assert!(e.other_server(cx).is_none());
+        });
+    }
+
     /// Issue #343: Edit session > Bookmark > Icon opens a searchable list from the keyboard; the pick is saved in the
     /// session's look, the keyboard goes back to the button, and "Connection type (default)" clears it again.
     #[gpui::test]
@@ -9538,6 +11125,66 @@ mod env_custom_ui_tests {
         cx.simulate_keystrokes("home enter");
         cx.run_until_parked();
         assert!(saved(&ed, cx).is_empty());
+    }
+
+    #[test]
+    fn an_own_icon_is_added_in_the_form() {
+        crate::workspace::hosts_ui_tests::in_profile(
+            "session_editor::env_custom_ui_tests::own_icon_child",
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by an_own_icon_is_added_in_the_form"]
+    fn own_icon_child(cx: &mut TestAppContext) {
+        use crate::own_icons::tests::file;
+        let (ed, cx) = open(cx, None);
+        ed.update(cx, |e, cx| {
+            e.page = Page::Bookmark;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let mut add = |file: std::path::PathBuf| {
+            focus(&ed, Stop::Button(Button::Icon), cx);
+            cx.simulate_keystrokes("down");
+            cx.run_until_parked();
+            cx.simulate_input("own");
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            cx.simulate_path_prompt_response(|_| Some(vec![file]));
+            cx.run_until_parked();
+            let look = cx
+                .update(|_, cx| ed.read(cx).build(cx))
+                .expect("the form is valid")
+                .look;
+            (look.own_icon(), ed.read_with(cx, |e, _| e.error.clone()))
+        };
+        let (own, error) = add(file("mine.png", 90, 90, [200, 30, 40, 255]));
+        let own = own.expect("in the form");
+        assert_eq!(error, None);
+        assert_eq!(crate::own_icons::name(own).as_deref(), Some("mine"));
+        // Something that is no picture: the reason is shown, the icon stays.
+        let (same, error) = add(std::env::current_exe().expect("a file"));
+        assert_eq!(same, Some(own));
+        assert!(error.is_some());
+        // Removed from the list: the form goes back to the default.
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        let button = Box::leak(format!("pick-remove-{}", own.id()).into_boxed_str());
+        for _ in 0..2 {
+            let at = cx.debug_bounds(button).expect("button").center();
+            cx.simulate_click(at, gpui::Modifiers::default());
+            cx.run_until_parked();
+        }
+        assert!(
+            ed.read_with(cx, |e, _| e.icon_picker.is_some()),
+            "stays open"
+        );
+        let look = cx
+            .update(|_, cx| ed.read(cx).build(cx))
+            .expect("the form is valid")
+            .look;
+        assert!(look.is_empty());
     }
 
     /// An icon id this build doesn't draw (a newer MyXterm's) is kept when the session is saved unchanged.
@@ -9912,8 +11559,9 @@ mod env_custom_ui_tests {
         focus(&ed, Stop::Check(Check::Blank), cx);
         space(cx);
         assert_eq!(saved(cx), (true, None));
-        focus(&ed, Stop::Group(Group::SignIn), cx);
-        cx.simulate_keystrokes("right");
+        ed.update_in(cx, |e, window, cx| {
+            e.pick_login(Button::SignIn, Some("c1".into()), window, cx)
+        });
         assert_eq!(saved(cx), (false, Some("c1".into())));
         ed.update(cx, |e, _| e.pw_forget_armed = true);
         focus(&ed, Stop::Check(Check::Blank), cx);
@@ -10181,8 +11829,64 @@ mod env_custom_ui_tests {
         assert_eq!(cx.update(|_, cx| ed.read(cx).vnc_identity(cx)), None);
     }
 
+    /// The folder is next to the session name for every type. Its list has a search; a new name can be typed.
+    #[gpui::test]
+    fn the_folder_is_chosen_from_a_list_or_typed(cx: &mut TestAppContext) {
+        let folders = [vec!["DC-East"], vec!["DC-East", "Firewalls"], vec!["Lab"]]
+            .map(|f| f.into_iter().map(str::to_string).collect::<Vec<_>>());
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let here = vec!["Lab".to_string()];
+            SessionEditor::new(None, here, folders.to_vec(), Vec::new(), window, cx)
+        });
+        cx.simulate_resize(gpui::size(px(800.0), px(600.0)));
+        for kind in KINDS {
+            ed.update(cx, |ed, cx| ed.set_kind(kind, cx));
+            cx.run_until_parked();
+            ed.read_with(cx, |ed, _| {
+                let drawn = ed.rendered.borrow();
+                let stops = [Field::Folder.into(), Button::Folders.into()];
+                assert!(stops.iter().all(|s| drawn.contains(s)), "{kind:?}");
+            });
+        }
+        let folder = |cx: &mut VisualTestContext| {
+            ed.read_with(cx, |ed, cx| ed.text(&ed.folder, cx).to_string())
+        };
+        let open = |cx: &mut VisualTestContext| ed.read_with(cx, |ed, _| ed.folder_list.is_some());
+        assert_eq!(folder(cx), "Lab");
+        focus(&ed, Stop::Field(Field::Folder), cx);
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert!(open(cx), "Down opens the list from the field");
+        cx.simulate_input("fire");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(
+            (folder(cx).as_str(), open(cx)),
+            ("DC-East/Firewalls", false)
+        );
+        let button = ed.read_with(cx, |e, cx| e.stop_handle(Button::Folders.into(), cx));
+        assert!(cx.update(|window, _| button.expect("handle").is_focused(window)));
+        // Escape closes only the list.
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        assert!(open(cx), "from the button, too");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert_eq!(
+            (folder(cx).as_str(), open(cx)),
+            ("DC-East/Firewalls", false)
+        );
+        // The first row is the top level.
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        cx.simulate_input("no fol");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert_eq!(folder(cx), "");
+    }
+
     /// End picks "Custom…" (the last chip), Tab goes to its name field, the typed name is the environment, Tab
-    /// goes on to the page tabs and Shift+Tab comes back; Home (None) hides the field again.
+    /// goes on to the folder and Shift+Tab comes back; Home (None) hides the field again.
     #[gpui::test]
     fn the_custom_chip_and_its_field_by_keyboard(cx: &mut TestAppContext) {
         let (ed, cx) = open(cx, None);
@@ -10240,6 +11944,683 @@ mod env_custom_ui_tests {
         let (ed, cx) = open(cx, Some("PRODUCTION"));
         assert!(!ed.read_with(cx, |e, _| e.env_custom));
         assert_eq!(saved_env(&ed, cx).as_deref(), Some("PRODUCTION"));
+    }
+}
+
+/// Tests of the workspace: the form as the user fills it in.
+#[cfg(test)]
+impl SessionEditor {
+    /// Host and user name, port 1.
+    pub(crate) fn fill_for_test(&mut self, host: &str, user: &str, cx: &mut Context<Self>) {
+        for (field, text) in [(&self.host, host), (&self.user, user), (&self.port, "1")] {
+            field.update(cx, |t, cx| t.set_text(text, cx));
+        }
+    }
+
+    pub(crate) fn has_password_field(&self, cx: &App) -> bool {
+        self.shape(cx).password
+    }
+
+    pub(crate) fn password_for_new_session(&mut self, text: &str, cx: &mut Context<Self>) {
+        assert!(self.has_password_field(cx));
+        self.password.update(cx, |t, cx| t.type_for_test(text, cx));
+    }
+
+    /// "Change password..." doesn't open its fields: what the form says instead.
+    pub(crate) fn password_change_refused(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
+        self.open_password_change(window, cx);
+        assert!(self.pw_change.is_none());
+        self.pw_notice.clone().map(|(n, _)| n).unwrap_or_default()
+    }
+
+    /// "Change password...", with both entries.
+    pub(crate) fn change_password_for_test(
+        &mut self,
+        entries: [&str; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_password_change(window, cx);
+        let p = self.pw_change.as_ref().expect("its fields");
+        for (field, text) in [&p.secret, &p.again].into_iter().zip(entries) {
+            field.update(cx, |f, cx| f.type_for_test(text, cx));
+        }
+    }
+
+    /// "Save new password", or Enter in its fields. Returns what the form says then.
+    pub(crate) fn save_new_password_for_test(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
+        self.save_password(window, cx);
+        self.pw_notice.clone().map(|(n, _)| n).unwrap_or_default()
+    }
+
+    pub(crate) fn press_save_for_test(&mut self, cx: &mut Context<Self>) {
+        self.save(false, cx);
+    }
+
+    pub(crate) fn save_for_test_and_connect(&mut self, cx: &mut Context<Self>) {
+        self.save(true, cx);
+    }
+
+    /// The first row of "Sign in with".
+    pub(crate) fn no_login_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_login(Button::SignIn, None, window, cx);
+    }
+
+    pub(crate) fn error_for_test(&self) -> String {
+        self.error.clone().unwrap_or_default()
+    }
+}
+
+/// VAULT-101: when the password field shows, in the real form.
+#[cfg(test)]
+mod password_field_ui_tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn the_password_field_shows_where_a_password_is_sent(cx: &mut TestAppContext) {
+        let shows = |e: &Entry, cx: &mut TestAppContext| {
+            let (ed, cx) = cx.add_window_view(|window, cx| {
+                let logins = vec![("c-1".to_string(), "ops@db".to_string())];
+                SessionEditor::new(Some(e), Vec::new(), Vec::new(), logins, window, cx)
+            });
+            cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+            cx.run_until_parked();
+            ed.read_with(cx, |ed, cx| {
+                let drawn = ed.rendered.borrow().contains(&Field::Password.into());
+                assert_eq!(ed.shape(cx).password, drawn, "{:?}", ed.kind);
+                drawn
+            })
+        };
+        let mut e = myxterm_sessions::entry("db", "192.0.2.1", Some("ops"), None);
+        for kind in KINDS {
+            e.kind = kind;
+            let sends = matches!(kind, Kind::Ssh | Kind::Rdp | Kind::Ftp);
+            assert_eq!(shows(&e, cx), sends, "{kind:?}");
+        }
+        // Without encryption a password is saved on the sign-in card only, which asks whether it may be sent like that. The
+        // public login has none.
+        e.kind = Kind::Ftp;
+        e.ftp.mode = myxterm_sessions::ftp::FtpMode::Plain;
+        assert!(!shows(&e, cx));
+        e.ftp.mode = myxterm_sessions::ftp::FtpMode::ExplicitTls;
+        e.ftp.anonymous = true;
+        assert!(!shows(&e, cx));
+        e.ftp.anonymous = false;
+        assert!(shows(&e, cx));
+        e.kind = Kind::S3;
+        assert!(!shows(&e, cx));
+        // A saved login is chosen: that one signs in.
+        e.kind = Kind::Ssh;
+        e.credential = Some("c-1".into());
+        assert!(!shows(&e, cx));
+        e.credential = None;
+        e.ssh.engine = Engine::System;
+        assert_eq!(shows(&e, cx), cfg!(unix), "Windows OpenSSH asks itself");
+        e.ssh.engine = Engine::Builtin;
+        // So does the system's RDP client.
+        e.kind = Kind::Rdp;
+        e.desktop.embed = Some(false);
+        assert!(!shows(&e, cx));
+        e.desktop.embed = None;
+        // An account without a password, and a session that asks each time, have none to save.
+        e.desktop.blank_password = true;
+        assert!(!shows(&e, cx));
+        e.desktop.blank_password = false;
+        assert!(shows(&e, cx));
+        e.desktop.tunnel_via = Some("jump".into());
+        assert!(!shows(&e, cx));
+        e.desktop.tunnel_via = None;
+        e.kind = Kind::Ssh;
+        e.ssh.ask_sign_in = true;
+        assert!(!shows(&e, cx));
+    }
+
+    /// "Sign in with" for FTP: the first choice, where a login would be sent, and no login without a name.
+    #[gpui::test]
+    fn the_login_list_knows_what_ftp_sends(cx: &mut TestAppContext) {
+        use myxterm_sessions::ftp::FtpMode;
+        let mut e = myxterm_sessions::entry("files", "ftp.example", None, None);
+        e.kind = Kind::Ftp;
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let logins = vec![("ftp-c1".to_string(), "deploy@old".to_string())];
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), logins, window, cx)
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| {
+            let drawn = |ed: &SessionEditor| {
+                let shown = ed.rendered.borrow();
+                shown.contains(&Button::SignIn.into())
+            };
+            assert!(drawn(ed));
+            let rows = ed.login_rows(Button::SignIn, cx);
+            assert_eq!(rows[0].label, "Type the password");
+            let sent =
+                |ed: &SessionEditor, cx: &App| Some(ed.login_target(Button::SignIn, cx)?.encrypted);
+            assert_eq!(sent(ed, cx), Some(true));
+            // A login for another server is named, and can be allowed here, too; for plain FTP only if it may be sent
+            // unencrypted, never on PROD.
+            let mut login =
+                myxterm_vault::Credential::new("deploy@old", myxterm_vault::Kind::Password);
+            login.id = "ftp-c1".into();
+            login.hosts = vec!["old.example".into()];
+            crate::vault_io::remember_details(&login);
+            ed.credential = Some("ftp-c1".into());
+            let other = |ed: &SessionEditor, cx: &App| ed.other_server(cx).map(|o| o.1);
+            assert_eq!(other(ed, cx).as_deref(), Some("ftp.example"));
+            ed.ftp_mode = FtpMode::Plain;
+            assert_eq!(sent(ed, cx), Some(false));
+            assert_eq!(other(ed, cx), None);
+            login.allow_unencrypted = true;
+            crate::vault_io::remember_details(&login);
+            assert_eq!(other(ed, cx).as_deref(), Some("ftp.example"));
+            ed.env = Some("prod".into());
+            assert_eq!(other(ed, cx), None);
+            (ed.env, ed.ftp_anonymous) = (None, true);
+            assert_eq!((sent(ed, cx), other(ed, cx)), (None, None));
+            // A saved login is sent under the session's user name: Save asks for one.
+            (ed.ftp_anonymous, ed.credential) = (false, None);
+            ed.ftp_mode = FtpMode::ExplicitTls;
+            ed.password
+                .update(cx, |t, cx| t.type_for_test("pw-for-tests", cx));
+            ed.save(false, cx);
+            assert_eq!(ed.error_for_test(), "Type the user name first.");
+            ed.user.update(cx, |u, cx| u.set_text("deploy", cx));
+            assert_eq!(ed.typed_problem(cx), None);
+            assert!(ed.take_typed(cx).is_some());
+            // Without encryption what was typed is not stored.
+            ed.password
+                .update(cx, |t, cx| t.type_for_test("pw-for-tests", cx));
+            ed.ftp_mode = FtpMode::Plain;
+            assert!(ed.typed_problem(cx).is_none() && ed.take_typed(cx).is_none());
+        });
+    }
+
+    /// Ctrl+Enter in the password field says what is wrong, and that stays when Ctrl is let go.
+    #[gpui::test]
+    fn what_save_says_stays_until_something_is_typed(cx: &mut TestAppContext) {
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let mut ed = SessionEditor::new(None, Vec::new(), Vec::new(), Vec::new(), window, cx);
+            ed.set_rdp_tab(false);
+            ed
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+        ed.update(cx, |ed, cx| {
+            ed.password.update(cx, |t, cx| t.type_for_test("pw", cx))
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save(false, cx));
+        let says = |cx: &mut gpui::VisualTestContext| ed.read_with(cx, |ed, _| ed.error_for_test());
+        let why = says(cx);
+        assert!(!why.is_empty(), "there is no host");
+        ed.update(cx, |ed, cx| ed.password.update(cx, |_, cx| cx.notify()));
+        cx.run_until_parked();
+        assert_eq!(says(cx), why);
+        ed.update(cx, |ed, cx| {
+            ed.password.update(cx, |t, cx| t.type_for_test("x", cx))
+        });
+        cx.run_until_parked();
+        assert_eq!(says(cx), "");
+        // Settings > RDP client: the system's one, which asks itself.
+        ed.update(cx, |ed, cx| ed.set_kind(Kind::Rdp, cx));
+        assert!(!ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+        ed.update(cx, |ed, _| ed.embed = Some(true));
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+    }
+}
+
+/// The form as a whole: every field and every type of session.
+#[cfg(test)]
+mod whole_form_tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+
+    fn form<'a>(
+        e: &Entry,
+        logins: &[&str],
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<SessionEditor>, &'a mut VisualTestContext) {
+        let logins = logins.iter().map(|l| (l.to_string(), l.to_string()));
+        let logins = logins.collect();
+        let folders = vec![vec!["Lab".to_string()]];
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(e), Vec::new(), folders, logins, window, cx)
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(2600.0)));
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        (ed, cx)
+    }
+
+    /// Opened and saved without a change, a session is what it was: no field is lost.
+    #[gpui::test]
+    fn saving_without_a_change_changes_nothing(cx: &mut TestAppContext) {
+        const COMMON: &str = r##"
+id = "s-1"
+name = "all"
+folder = ["DC", "Core"]
+environment = "QA"
+notes = "rack 4"
+agent_notes = "ask first"
+favorite = true
+order = 3
+"##;
+        const TERMINAL: &str = r##"
+[log]
+mode = "always"
+folder = "DC"
+template = "{host}.log"
+if_exists = "append"
+format = "plain"
+timestamps = "utc"
+[look]
+icon = "own-0123456789abcdef"
+background = "#102030"
+cursor = "#FFB000"
+later = "kept"
+"##;
+        let system = r##"
+host = "db.example"
+user = "ops"
+port = 2222
+jump = "me@bastion:22"
+identity_file = "~/.ssh/k"
+credential = "c-1"
+term = "vt220"
+files_auto = false
+[ssh]
+compression = true
+x11 = true
+x11_trusted = true
+agent_forwarding = true
+keepalive_secs = 30
+remote_command = "sudo -i"
+connect_timeout_secs = 12
+engine = "system"
+no_auto_reconnect = true
+ask_sign_in = true
+[ssh.legacy]
+sha1_kex = true
+group1_kex = true
+ssh_rsa_host_key = true
+cbc_ciphers = true
+hmac_sha1 = true
+rsa_sha1_signatures = true
+[[ssh.forwards]]
+kind = "local"
+port = 8080
+to_host = "db"
+to_port = 5432
+[[ssh.forwards]]
+kind = "dynamic"
+port = 1080
+"##;
+        let builtin = r##"
+host = "db.example"
+user = "ops"
+credential = "c-1"
+[ssh]
+engine = "builtin"
+[ssh.proxy]
+kind = "http"
+host = "proxy.example"
+port = 8081
+username = "p"
+credential = "c-2"
+"##;
+        let rdp = r##"
+kind = "rdp"
+host = "pc.example"
+user = 'CORP\ann'
+port = 3390
+[desktop]
+fullscreen = true
+cert_tofu = true
+embed = true
+nla = "require"
+legacy_graphics = true
+keep_alive_mins = 9
+sharp_picture = true
+blank_password = true
+[look]
+icon = "router"
+"##;
+        let rdp_login = r##"
+kind = "rdp"
+host = "pc.example"
+credential = "c-1"
+[desktop]
+embed = false
+sharp_picture = false
+"##;
+        let vnc = r##"
+kind = "vnc"
+host = "pc.example"
+port = 5901
+[desktop]
+tunnel_via = "s-9"
+embed = true
+require_tls = true
+"##;
+        let telnet = r##"
+kind = "telnet"
+host = "sw.example"
+port = 2323
+credential = "c-1"
+term = "vt100"
+"##;
+        let mosh = r##"
+kind = "mosh"
+host = "db.example"
+user = "ops"
+port = 2222
+identity_file = "~/.ssh/k"
+"##;
+        let web = r##"
+kind = "web"
+host = "192.0.2.10"
+user = "admin"
+[web]
+url = "https://192.0.2.10:8443/x"
+"##;
+        let ftps = r##"
+kind = "ftp"
+host = "files.example"
+user = "deploy"
+port = 2121
+credential = "c-1"
+"##;
+        let plain_ftp = r##"
+kind = "ftp"
+host = "files.example"
+[ftp]
+mode = "plain"
+anonymous = true
+folder = "/pub"
+"##;
+        for (what, text) in [
+            ("system ssh", format!("{COMMON}{system}{TERMINAL}")),
+            ("built-in ssh", format!("{COMMON}{builtin}{TERMINAL}")),
+            ("rdp", format!("{COMMON}{rdp}")),
+            ("rdp with a login", format!("{COMMON}{rdp_login}")),
+            ("vnc", format!("{COMMON}{vnc}")),
+            ("telnet", format!("{COMMON}{telnet}{TERMINAL}")),
+            ("mosh", format!("{COMMON}{mosh}{TERMINAL}")),
+            ("web", format!("{COMMON}{web}")),
+            ("ftps", format!("{COMMON}{ftps}")),
+            ("plain ftp", format!("{COMMON}{plain_ftp}")),
+        ] {
+            let e: Entry = toml::from_str(&text).unwrap_or_else(|e| panic!("{what}: {e}"));
+            let (ed, cx) = form(&e, &["c-1", "c-2"], cx);
+            let saved = ed.read_with(cx, |ed, cx| ed.build(cx));
+            assert_eq!(saved.as_ref(), Ok(&e), "{what}");
+        }
+    }
+
+    /// The same for what the other side added (RDP sound and folders, a certificate, S3).
+    #[gpui::test]
+    fn saving_without_a_change_keeps_sound_folders_certificate_and_s3(cx: &mut TestAppContext) {
+        let common = "id = \"s-1\"\nname = \"all\"\nfolder = [\"DC\"]\nenvironment = \"QA\"\nfavorite = true\norder = 3\n";
+        let rdp = r##"
+kind = "rdp"
+host = "pc.example"
+user = "ann"
+credential = "c-1"
+[desktop]
+embed = true
+play_sound = true
+[[desktop.shared_folders]]
+path = "~/Reports"
+[[desktop.shared_folders]]
+path = "/srv/work"
+changes = true
+"##;
+        let rdp_system = r##"
+kind = "rdp"
+host = "pc.example"
+[desktop]
+embed = false
+play_sound = true
+[[desktop.shared_folders]]
+path = "~/Reports"
+"##;
+        let rdp_tunnel = r##"
+kind = "rdp"
+host = "pc.example"
+[desktop]
+tunnel_via = "s-9"
+play_sound = true
+[[desktop.shared_folders]]
+path = "~/Reports"
+"##;
+        let ssh = r##"
+host = "db.example"
+user = "ops"
+identity_file = "~/.ssh/k"
+[ssh]
+engine = "builtin"
+certificate_file = "~/.ssh/k-cert.pub"
+"##;
+        let ssh_system = r##"
+host = "db.example"
+user = "ops"
+identity_file = "~/.ssh/k"
+[ssh]
+engine = "system"
+certificate_file = "~/.ssh/k-cert.pub"
+"##;
+        let s3 = r##"
+kind = "s3"
+host = "nas.example"
+port = 9000
+user = "KEYID"
+credential = "c-1"
+[s3]
+service = "custom"
+region = "garage"
+security = "plain"
+addressing = "virtual_host"
+bucket = "backups"
+folder = "2026/december"
+"##;
+        let aws = r##"
+kind = "s3"
+host = ""
+user = "KEYID"
+[s3]
+service = "aws"
+region = "eu-central-1"
+"##;
+        let mut lost = Vec::new();
+        for (what, text) in [
+            ("rdp", rdp),
+            ("rdp, system client", rdp_system),
+            ("rdp, tunnel", rdp_tunnel),
+            ("ssh", ssh),
+            ("system ssh", ssh_system),
+            ("s3", s3),
+            ("aws", aws),
+        ] {
+            let e: Entry = toml::from_str(&format!("{common}{text}"))
+                .unwrap_or_else(|e| panic!("{what}: {e}"));
+            let (ed, cx) = form(&e, &["c-1"], cx);
+            let saved = ed.read_with(cx, |ed, cx| ed.build(cx));
+            if saved.as_ref() != Ok(&e) {
+                lost.push(format!("{what}: {saved:#?}"));
+            }
+            // One value changed below the list.
+            for (detail, text) in [
+                (Detail::Host, "other.example"),
+                (Detail::Port, "4242"),
+                (Detail::User, "bob"),
+            ] {
+                let new = cx
+                    .update(|window, cx| SessionEditor::with_detail(&e, detail, text, window, cx));
+                let Ok(mut new) = new else { continue };
+                (new.host, new.port, new.user) = (e.host.clone(), e.port, e.user.clone());
+                if new != e {
+                    lost.push(format!("{what}, {detail:?}: {new:#?}"));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{}", lost.join("\n"));
+    }
+
+    /// Below the session list one value of an FTP session is changed, with the form's checks; nothing else is.
+    #[gpui::test]
+    fn one_value_of_an_ftp_session_changes_alone(cx: &mut TestAppContext) {
+        let mut e = myxterm_sessions::entry("files", "files.example", Some("deploy"), None);
+        e.kind = Kind::Ftp;
+        e.ftp.mode = myxterm_sessions::ftp::FtpMode::Plain;
+        e.ftp.folder = Some("/srv".into());
+        let (_, cx) = form(&e, &[], cx);
+        let mut put = |detail, text: &str| {
+            cx.update(|window, cx| SessionEditor::with_detail(&e, detail, text, window, cx))
+        };
+        let with = |f: &dyn Fn(&mut Entry)| {
+            let mut e = e.clone();
+            f(&mut e);
+            Ok(e)
+        };
+        let host = with(&|e| e.host = "192.0.2.5".into());
+        assert_eq!(put(Detail::Host, "192.0.2.5"), host);
+        assert_eq!(put(Detail::Port, "2121"), with(&|e| e.port = Some(2121)));
+        assert_eq!(put(Detail::Port, "21"), Ok(e.clone()), "the usual one");
+        assert_eq!(put(Detail::User, ""), with(&|e| e.user = None));
+        assert!(put(Detail::Port, "0").is_err() && put(Detail::Host, "a/b").is_err());
+        // An S3 server can be typed with its port. Its region and bucket stay.
+        let mut s3 = myxterm_sessions::entry("cloud", "nas.example", Some("KEYID"), None);
+        s3.kind = Kind::S3;
+        s3.s3.service = S3Service::Custom;
+        s3.s3.region = "garage".into();
+        s3.s3.bucket = Some("backups".into());
+        let mut put = |detail, text: &str| {
+            cx.update(|window, cx| SessionEditor::with_detail(&s3, detail, text, window, cx))
+        };
+        let with = |f: &dyn Fn(&mut Entry)| {
+            let mut e = s3.clone();
+            f(&mut e);
+            Ok(e)
+        };
+        let moved = with(&|e| (e.host, e.port) = ("nas2.example".into(), Some(9000)));
+        assert_eq!(put(Detail::Host, "nas2.example:9000"), moved);
+        assert_eq!(put(Detail::Port, "9000"), with(&|e| e.port = Some(9000)));
+        assert_eq!(put(Detail::Port, "443"), Ok(s3.clone()), "the usual one");
+        assert_eq!(
+            put(Detail::User, "OTHER"),
+            with(&|e| e.user = Some("OTHER".into()))
+        );
+        assert!(
+            put(Detail::Host, "http://nas.example").is_err(),
+            "it is https"
+        );
+    }
+
+    /// Tab goes through the form as it is drawn: from top to bottom, and in a row from left to right. Nothing that is
+    /// drawn is passed over, and nothing hidden is stopped at.
+    #[test]
+    fn tab_follows_what_is_drawn() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::whole_form_tests::tab_order_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "started by its parent in a throw-away profile"]
+    fn tab_order_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let mut e = myxterm_sessions::entry("db", "192.0.2.1", Some("ops"), None);
+        for kind in KINDS {
+            for engine in [Engine::System, Engine::Builtin] {
+                for (login, change, asks) in [
+                    (None, false, false),
+                    (Some("c-1"), false, false),
+                    (Some("c-1"), true, false),
+                    (Some("c-1"), true, true),
+                    (None, false, true),
+                ] {
+                    e.kind = kind;
+                    e.ssh.engine = engine;
+                    e.ssh.ask_sign_in = asks;
+                    e.desktop.blank_password = asks;
+                    e.credential = login.map(str::to_string);
+                    e.web.url = "https://192.0.2.1/".into();
+                    let (ed, cx) = form(&e, &["c-1"], cx);
+                    if change && ed.read_with(cx, |ed, cx| ed.shape(cx).pw_listed) {
+                        ed.update_in(cx, |ed, window, cx| ed.open_password_change(window, cx));
+                        cx.run_until_parked();
+                    }
+                    ed.read_with(cx, |ed, cx| {
+                        let what = format!("{kind:?} {engine:?} {login:?} {change} {asks}");
+                        let order = tab_order(&ed.shape(cx));
+                        let drawn = ed.rendered.borrow().clone();
+                        for s in &drawn {
+                            assert!(
+                                order.contains(s),
+                                "{what}: {s:?} is drawn, Tab never gets there"
+                            );
+                        }
+                        for s in &order {
+                            assert!(drawn.contains(s), "{what}: {s:?} isn't drawn");
+                        }
+                        let at = |s: &Stop| match s {
+                            Stop::Field(f) => match ed.entity(*f) {
+                                Some(t) => t.read(cx).painted_bounds(),
+                                None => ed.secret_entity(*f)?.read(cx).painted_bounds(),
+                            },
+                            _ => ed.stop_bounds.borrow().get(s).copied(),
+                        };
+                        let places: Vec<_> =
+                            order.iter().filter_map(|s| Some((s, at(s)?))).collect();
+                        assert!(places.len() + 3 > order.len(), "{what}: {}", places.len());
+                        for w in places.windows(2) {
+                            let ((a, x), (b, y)) = (&w[0], &w[1]);
+                            let one_row = x.top() < y.bottom() && y.top() < x.bottom();
+                            let follows = match one_row {
+                                true => x.left() <= y.left(),
+                                false => x.top() < y.top(),
+                            };
+                            assert!(follows, "{what}: {a:?} {x:?} before {b:?} {y:?}");
+                        }
+                    });
+                }
+            }
+        }
+    }
+
+    /// What was chosen in a new form counts as what was typed in it (its type, icon and environment, before the host).
+    #[gpui::test]
+    fn choices_in_a_new_form_are_not_thrown_away(cx: &mut TestAppContext) {
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let mut ed = SessionEditor::new(None, Vec::new(), Vec::new(), Vec::new(), window, cx);
+            ed.mark_opened(cx);
+            ed
+        });
+        cx.run_until_parked();
+        assert!(!ed.read_with(cx, |ed, cx| ed.touched(cx)));
+        let choices: [fn(&mut SessionEditor); 4] = [
+            |ed| ed.env = Some("PROD".into()),
+            |ed| ed.icon = Some("router".into()),
+            |ed| ed.favorite = true,
+            |ed| ed.kind = Kind::Rdp,
+        ];
+        for choose in choices {
+            ed.update(cx, |ed, cx| {
+                ed.mark_opened(cx);
+                choose(ed);
+                assert!(ed.touched(cx));
+            });
+        }
     }
 }
 

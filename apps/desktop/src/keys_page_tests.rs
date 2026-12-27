@@ -28,6 +28,8 @@ fn click(what: &'static str, cx: &mut VisualTestContext) {
 
 fn press(keys: &str, cx: &mut VisualTestContext) {
     cx.simulate_keystrokes(keys);
+    // Each is a press of its own.
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.run_until_parked();
 }
 

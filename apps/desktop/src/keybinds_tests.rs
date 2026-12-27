@@ -7,6 +7,8 @@ use gpui::{KeyContext, Keystroke, NoAction, TestAppContext};
 /// Every binding of macOS on the day the table was made: key, action, context. Written out from the list the table
 /// replaced. It changes only when a default changes on purpose.
 const MAC: &str = "\
+shift-right NextTab ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree
+shift-left PrevTab ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree
 cmd-q Quit
 cmd-t NewTab
 cmd-w CloseTab
@@ -79,6 +81,8 @@ cmd-9 SelectTab9";
 
 /// The same for Windows and Linux.
 const OTHER: &str = "\
+shift-right NextTab ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree
+shift-left PrevTab ShiftArrows && !TextInput && !SecureInput && !FindBar && !SessionTree
 ctrl-shift-q Quit
 ctrl-shift-t NewTab
 ctrl-shift-w CloseTab

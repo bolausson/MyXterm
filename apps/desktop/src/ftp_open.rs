@@ -25,14 +25,14 @@ impl Workspace {
                 && v.read(cx).login_idle(cx)
             {
                 let v = v.clone();
-                v.update(cx, |v, cx| v.login_open(window, cx));
+                self.connect_files(&v, window, cx);
             }
             return;
         }
         match self.files_tab_at_end(entry, cx) {
             Ok(view) => {
                 self.activate(self.strip_range(MAIN_STRIP).end - 1, window, cx);
-                view.update(cx, |v, cx| v.login_open(window, cx));
+                self.connect_files(&view, window, cx);
             }
             Err(why) => {
                 self.banner = Some(tr!(
@@ -43,6 +43,18 @@ impl Workspace {
                 cx.notify();
             }
         }
+    }
+
+    /// Connects the tab in front, whose card takes the keyboard; an open box or question keeps it.
+    fn connect_files(
+        &mut self,
+        view: &Entity<CommanderView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let held = window.focused(cx);
+        view.update(cx, |v, cx| v.login_open(window, cx));
+        self.keep_sheet(true, held, window, cx);
     }
 
     /// Bulk open's files-only sessions: each gets a tab that waits for its own Connect.

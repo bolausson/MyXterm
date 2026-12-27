@@ -473,3 +473,42 @@ fn a_drop_opens_the_card(cx: &mut TestAppContext) {
     assert!(o.has_card());
     assert_eq!(o.wanted.get(), 1);
 }
+
+/// A quick command or a line of "Send text" goes into the pane while the file is on its way. That is
+/// typing, too: the path must not land behind it, in whatever runs there now.
+#[gpui::test]
+fn a_quick_command_meanwhile_counts_as_typed(cx: &mut TestAppContext) {
+    let mut o = open(cx, "/home/ops");
+    o.paste_file("a.txt");
+    o.engine(Event::TermFolder(Probe::Here("/srv".into())));
+    o.keys("enter");
+    assert_eq!(o.uploads().len(), 1);
+    o.term
+        .update(o.cx, |t, cx| assert!(t.type_text("mysql shop\r", cx)));
+    settle(o.cx);
+    o.done(1000, "/srv/a.txt");
+    assert_eq!(
+        (o.wire.text().as_str(), o.offer().map(|(_, w)| w)),
+        ("mysql shop\r", Some(Why::Typed)),
+        "(what the session got, why the path is only offered)"
+    );
+}
+
+/// "Copy path" and "Close" on the card with the mouse: the user types on in the terminal.
+#[gpui::test]
+fn copy_path_gives_the_keyboard_back(cx: &mut TestAppContext) {
+    let mut o = open(cx, "/home/ops");
+    o.paste_file("a.txt");
+    o.engine(Event::TermFolder(Probe::Elsewhere("ssh".into())));
+    o.engine(Event::TempFolder(None));
+    o.keys("enter");
+    o.done(1000, "/home/ops/a.txt");
+    assert_eq!(o.offer().map(|(_, w)| w), Some(Why::Elsewhere));
+    let copy = o.cx.debug_bounds("pu-copy").expect("copy button").center();
+    o.cx.simulate_click(copy, gpui::Modifiers::none());
+    settle(o.cx);
+    assert!(!o.has_card());
+    o.cx.simulate_input("k");
+    settle(o.cx);
+    assert_eq!(o.wire.text(), "k", "typed after Copy path");
+}

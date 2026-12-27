@@ -267,6 +267,7 @@ fn search_child(cx: &mut TestAppContext) {
         "the search is over"
     );
     // Enter without the arrows: the first result.
+    crate::held_key::HeldKeys::hands_off(cx);
     type_in("tab width", cx);
     let first = ws.read_with(cx, |ws, _| ws.settings_results("tab width")[0].id);
     cx.simulate_keystrokes("enter");

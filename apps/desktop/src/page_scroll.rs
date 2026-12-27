@@ -26,6 +26,9 @@ const INSET: f32 = 2.0;
 /// The strip at the right edge that takes presses and drags (wider than the thumb, easy to hit).
 const HIT: f32 = 14.0;
 const MIN_THUMB: f32 = 24.0;
+/// How far from the edge the thumb reaches while pointed at.
+#[cfg(test)]
+pub(crate) const REACH: f32 = INSET + WIDTH_HOVER;
 
 /// A page's scroll position and its bar.
 #[derive(Clone, Default)]
@@ -78,6 +81,23 @@ struct Frame {
 impl PageScroll {
     pub fn new() -> PageScroll {
         PageScroll::default()
+    }
+
+    /// Scrolls by a page or by a line, for the keyboard.
+    pub fn step(&self, down: bool, page: bool) {
+        let h = &self.handle;
+        let step = if page {
+            (h.bounds().size.height - px(24.0)).max(px(24.0))
+        } else {
+            px(24.0)
+        };
+        let offset = h.offset();
+        let y = if down {
+            offset.y - step
+        } else {
+            offset.y + step
+        };
+        h.set_offset(gpui::point(offset.x, y.clamp(-h.max_offset().y, px(0.0))));
     }
 
     /// `page`: the page's scroll container (an id, `size_full`, `overflow_y_scroll`). Returns it with its scroll
@@ -324,6 +344,12 @@ pub fn tracked_rows(
 ) -> Barred {
     let handle = handle.0.borrow().base_handle.clone();
     tracked(id, outer, &handle, list)
+}
+
+/// Whether a press at `at` is one on the bar of what `handle` scrolls.
+pub fn bar_at(handle: &ScrollHandle, at: gpui::Point<Pixels>) -> bool {
+    let b = handle.bounds();
+    handle.max_offset().y >= px(1.0) && b.contains(&at) && at.x >= b.right() - px(HIT)
 }
 
 /// Free room at the right of rows that have buttons there, so the bar's strip never covers one.

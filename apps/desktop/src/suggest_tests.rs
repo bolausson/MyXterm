@@ -424,8 +424,8 @@ fn off_means_nothing_happens(cx: &mut TestAppContext) {
     s.sent();
     s.key("right");
     assert_eq!(s.sent(), "\x1b[C");
-    assert!(!terminal_key_context(true, true, false, false).contains(FLAG));
-    assert!(terminal_key_context(true, true, false, true).contains(FLAG));
+    assert!(!terminal_key_context(true, true, false, false, None).contains(FLAG));
+    assert!(terminal_key_context(true, true, false, true, None).contains(FLAG));
 }
 
 /// Whatever the paste guard would stop for is never offered, so taking a suggestion types it and nothing else.
@@ -474,4 +474,61 @@ fn one_key_costs_far_less_than_a_millisecond(cx: &mut TestAppContext) {
     println!("lookup and screen check: {spent:?}");
     let limit = if cfg!(debug_assertions) { 20 } else { 1 };
     assert!(spent < std::time::Duration::from_millis(limit), "{spent:?}");
+}
+
+/// A quick command goes to another host. The same line typed by hand ends the suggestions of this host
+/// (`commands_stay_on_their_host`).
+#[gpui::test]
+fn a_quick_command_leaves_the_host_too(cx: &mut TestAppContext) {
+    let mut s = Shell::new(cx, Mode::Typing, &["reboot --force"]);
+    s.types("reb");
+    assert_eq!(s.grey().as_deref(), Some("oot --force"), "on this host");
+    s.key("ctrl-c");
+    s.says(&format!("^C\r\n{PROMPT}"));
+    // One that stays here changes nothing.
+    s.term
+        .update(s.cx, |t, cx| assert!(t.type_text("uptime\r", cx)));
+    s.says(&format!("uptime\r\n\x1b]133;C\x07up 3 days\r\n{PROMPT}"));
+    s.types("reb");
+    assert_eq!(s.grey().as_deref(), Some("oot --force"), "after uptime");
+    s.key("ctrl-c");
+    s.says(&format!("^C\r\n{PROMPT}"));
+    // The button "web1".
+    s.term
+        .update(s.cx, |t, cx| assert!(t.type_text("ssh web1\r", cx)));
+    s.says(&format!("ssh web1\r\n\x1b]133;C\x07Welcome\r\n{PROMPT}"));
+    s.types("reb");
+    let there = s.grey();
+    s.key("ctrl-c");
+    s.says(&format!("^C\r\n{PROMPT}"));
+    s.runs("web1-only");
+    let recorded: Vec<(String, bool)> = s.cx.update(|_, cx| {
+        let h = cx.global::<crate::cmd_history::History>();
+        h.entries()
+            .iter()
+            .filter(|e| e.text == "web1-only")
+            .map(|e| (e.text.clone(), e.here.as_deref() == Some(HOST)))
+            .collect()
+    });
+    assert_eq!(
+        (there, recorded),
+        (None, vec![("web1-only".to_string(), false)]),
+        "(offered on web1, what was typed on web1 counts as the first host's)"
+    );
+}
+
+/// A quick command of several lines, none of which leaves the host. Typed by hand or pasted they change nothing here. (The
+/// shell marks its prompts, but doesn't say which host it is on.)
+#[gpui::test]
+fn a_quick_command_of_several_lines_stays_on_its_host(cx: &mut TestAppContext) {
+    let mut s = Shell::new(cx, Mode::Typing, &["reboot --force"]);
+    s.term
+        .update(s.cx, |t, cx| assert!(t.type_text("cd /srv\rls\r", cx)));
+    for line in ["cd /srv", "ls"] {
+        s.says(&format!(
+            "{line}\r\n\x1b]133;C\x07out\r\n\x1b]133;D;0\x07{PROMPT}"
+        ));
+    }
+    s.types("reb");
+    assert_eq!(s.grey().as_deref(), Some("oot --force"));
 }

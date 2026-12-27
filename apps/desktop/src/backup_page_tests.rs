@@ -87,13 +87,14 @@ fn the_contents_are_said_in_words() {
     let c = Contents {
         sessions: Some(12),
         tunnels: Some(1),
+        quick_commands: Some(2),
         workspaces: Some(0),
         settings: true,
         ..Contents::default()
     };
     assert_eq!(
         contents_text(&c),
-        "12 sessions, 1 tunnel, 0 workspaces, settings"
+        "12 sessions, 1 tunnel, 2 quick commands, 0 workspaces, settings"
     );
 }
 

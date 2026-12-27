@@ -4,8 +4,12 @@ Hosts > Import. MobaXterm, PuTTY, SecureCRT, Xshell, WindTerm and CSV tables hav
 program choose **Other programs…** and pick its file or folder: MyXterm tells by the content which program wrote it.
 
 Nothing is saved before you have seen the summary and pressed Import. Importing the same file again adds nothing twice.
-Passwords and private keys are never read from these files; the summary says how many passwords were there. Programs,
-start commands, proxies and port forwardings of a file are not taken over; the summary names them.
+Passwords and private keys are never read from the files in this table; the summary says how many passwords were there.
+Programs, start commands, proxies and port forwardings of a file are not taken over; the summary names them.
+
+Saved passwords can come from MobaXterm and Xshell, in a step of its own, with that program's master password. From Xshell
+SSH keys, port forwardings (for this computer only), icons and quick commands can come along, too; choose its `Sessions`
+folder for that, not a single session.
 
 | Program | Where the file is | What comes over | What doesn't |
 |---|---|---|---|

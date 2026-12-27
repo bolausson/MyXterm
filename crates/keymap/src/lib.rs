@@ -197,7 +197,7 @@ pub enum Refused {
 
 /// Keys that forms, the file lists and the remote desktops take themselves, not through the table of commands. An app
 /// shortcut runs before them, so one on such a key would switch off what the screen beside it says the key does.
-const OWN_MAC: [&str; 15] = [
+const OWN_MAC: [&str; 16] = [
     "cmd-enter",
     "shift-cmd-enter",
     "cmd-;",
@@ -213,12 +213,14 @@ const OWN_MAC: [&str; 15] = [
     "cmd-x",
     "cmd-up",
     "cmd-down",
+    "shift-cmd-f7",
 ];
-const OWN_OTHER: [&str; 4] = [
+const OWN_OTHER: [&str; 5] = [
     "ctrl-enter",
     "ctrl-shift-enter",
     "ctrl-shift-space",
     "ctrl-shift-.",
+    "ctrl-shift-f7",
 ];
 
 /// Whether the app may take `c` on macOS (`mac`) or on Windows and Linux.

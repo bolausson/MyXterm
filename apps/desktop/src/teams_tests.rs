@@ -203,7 +203,7 @@ fn new_child(cx: &mut TestAppContext) {
     assert_eq!(tabs(&ws, cx), Vec::<String>::new());
     // BUG-276: it is one of the sheets that keep the keyboard, so no tab changes behind it.
     ws.update_in(cx, |ws, window, cx| {
-        assert!(ws.asks_in(window));
+        assert!(ws.asks_in(window, cx));
         ws.refocus_active(window, cx);
         let ask = ws.teams.ask.as_ref().expect("open");
         assert!(ask.sheet.focus_handle(cx).contains_focused(window, cx));

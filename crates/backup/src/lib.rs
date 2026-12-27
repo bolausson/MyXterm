@@ -1,5 +1,6 @@
-//! Backups of what the user set up (APP-104, SESS-007): sessions, folders, tunnels, settings, workspaces, snippets and
-//! environment labels.
+//! Backups of what the user set up (APP-104, SESS-007): sessions, folders, tunnels, settings, workspaces, snippets,
+//! quick commands and environment labels. The pictures of the user's own icons are not in it: a session keeps the number
+//! of its icon.
 //!
 //! A [`Snapshot`] is one JSON file holding the listed settings files as text, each with its SHA-256. The same format is
 //! the automatic history (`history/` in the profile) and the file a user exports, so either can be restored anywhere.
@@ -38,6 +39,8 @@ pub const FILES: [&str; 7] = [
     "keys.toml",
     "environments.toml",
 ];
+/// In a backup as well, but in a field of its own ([`Snapshot::quick_commands`]).
+const QUICK_COMMANDS: &str = "quick_commands.toml";
 const FORMAT: &str = "myxterm-backup";
 const VERSION: u32 = 1;
 /// Largest backup file read: 10,000 sessions are about 5 MB.
@@ -118,6 +121,10 @@ pub struct Snapshot {
     pub app: String,
     pub reason: Reason,
     files: Vec<File>,
+    /// Not among `files`: a MyXterm that has no quick commands refuses a backup with a file it doesn't know. It passes
+    /// over this field and restores the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quick_commands: Option<File>,
 }
 
 /// What a snapshot holds, for a list. `None`: that file isn't in it, and a restore leaves the present one.
@@ -126,6 +133,8 @@ pub struct Contents {
     pub sessions: Option<usize>,
     pub tunnels: Option<usize>,
     pub snippets: Option<usize>,
+    /// Of all sets.
+    pub quick_commands: Option<usize>,
     /// With templates.
     pub workspaces: Option<usize>,
     pub labels: Option<usize>,
@@ -145,22 +154,25 @@ impl Snapshot {
     /// The files in `profile` now. A file that isn't there is left out; one that is damaged or can't be read is an
     /// error, since a backup without it would look complete.
     pub fn take(profile: &Path, app: &str, reason: Reason, now: u64) -> Result<Snapshot, Error> {
-        let mut files = Vec::new();
-        for name in FILES {
+        let read = |name: &str| -> Result<Option<File>, Error> {
             let path = profile.join(name);
             let Some(bytes) = store::read(&path).map_err(|e| io(&path, e))? else {
-                continue;
+                return Ok(None);
             };
             let text = String::from_utf8(bytes)
                 .map_err(|_| Error::Io(format!("{} is not text", path.display())))?;
             if text.parse::<toml::Table>().is_err() {
                 return Err(Error::Io(format!("{} is damaged", path.display())));
             }
-            files.push(File {
+            Ok(Some(File {
                 name: name.into(),
                 sha256: hex(text.as_bytes()),
                 text,
-            });
+            }))
+        };
+        let mut files = Vec::new();
+        for name in FILES {
+            files.extend(read(name)?);
         }
         Ok(Snapshot {
             format: FORMAT.into(),
@@ -169,6 +181,7 @@ impl Snapshot {
             app: app.chars().take(40).collect(),
             reason,
             files,
+            quick_commands: read(QUICK_COMMANDS)?,
         })
     }
 
@@ -190,13 +203,22 @@ impl Snapshot {
         }
         let s: Snapshot =
             serde_json::from_slice(bytes).map_err(|_| bad("its contents are damaged"))?;
-        if s.files.is_empty() {
+        if s.is_empty() {
             return Err(bad("it holds no settings"));
         }
+        let foreign = || bad("it holds a file that doesn't belong in a backup");
         for (i, f) in s.files.iter().enumerate() {
             if !FILES.contains(&f.name.as_str()) || s.files[..i].iter().any(|g| g.name == f.name) {
-                return Err(bad("it holds a file that doesn't belong in a backup"));
+                return Err(foreign());
             }
+        }
+        if s.quick_commands
+            .as_ref()
+            .is_some_and(|f| f.name != QUICK_COMMANDS)
+        {
+            return Err(foreign());
+        }
+        for f in s.all() {
             if hex(f.text.as_bytes()) != f.sha256 {
                 return Err(Error::Invalid(format!("{} in it is damaged", f.name)));
             }
@@ -241,18 +263,19 @@ impl Snapshot {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
+        self.all().next().is_none()
+    }
+
+    fn all(&self) -> impl Iterator<Item = &File> {
+        self.files.iter().chain(&self.quick_commands)
     }
 
     fn same_files(&self, other: &Snapshot) -> bool {
-        self.files == other.files
+        self.all().eq(other.all())
     }
 
     pub fn text(&self, name: &str) -> Option<&str> {
-        self.files
-            .iter()
-            .find(|f| f.name == name)
-            .map(|f| f.text.as_str())
+        self.all().find(|f| f.name == name).map(|f| f.text.as_str())
     }
 
     pub fn contents(&self) -> Contents {
@@ -261,10 +284,17 @@ impl Snapshot {
             let of = |l: &&str| t.get(*l).and_then(|v| v.as_array()).map_or(0, Vec::len);
             Some(lists.iter().map(of).sum())
         };
+        let in_sets = || {
+            let t = self.text(QUICK_COMMANDS)?.parse::<toml::Table>().ok()?;
+            let sets = t.get("set").and_then(|v| v.as_array());
+            let of = |s: &toml::Value| s.get("command").and_then(|v| v.as_array()).map(Vec::len);
+            Some(sets.into_iter().flatten().filter_map(of).sum())
+        };
         Contents {
             sessions: count("sessions.toml", &["session"]),
             tunnels: count("tunnels.toml", &["tunnel"]),
             snippets: count("snippets.toml", &["snippet"]),
+            quick_commands: in_sets(),
             workspaces: count("workspaces.toml", &["workspace", "template"]),
             labels: count("environments.toml", &["label"]),
             settings: self.text("settings.toml").is_some(),
@@ -565,7 +595,7 @@ impl History {
         if self.snapshot(Reason::BeforeRestore, now).is_err() {
             self.set_aside(now)?;
         }
-        for f in &s.files {
+        for f in s.all() {
             let p = self.profile.join(&f.name);
             let text = if f.name == "settings.toml" {
                 keep_settings(&f.text, &p)
@@ -582,7 +612,7 @@ impl History {
     fn set_aside(&self, now: u64) -> Result<(), Error> {
         let dir = self.dir().join(format!("before-restore-{now}"));
         store::ensure_private_dir(&dir).map_err(|e| io(&dir, e))?;
-        for name in FILES {
+        for name in FILES.into_iter().chain([QUICK_COMMANDS]) {
             let from = self.profile.join(name);
             match std::fs::copy(&from, dir.join(name)) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(&from, e)),

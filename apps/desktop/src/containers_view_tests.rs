@@ -373,6 +373,7 @@ fn stop_child(cx: &mut TestAppContext) {
     assert_eq!(at(cx), Some(At::Cancel));
     assert_eq!(host.asked(), [""; 0]);
     cx.simulate_keystrokes("escape");
+    crate::held_key::HeldKeys::hands_off(cx);
     *host.renamed.lock().unwrap() = None;
 
     // Closed while it runs: the result is said in the window.
@@ -475,6 +476,7 @@ fn detached_child(cx: &mut TestAppContext) {
         Some(win)
     );
     assert!(cx.debug_bounds("containers").is_some(), "drawn there");
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(panel(&ws, cx).is_none());
@@ -611,4 +613,204 @@ fn agents_do_not_know_container_tabs() {
     ] {
         assert!(!src.contains(".container") && !src.contains("myxterm_containers"));
     }
+}
+
+/// The panel asks for the container's name (PROD), and another tab comes to the front by key. An open
+/// box keeps the keyboard (`Workspace::open_box`): the name and its Enter must not go to the session behind it.
+#[test]
+fn what_is_typed_over_the_panel_reaches_no_session() {
+    in_profile(&format!("{CHILD}typed_over_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn typed_over_child(cx: &mut TestAppContext) {
+    cx.update(crate::bindings);
+    cx.update(crate::text_input::bind_keys);
+    let (ws, cx) = open(cx, 0);
+    let mut got = Vec::new();
+    for asks in [false, true] {
+        let other = ws.update_in(cx, |ws, window, cx| {
+            let key = live_tab_in(
+                ws,
+                if asks { "db-2" } else { "db-1" },
+                Some("prod"),
+                None,
+                cx,
+            );
+            let i = ws.tab_index(key).expect("tab");
+            ws.activate(i, window, cx);
+            match &ws.tabs[i] {
+                Tab::Terminal(t) => t.pane().view.clone(),
+                _ => panic!("a terminal"),
+            }
+        });
+        cx.run_until_parked();
+        let _host = start(&ws, Some("prod"), cx);
+        if asks {
+            click("containers-stop", cx);
+            assert!(
+                panel(&ws, cx)
+                    .expect("open")
+                    .read_with(cx, |p, _| p.question.is_some())
+            );
+        }
+        // The tab before it comes to the front.
+        cx.simulate_keystrokes(if crate::platform::IS_MAC {
+            "cmd-shift-["
+        } else {
+            "ctrl-shift-tab"
+        });
+        cx.run_until_parked();
+        let open = panel(&ws, cx).is_some();
+        cx.simulate_input("nginx");
+        if asks {
+            // (In the list Enter opens a shell in the container.)
+            cx.simulate_keystrokes("enter");
+        }
+        cx.run_until_parked();
+        let sent = other.read_with(cx, |v, _| {
+            String::from_utf8_lossy(v.written_for_test()).into_owned()
+        });
+        got.push((asks, open, sent));
+        ws.update_in(cx, |ws, window, cx| {
+            ws.close_containers(window, cx);
+        });
+        crate::held_key::HeldKeys::hands_off(cx);
+        cx.run_until_parked();
+    }
+    assert!(
+        got.iter().all(|(_, open, sent)| !open || sent.is_empty()),
+        "(it asks for the name, the panel is still open, what the PROD session behind it got): {got:?}"
+    );
+}
+
+/// The question before a text goes to a PROD session names where it goes. A tab in a container is
+/// "host › container" everywhere; here too, not the host.
+#[test]
+fn the_question_before_sending_names_the_container() {
+    in_profile(&format!("{CHILD}named_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn named_child(cx: &mut TestAppContext) {
+    use super::super::quick_bar::Payload;
+    use myxterm_sessions::quick::To;
+    let (ws, cx) = open(cx, 0);
+    ws.update_in(cx, |ws, window, cx| {
+        let key = live_tab_in(ws, "web-1", Some("prod"), Some(nginx(What::Shell)), cx);
+        let i = ws.tab_index(key).expect("tab");
+        ws.activate(i, window, cx);
+        assert_eq!(ws.tab_title(&ws.tabs[i], cx), "web-1 \u{203a} nginx");
+        ws.send_to(
+            Payload::Line("rm -r /cache".into()),
+            To::Current,
+            window,
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    let lines = ws.read_with(cx, |ws, _| {
+        ws.tree.confirm.as_ref().expect("it asks").lines.clone()
+    });
+    assert!(lines[1].contains("nginx"), "{lines:?}");
+}
+
+/// The panel is closed by a click into the other half of a split tab: that one has the keyboard then.
+#[test]
+fn a_click_into_another_group_closes_the_panel_and_types_there() {
+    in_profile(&format!("{CHILD}other_group_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn other_group_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 0);
+    cx.simulate_resize(gpui::size(px(1800.0), px(900.0)));
+    let _host = start(&ws, Some("prod"), cx);
+    // "db-1" beside it, in a tab group of its own.
+    let (a, b) = ws.update_in(cx, |ws, window, cx| {
+        ws.close_containers(window, cx);
+        let a = ws.active_in(window);
+        let key = live_tab_in(ws, "db-1", Some("prod"), None, cx);
+        let b = ws.tab_index(key).expect("tab");
+        let view = |ws: &Workspace, i: usize| match &ws.tabs[i] {
+            Tab::Terminal(t) => t.pane().view.clone(),
+            _ => panic!("a terminal"),
+        };
+        let (a, b_view) = (view(ws, a), view(ws, b));
+        ws.tab_to_new_group(b, crate::tab_groups::Side::Right, window, cx);
+        ws.focus_group(0, window, cx);
+        (a, b_view)
+    });
+    cx.run_until_parked();
+    let sent = |v: &Entity<TerminalView>, cx: &mut VisualTestContext| {
+        v.read_with(cx, |v, _| {
+            String::from_utf8_lossy(v.written_for_test()).into_owned()
+        })
+    };
+    // The middle of the second group's terminal. The same click without the panel, first.
+    let there = cx.debug_bounds("tab-group-1").expect("the second group");
+    let there = there.center() + gpui::point(px(0.0), px(300.0));
+    cx.simulate_click(there, Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_input("x");
+    cx.run_until_parked();
+    assert_eq!(
+        (sent(&a, cx), sent(&b, cx)),
+        (String::new(), "x".to_string()),
+        "no panel"
+    );
+    crate::held_key::HeldKeys::hands_off(cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.focus_group(0, window, cx);
+        ws.open_containers(window, cx);
+    });
+    cx.run_until_parked();
+    assert!(panel(&ws, cx).is_some());
+    cx.simulate_click(there, Modifiers::none());
+    cx.run_until_parked();
+    assert!(panel(&ws, cx).is_none(), "closed by the click");
+    crate::held_key::HeldKeys::hands_off(cx);
+    cx.simulate_input("ls");
+    cx.run_until_parked();
+    assert_eq!(
+        (sent(&a, cx), sent(&b, cx)),
+        (String::new(), "xls".to_string()),
+        "(the host of the panel, the clicked one)"
+    );
+}
+
+#[test]
+fn a_click_into_another_pane_closes_the_panel_and_types_there() {
+    in_profile(&format!("{CHILD}other_pane_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by a_click_into_another_pane_closes_the_panel_and_types_there"]
+fn other_pane_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 0);
+    cx.simulate_resize(gpui::size(px(1800.0), px(900.0)));
+    start(&ws, Some("prod"), cx);
+    let other = ws.update_in(cx, |ws, window, cx| {
+        let pane = super::super::admin_ui_tests::local_pane(ws, false, window, cx);
+        let other = pane.view.clone();
+        let i = ws.tabs.len() - 1;
+        let Some(Tab::Terminal(t)) = ws.tabs.get_mut(i) else {
+            panic!("a terminal tab")
+        };
+        t.panes.push(pane);
+        t.layout = Layout::Columns;
+        cx.notify();
+        other
+    });
+    cx.run_until_parked();
+    let b = other.read_with(cx, |v, _| v.test_bounds());
+    let b = b.expect("laid out");
+    let at = gpui::point(b.right() - px(60.0), b.center().y);
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+    assert!(panel(&ws, cx).is_none(), "closed by the click");
+    assert!(cx.update(|window, app| other.focus_handle(app).is_focused(window)));
 }

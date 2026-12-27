@@ -104,6 +104,11 @@ impl LineBuffer {
         self.unsure = true;
     }
 
+    /// Nothing was typed on this line, or only spaces.
+    pub fn is_blank(&self) -> bool {
+        !self.unsure && self.text.trim().is_empty()
+    }
+
     fn push(&mut self, ch: char, at: &mut impl FnMut() -> Option<CellPoint>) {
         if self.unsure {
             return;
@@ -135,6 +140,13 @@ impl LineBuffer {
             _ => None,
         }
     }
+}
+
+/// Whether `line` leaves a shell or a device, whatever status it passes on (`exit 3`).
+pub fn leaves(line: &str) -> bool {
+    let word = line.split_whitespace().next().unwrap_or_default();
+    let words = ["exit", "logout", "logoff", "quit", "q", "bye"];
+    words.iter().any(|w| word.eq_ignore_ascii_case(w))
 }
 
 /// The record decision for a finished line against the text before the cursor at Enter. `Some(command)` to record.
@@ -272,7 +284,11 @@ pub(crate) fn filter_label() -> &'static str {
 
 /// The sheet ended: the workspace puts the keyboard back and shows `note`, if any.
 pub enum SheetEvent {
-    Closed { note: Option<String> },
+    /// `sent`: the terminal that got a command.
+    Closed {
+        note: Option<String>,
+        sent: Option<WeakEntity<TerminalView>>,
+    },
 }
 
 /// The Command history sheet (opened from the command box or View > Command history).
@@ -351,7 +367,7 @@ impl HistorySheet {
     }
 
     fn close(&mut self, note: Option<String>, cx: &mut Context<Self>) {
-        cx.emit(SheetEvent::Closed { note });
+        cx.emit(SheetEvent::Closed { note, sent: None });
     }
 
     /// Puts the selected command into the target pane through its paste path, without Enter.
@@ -373,7 +389,8 @@ impl HistorySheet {
                         source = e.label
                     )
                 });
-                self.close(note, cx);
+                let sent = Some(self.target.clone());
+                cx.emit(SheetEvent::Closed { note, sent });
             }
             Err(why) => {
                 self.note = Some(why.to_string());

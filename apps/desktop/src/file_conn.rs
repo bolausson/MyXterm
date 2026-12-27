@@ -905,6 +905,9 @@ pub(crate) struct FileConn {
     pub test_uploads: Option<Vec<TestUpload>>,
     #[cfg(test)]
     pub test_previews: std::cell::RefCell<Vec<(String, u64)>>,
+    /// Answers to questions about files that exist already (UI tests).
+    #[cfg(test)]
+    pub test_answers: Vec<ConflictChoice>,
 }
 
 impl EventEmitter<ConnEvent> for FileConn {}
@@ -988,6 +991,8 @@ impl FileConn {
             test_uploads: None,
             #[cfg(test)]
             test_previews: Default::default(),
+            #[cfg(test)]
+            test_answers: Vec::new(),
         }
     }
 
@@ -1031,6 +1036,7 @@ impl FileConn {
             test_uploads: Some(Vec::new()),
             #[cfg(test)]
             test_previews: Default::default(),
+            test_answers: Vec::new(),
         }
     }
 
@@ -1743,6 +1749,8 @@ impl FileConn {
 
     /// Answers the conflict card for `id`. On PROD "apply to all" never extends an Overwrite to other files (B3).
     pub(crate) fn resolve(&mut self, id: u64, choice: ConflictChoice, cx: &mut Context<Self>) {
+        #[cfg(test)]
+        self.test_answers.push(choice);
         let all =
             self.transfers.apply_all && !(self.is_prod() && choice == ConflictChoice::Overwrite);
         if let Some(f) = &self.client {
@@ -1821,11 +1829,41 @@ impl FileConn {
         }
     }
 
+    /// An interrupted download is in the list whose Retry goes on from what it had.
+    pub(crate) fn keeps_downloads(&self) -> bool {
+        self.transfers.history.iter().any(|f| match &f.again {
+            Some(Again::Download(remote, _, dir, _)) => self.kept.received(remote, dir).is_some(),
+            _ => false,
+        })
+    }
+
     pub(crate) fn clear_history(&mut self, cx: &mut Context<Self>) {
         self.transfers.history.clear();
         // Their Retry went with the list; one that is running keeps its own part.
         self.kept.clear();
         cx.notify();
+    }
+
+    /// Tests: a download that was interrupted, with `received` bytes that its Retry goes on with.
+    #[cfg(test)]
+    pub(crate) fn interrupted_for_test(&mut self, received: u64) {
+        let dir = std::env::temp_dir();
+        let m = &mut self.transfers;
+        m.started(
+            vec![(1, "image.iso".into(), received * 2)],
+            false,
+            Mode::Copy,
+            "/tmp".into(),
+        );
+        let again = Again::Download(
+            "/srv/image.iso".into(),
+            received * 2,
+            dir.clone(),
+            ExistingFolder::Merge,
+        );
+        m.remember(1, again);
+        m.connection_lost("the connection stalled", false);
+        self.kept.pretend("/srv/image.iso", &dir, received);
     }
 
     /// The app ends: parts of interrupted downloads don't stay in the user's folders.

@@ -56,6 +56,68 @@ fn a_restore_brings_every_file_back_and_can_be_undone() {
 }
 
 #[test]
+fn quick_commands_come_along() {
+    let (d, h) = profile();
+    let quick = "version = 1\n[[set]]\nname = \"a\"\n[[set.command]]\nname = \"x\"\ntext = \"ls\"\n\
+                 [[set]]\nname = \"b\"\n[[set.command]]\nname = \"y\"\ntext = \"df\"\n[[set.command]]\nname = \"z\"\ntext = \"\"\n";
+    put(&d, "quick_commands.toml", quick);
+    let path = h.snapshot(Reason::Automatic, T0).unwrap().expect("made");
+    let s = Snapshot::read(&path).unwrap();
+    assert_eq!(s.contents().quick_commands, Some(3));
+    put(&d, "quick_commands.toml", "version = 1\n");
+    h.stage(&s).unwrap();
+    h.apply_staged(T0 + 60).unwrap().expect("restored");
+    assert_eq!(get(&d, "quick_commands.toml"), quick);
+    // Another change is another backup.
+    put(&d, "quick_commands.toml", "version = 1\n# new\n");
+    assert!(h.snapshot(Reason::Automatic, T0 + 90).unwrap().is_some());
+    assert!(h.snapshot(Reason::Automatic, T0 + 120).unwrap().is_none());
+}
+
+/// MyXterm without quick commands knows these fields and these files, and refuses any other file.
+#[test]
+fn a_version_without_quick_commands_restores_the_rest() {
+    #[derive(Deserialize)]
+    struct Before {
+        version: u32,
+        files: Vec<File>,
+    }
+    let (d, h) = profile();
+    put(&d, "quick_commands.toml", "version = 1\n");
+    let path = h.snapshot(Reason::Manual, T0).unwrap().expect("made");
+    let bytes = std::fs::read(path).unwrap();
+    let b: Before = serde_json::from_slice(&bytes).unwrap();
+    let names: Vec<_> = b.files.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(
+        (b.version, &names[..]),
+        (1, &["sessions.toml", "settings.toml"][..])
+    );
+    assert!(names.iter().all(|n| FILES.contains(n)));
+
+    // Its own backups have no such field: restoring one leaves the quick commands alone.
+    let mut old: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert!(
+        old.as_object_mut()
+            .unwrap()
+            .remove("quick_commands")
+            .is_some()
+    );
+    let old = Snapshot::parse(&serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(old.contents().quick_commands, None);
+    h.stage(&old).unwrap();
+    h.apply_staged(T0 + 60).unwrap().expect("restored");
+    assert_eq!(get(&d, "quick_commands.toml"), "version = 1\n");
+
+    // The field is no way in for another file.
+    let bytes = String::from_utf8(bytes).unwrap();
+    let foreign = bytes.replace("quick_commands.toml", "credentials.toml");
+    assert!(matches!(
+        Snapshot::parse(foreign.as_bytes()),
+        Err(Error::Invalid(_))
+    ));
+}
+
+#[test]
 fn only_the_listed_files_are_copied() {
     let (d, h) = profile();
     for f in [

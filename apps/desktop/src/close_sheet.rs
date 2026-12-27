@@ -227,6 +227,10 @@ pub(crate) struct Sharing {
     pub transfers: usize,
     /// File operations in flight (delete, move, permissions …): they stop part-way.
     pub operations: usize,
+    /// Some of these run on a PROD host ([`Workspace::closing_work`] only).
+    ///
+    /// [`Workspace::closing_work`]: crate::workspace::Workspace
+    pub prod: bool,
     /// Running tunnels (only quitting stops them: they never stop with a tab; BUG-064).
     pub tunnels: usize,
     /// AI agent requests waiting for a decision (MCP-001 step 3e): quitting withdraws them.
@@ -234,6 +238,8 @@ pub(crate) struct Sharing {
     /// AI agent commands connecting or running: quitting disconnects them, and the command may keep running on the
     /// host (review 3e S10; design 6.2).
     pub agents_running: usize,
+    /// Passwords of an import are being put in the secret store: the rest would have to be imported again.
+    pub passwords: bool,
 }
 
 impl Sharing {
@@ -245,6 +251,7 @@ impl Sharing {
             && self.tunnels == 0
             && self.agents_waiting == 0
             && self.agents_running == 0
+            && !self.passwords
     }
 
     /// "the Files panel, Commander “x” and 2 transfers in progress": what stops, in one phrase.
@@ -306,6 +313,9 @@ impl Sharing {
                 one = "{n} AI agent command running (disconnected; it may keep running on the host)",
                 other = "{n} AI agent commands running (disconnected; they may keep running on the host)"
             ));
+        }
+        if self.passwords {
+            parts.push(tr!(safety, "storing the imported passwords").to_owned());
         }
         and_list(parts)
     }
@@ -451,26 +461,50 @@ pub(crate) fn also(mut s: Sheet, work: &Sharing) -> Sheet {
             sentences(&s.tail, &also)
         };
     }
+    s.prod |= work.prod;
     s
 }
 
 /// The Quit confirmation: [`sheet_with_runs`] plus what else quitting stops, the running tunnels, transfers and file
 /// operations (BUG-064: they stopped without a question when nothing else was live). `work` alone makes Quit ask.
 pub(crate) fn quit_sheet(live: &[LivePane], runs: usize, work: &Sharing) -> Sheet {
-    let stops = work.phrase();
     if live.is_empty() && runs == 0 {
-        return Sheet {
-            title: tr!(safety, "Quit MyXterm?").to_owned(),
-            body: tr!(safety, "Quitting stops {stops}.", stops = stops),
-            hosts: Vec::new(),
-            more: 0,
-            tail: String::new(),
-            prod: false,
-            admin: 0,
-            original: None,
-        };
+        let body = tr!(safety, "Quitting stops {stops}.", stops = work.phrase());
+        return plain(tr!(safety, "Quit MyXterm?").to_owned(), body, work);
     }
     also(sheet_with_runs(&Scope::Quit, live, runs), work)
+}
+
+/// The question before closing `scope`: what is live in it (`live`, `runs`), and what its Files still do (`work`).
+pub(crate) fn sheet_with_work(
+    scope: &Scope,
+    live: &[LivePane],
+    runs: usize,
+    work: &Sharing,
+) -> Sheet {
+    if live.is_empty() && runs == 0 {
+        let body = tr!(safety, "Closing stops {stops}.", stops = work.phrase());
+        return plain(title_of(Verb::Close, scope), body, work);
+    }
+    also(sheet_with_runs(scope, live, runs), work)
+}
+
+/// A sheet that names no hosts. The question stays open when the last of `work` has ended meanwhile.
+fn plain(title: String, body: String, work: &Sharing) -> Sheet {
+    Sheet {
+        title,
+        body: if work.is_empty() {
+            tr!(safety, "Nothing is running there any more.").to_owned()
+        } else {
+            body
+        },
+        hosts: Vec::new(),
+        more: 0,
+        tail: String::new(),
+        prod: work.prod,
+        admin: 0,
+        original: None,
+    }
 }
 
 /// Builds the confirmation for closing `scope`, which holds the live panes `live` (at least one; a close with
@@ -677,6 +711,21 @@ mod tests {
             env: None,
             admin: false,
         }
+    }
+
+    #[test]
+    fn quitting_while_passwords_are_stored_asks() {
+        let work = Sharing {
+            passwords: true,
+            ..Sharing::default()
+        };
+        assert!(!work.is_empty());
+        let s = quit_sheet(&[], 0, &work);
+        assert!(
+            s.body.contains("storing the imported passwords"),
+            "{}",
+            s.body
+        );
     }
 
     /// Nobody else names the parts an upload left on a server: the question before the tab goes does, and how many more.
@@ -952,6 +1001,31 @@ mod tests {
         assert!(disconnect_asks(&two, &none));
     }
 
+    /// The work of the Files is named beside what is live, and PROD shows on the sheet.
+    #[test]
+    fn running_transfers_are_named_in_every_question() {
+        let work = Sharing {
+            transfers: 1,
+            prod: true,
+            ..Sharing::default()
+        };
+        let live = [ssh("db", "pg@db", None, None)];
+        let alone = sheet_with_work(&Scope::Tab("db".into()), &[], 0, &work);
+        assert!(alone.body.contains("1 transfer in progress"), "{alone:?}");
+        for s in [
+            sheet_with_work(&Scope::Tabs(2), &live, 0, &work),
+            quit_sheet(&live, 0, &work),
+        ] {
+            assert!(s.tail.contains("1 transfer in progress"), "{s:?}");
+            assert!(s.prod, "{s:?}");
+        }
+        assert!(alone.prod);
+        let none = Sharing::default();
+        let s = sheet_with_work(&Scope::Tabs(2), &live, 0, &none);
+        assert!(!s.prod && !s.tail.contains("transfer"));
+        assert!(!quit_sheet(&[], 0, &none).body.contains("stops"));
+    }
+
     #[test]
     fn disconnect_sheet_names_hosts_and_exactly_what_stops() {
         let sharing = Sharing {
@@ -962,6 +1036,8 @@ mod tests {
             tunnels: 0,
             agents_waiting: 0,
             agents_running: 0,
+            prod: false,
+            passwords: false,
         };
         let s = disconnect_sheet("db", &[ssh("db", "pg@db", None, Some("prod"))], &sharing);
         assert_eq!(s.title, "Disconnect \u{201c}db\u{201d} (PROD)?");

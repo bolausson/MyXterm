@@ -31,6 +31,7 @@ use crate::files_panel::{
 use crate::terminal_view::TerminalView;
 use crate::text_input::InputEvent;
 use crate::theme::{self, c, color, size};
+use crate::transfers_pane::{self, Pane, Place};
 use crate::workspace::{env_plate, keycap, plate};
 #[path = "ftp_card.rs"]
 mod login_card;
@@ -564,6 +565,8 @@ pub(crate) struct CommanderView {
     rename_size: u64,
     rename_armed: Option<String>,
     queue_keys: queue::QueueKeys,
+    /// The queue: its height, its handle.
+    pane: Pane,
     notice: Option<String>,
     /// Requests for local delete counts (their answers arrive from a background thread).
     local_count: u64,
@@ -696,6 +699,7 @@ impl CommanderView {
             rename_size: 0,
             rename_armed: None,
             queue_keys: queue::QueueKeys::new(cx),
+            pane: Pane::new(Place::Commander),
             notice: None,
             local_count: 0,
             width: Rc::new(Cell::new(1000.0)),
@@ -831,7 +835,8 @@ impl CommanderView {
             return 0;
         }
         let c = self.fc.read(cx);
-        c.transfers.active.len() + c.ops_in_flight()
+        // An upload that waits for "replace it in place?" is not among the active ones.
+        c.transfers.active.len() + c.in_place.len() + c.ops_in_flight()
     }
 
     /// Files whose unfinished upload left something on the server, a few by name, and how many. Nothing but this tab knows
@@ -2083,7 +2088,6 @@ impl CommanderView {
         }
     }
 
-    /// Keeps the conflict card's keyboard state in step with the shared queue's oldest question.
     /// Keeps the conflict card's keyboard state in step with the shared queue's oldest question. Like the Files dock,
     /// a new question takes the keyboard only if the Commander already has it (never from the terminal or another
     /// tab), with the safe default (Skip; nothing on PROD), and the active panel never changes.
@@ -3175,7 +3179,7 @@ impl CommanderView {
                     .pt(px(2.0))
                     .track_focus(&p.focus)
                     // Tab is a key of the list here (switch panel), not "next control" (main.rs bindings).
-                    .key_context("FilesList")
+                    .key_context("FilesList CommanderList")
                     .on_key_down(cx.listener(move |v, ev: &KeyDownEvent, window, cx| {
                         v.list_key(side, ev, window, cx)
                     }))
@@ -3769,22 +3773,9 @@ impl CommanderView {
             return None;
         }
         let ready = self.fc.read(cx).takes_transfers();
+        let extra = server_rows.len();
         let mut rows = server_rows;
         let links = queue_links(&self.fc, tm, ready);
-        if !links.is_empty() {
-            rows.push((
-                None,
-                div()
-                    .h(px(22.0))
-                    .px(px(10.0))
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .gap(px(6.0))
-                    .children(links)
-                    .into_any_element(),
-            ));
-        }
         for t in &tm.active {
             let id = t.id;
             let frac = if t.total > 0 {
@@ -3962,31 +3953,36 @@ impl CommanderView {
             && let Some(at) = &self.queue_keys.at
             && let Some(i) = rows.iter().position(|(k, _)| k.as_ref() == Some(at))
         {
-            self.queue_keys.scroll.scroll_to_item(i);
+            self.pane.scroll.scroll_to_item(i);
         }
-        Some(
-            crate::page_scroll::tracked(
-                "cmd-queue-bar",
-                div().w_full().flex_none().flex().flex_col(),
-                &self.queue_keys.scroll,
-                div()
-                    .id("cmd-queue")
-                    .debug_selector(|| "cmd-queue".into())
-                    .track_focus(&self.queue_keys.focus)
-                    .track_scroll(&self.queue_keys.scroll)
-                    .on_key_down(cx.listener(Self::queue_key))
-                    .flex_none()
-                    .max_h(px(140.0))
-                    .overflow_y_scroll()
-                    .pr(px(crate::page_scroll::ROOM))
-                    .border_t_1()
-                    .border_color(c(color::SEPARATOR))
-                    .bg(c(color::SURFACE))
-                    .py(px(2.0))
-                    .children(rows.into_iter().map(|(_, row)| row)),
-            )
-            .into_any_element(),
-        )
+        let list = move |cx: &mut Context<Self>| {
+            div()
+                .id("cmd-queue")
+                .debug_selector(|| "cmd-queue".into())
+                .track_focus(&self.queue_keys.focus)
+                .track_scroll(&self.pane.scroll)
+                .on_key_down(cx.listener(Self::queue_key))
+                .overflow_y_scroll()
+                .pr(px(crate::page_scroll::ROOM))
+                .pb(px(2.0))
+                .children(rows.into_iter().map(|(_, row)| row))
+        };
+        Some(transfers_pane::frame(self, tm, extra, links, list, cx))
+    }
+
+    /// Whether the queue is drawn.
+    pub(crate) fn has_transfers(&self, cx: &App) -> bool {
+        let fc = self.fc.read(cx);
+        let left = fc.login().is_some_and(|l| !l.leftovers().all().is_empty());
+        left || !fc.transfers.is_empty() || !fc.renames().is_empty()
+    }
+
+    /// Whether a press at `at` is on a scroll bar or on the queue's handle: it takes no keyboard.
+    pub(crate) fn quiet_at(&self, at: gpui::Point<gpui::Pixels>, cx: &App) -> bool {
+        [Side::Local, Side::Remote]
+            .iter()
+            .any(|side| self.panel(*side).list.bar_at(at))
+            || (self.has_transfers(cx) && self.pane.quiet_at(at, cx))
     }
 
     /// The function bar: every F-key action as a button with its keycaps (the mouse and discoverability route).
@@ -4173,6 +4169,39 @@ impl CommanderView {
     }
 }
 
+#[cfg(test)]
+impl CommanderView {
+    pub(crate) fn enter_queue_for_test(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.enter_queue(window, cx)
+    }
+
+    pub(crate) fn queue_has_keyboard_for_test(&self, window: &Window) -> bool {
+        self.queue_keys.focus.is_focused(window)
+    }
+
+    pub(crate) fn list_has_keyboard_for_test(&self, window: &Window, cx: &App) -> bool {
+        self.side_focus(self.active, cx).is_focused(window)
+    }
+}
+
+impl transfers_pane::Host for CommanderView {
+    fn pane(&self) -> &Pane {
+        &self.pane
+    }
+
+    fn pane_mut(&mut self) -> &mut Pane {
+        &mut self.pane
+    }
+
+    fn keyboard_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.side_focus(self.active, cx), cx);
+    }
+}
+
 impl Render for CommanderView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tm = self.fc.read(cx).transfers.clone();
@@ -4180,6 +4209,7 @@ impl Render for CommanderView {
         self.sync_place(window, cx);
         self.sync_login(window, cx);
         self.sync_queue(window, cx);
+        transfers_pane::sync(self, window, cx);
         let width = self.width.get();
         let narrow = width < NARROW_W;
         #[cfg(test)]
@@ -4198,7 +4228,17 @@ impl Render for CommanderView {
         } else {
             None
         };
-        let mut panels = div().flex_1().min_h_0().flex();
+        let mut panels = div()
+            .relative()
+            .flex_1()
+            .when(self.has_transfers(cx) && !self.pane.folded(cx), |d| {
+                d.flex_basis(px(Place::Commander.files()))
+            })
+            .min_h_0()
+            // In a low window their lines don't lie over the handle below.
+            .overflow_hidden()
+            .flex()
+            .child(self.pane.measure_files());
         if narrow {
             panels = panels.child(self.panel_view(self.active, panel_w, window, cx));
         } else {
@@ -4257,7 +4297,12 @@ impl Render for CommanderView {
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
                         .child(icon("info", 14.0, color::WARN))
-                        .child(div().flex_1().min_w_0().child(n))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(crate::select_text::select_text("notice", 0, n)),
+                        )
                         .child(
                             div()
                                 .id("cmd-notice-close")
@@ -4591,5 +4636,205 @@ mod tests {
         assert!(!c.ready(), "too big: nothing can be pressed");
         let local = card(OpKind::Delete, local_ep("/tmp/x"), None);
         assert!(op_text(&local).note.contains("permanent"));
+    }
+}
+
+/// The cards of the real Commander, by keyboard, with the app's own key bindings.
+#[cfg(test)]
+mod card_ui_tests {
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+    use myxterm_files::ConflictChoice;
+
+    /// The window around it, with another control that Tab can reach.
+    struct Host(Entity<CommanderView>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            crate::held_key::guard(div())
+                .size_full()
+                .flex()
+                .flex_col()
+                .key_context("Workspace")
+                .on_action(|_: &crate::FocusNextControl, window, cx| window.focus_next(cx))
+                .on_action(|_: &crate::FocusPrevControl, window, cx| window.focus_prev(cx))
+                .child(div().flex_1().min_h_0().child(self.0.clone()))
+                .child(crate::workspace::focusable_flat(div().id("next-control")))
+        }
+    }
+
+    #[test]
+    fn tab_moves_between_the_buttons_of_a_card() {
+        crate::workspace::hosts_ui_tests::in_profile("commander::card_ui_tests::tab_in_a_card");
+    }
+
+    /// Tab outside a text field is the action `FocusNextControl`, not a key press: a card that only listened to the key
+    /// lost the keyboard to the next control of the window.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by tab_moves_between_the_buttons_of_a_card"]
+    fn tab_in_a_card(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let (host, cx) = cx.add_window_view(|_, cx| {
+            let fc = cx.new(|_| {
+                let root = PathBuf::from("unused");
+                FileConn::for_test("ops@files.example", None, Conn::Ready, root)
+            });
+            let source = WeakEntity::new_invalid();
+            Host(cx.new(|cx| CommanderView::new(fc, source, "files".into(), cx)))
+        });
+        cx.run_until_parked();
+        let v = host.read_with(cx, |h, _| h.0.clone());
+        let steps = |steps: &[(&str, Option<usize>)], cx: &mut VisualTestContext| {
+            for (key, want) in steps {
+                cx.simulate_keystrokes(key);
+                let (at, focus) = v.read_with(cx, |v, _| {
+                    let at = match v.card {
+                        Some(_) => v.keys.selected,
+                        None => v.conflict_keys.1.selected,
+                    };
+                    (at, v.card_focus.clone())
+                });
+                assert_eq!(at, *want, "{key}");
+                assert!(cx.update(|window, _| focus.is_focused(window)), "{key}");
+            }
+        };
+        // Delete a file on PROD: Cancel, Delete.
+        v.update(cx, |v, _| v.environment = Some("prod".into()));
+        v.update_in(cx, |v, window, cx| {
+            let from = v.endpoint(Side::Remote, "/srv".into(), cx);
+            let card = OpCard {
+                kind: OpKind::Delete,
+                items: vec![FileEntry {
+                    name: "app.conf".into(),
+                    is_dir: false,
+                    is_symlink: false,
+                    size: 4,
+                    mtime: None,
+                    permissions: None,
+                }],
+                from,
+                to: None,
+                count: None,
+            };
+            v.show_card(card, window, cx)
+        });
+        cx.run_until_parked();
+        steps(
+            &[
+                ("tab", Some(0)),
+                ("tab", Some(1)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(1)),
+                ("shift-tab", Some(0)),
+                ("right", Some(1)),
+            ],
+            cx,
+        );
+        // Enter presses that button. On PROD the first press arms it, and Tab takes that back.
+        let armed = |cx: &mut VisualTestContext| v.read_with(cx, |v, _| v.keys.armed);
+        cx.simulate_keystrokes("enter");
+        assert_eq!(armed(cx), Some(CardAction::Delete));
+        cx.simulate_keystrokes("tab");
+        assert_eq!(armed(cx), None);
+        // The window gives the keyboard back to this tab, as after a look at another one.
+        cx.update(|window, cx| {
+            window.blur(cx);
+            let to = v.read(cx).focus_handle(cx);
+            window.focus(&to, cx);
+        });
+        steps(&[("tab", Some(1))], cx);
+        cx.simulate_keystrokes("escape");
+        assert!(v.read_with(cx, |v, _| v.card.is_none()));
+
+        // A question that comes up by itself takes the keyboard from the list: Skip, Keep both, Newer only, Overwrite.
+        // What was typed for the list at that moment answers nothing.
+        v.update(cx, |v, _| v.environment = None);
+        let fc = v.read_with(cx, |v, _| v.fc.clone());
+        let ask = |ids: std::ops::RangeInclusive<u64>, cx: &mut VisualTestContext| {
+            fc.update(cx, |c, cx| {
+                c.transfers.conflicts.extend(ids.map(|id| ConflictCard {
+                    id,
+                    name: "app.conf".into(),
+                    upload: true,
+                    target: "/srv/app.conf".into(),
+                    local: (1, None),
+                    remote: (2, None),
+                    folder: None,
+                }));
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        let answers =
+            |cx: &mut VisualTestContext| fc.update(cx, |c, _| std::mem::take(&mut c.test_answers));
+        let wait = |ms: u64, cx: &mut VisualTestContext| {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(ms))
+        };
+        ask(1..=1, cx);
+        for key in [
+            "shift-tab",
+            "enter",
+            "up",
+            "escape",
+            "left",
+            "left",
+            "enter",
+        ] {
+            steps(&[(key, Some(0))], cx);
+            assert_eq!(answers(cx), [], "{key}");
+            wait(300, cx);
+        }
+        wait(500, cx);
+        steps(
+            &[
+                ("tab", Some(1)),
+                ("tab", Some(2)),
+                ("tab", Some(3)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(3)),
+            ],
+            cx,
+        );
+        // It has the keyboard again after a look at another tab, too. The rest of a key that is held presses nothing.
+        cx.update(|window, cx| {
+            window.blur(cx);
+            let to = v.read(cx).focus_handle(cx);
+            window.focus(&to, cx);
+        });
+        steps(&[("left", Some(2))], cx);
+        for key in ["enter", "space"] {
+            cx.simulate_event(KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(key).expect("a key"),
+                is_held: true,
+                prefer_character_input: false,
+            });
+            assert_eq!(answers(cx), [], "{key}");
+        }
+        cx.simulate_keystrokes("enter");
+        assert_eq!(answers(cx), [ConflictChoice::NewerOnly]);
+        // Several files exist already: the same keys give each of them the same answer, however fast they come.
+        ask(2..=5, cx);
+        wait(500, cx);
+        for _ in 0..4 {
+            for key in ["left", "left", "enter"] {
+                cx.simulate_keystrokes(key);
+                wait(100, cx);
+            }
+        }
+        assert_eq!(answers(cx), [ConflictChoice::NewerOnly; 4]);
+        // A moment later the next one comes up by itself again, also in the place of one that has gone.
+        wait(500, cx);
+        ask(6..=7, cx);
+        cx.simulate_keystrokes("shift-tab enter");
+        assert_eq!(answers(cx), []);
+        wait(500, cx);
+        fc.update(cx, |c, cx| {
+            c.transfers.conflicts.remove(0);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("shift-tab enter");
+        assert_eq!(answers(cx), []);
     }
 }

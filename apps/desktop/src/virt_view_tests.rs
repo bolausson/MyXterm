@@ -82,6 +82,7 @@ fn press(id: &'static str, cx: &mut VisualTestContext) {
 
 fn keys(k: &str, cx: &mut VisualTestContext) {
     cx.simulate_keystrokes(k);
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.run_until_parked();
 }
 
@@ -414,7 +415,7 @@ fn form_child(cx: &mut TestAppContext) {
     assert!(own("other.example.test").is_err(), "for this host only");
     // BUG-281: a token is no login. No list of passwords has it, and a session that names it gets nothing, not even for
     // the same host.
-    assert_eq!(crate::credentials_view::labels(), []);
+    assert_eq!(crate::credentials_view::login_labels(&[]), []);
     let passwords = crate::credentials_view::open_store().expect("read");
     assert!(passwords.get(&s.credential).is_none());
     for host in [HOST, "other.example.test"] {

@@ -60,7 +60,7 @@ pub(crate) struct ReviewSheet {
     shown_at: Option<std::time::Instant>,
     /// The list changed under the human's eyes: say so above the list.
     pub(crate) changed: bool,
-    focus: FocusHandle,
+    pub(crate) focus: FocusHandle,
     /// The chord is down since its last press: only a fresh press allows (the card's rule).
     chord_down: bool,
     /// The one redraw when Allow arms.
@@ -1433,6 +1433,7 @@ mod ui_tests {
         let note = cx.debug_bounds("agent-note").expect("note field");
         cx.simulate_click(note.center(), Modifiers::none());
         cx.run_until_parked();
+        crate::held_key::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes(CHORD);
         cx.run_until_parked();
         assert_eq!(decisions(&fake).len(), 1, "not from the note");
@@ -1478,6 +1479,9 @@ mod ui_tests {
             cx.run_until_parked();
         };
         let let_go = |cx: &mut VisualTestContext| {
+            cx.simulate_event(gpui::KeyUpEvent {
+                keystroke: chord.clone(),
+            });
             cx.simulate_event(gpui::ModifiersChangedEvent {
                 modifiers: Modifiers::none(),
                 capslock: gpui::Capslock::default(),

@@ -26,6 +26,7 @@ use crate::file_list::{
 use crate::files_menu::{Facts, FileAct, FileRow, MenuFor};
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme::{self, c, color, size};
+use crate::transfers_pane::{self, Pane, Place};
 use crate::workspace::{keycap, plate};
 use gpui::{
     AnyView, App, ClipboardItem, Context, DragMoveEvent, Entity, ExternalPaths, FocusHandle,
@@ -48,7 +49,7 @@ pub(crate) mod as_root;
 
 const HEADER_H: f32 = 36.0;
 const BAR_H: f32 = 28.0;
-const FOOTER_H: f32 = 24.0;
+pub(crate) const FOOTER_H: f32 = 24.0;
 /// The dock's default width until the first layout measures it.
 const DEFAULT_W: f32 = 340.0;
 
@@ -254,6 +255,8 @@ pub struct FilesPanel {
     /// "Discard" on the notice about edited copies left from last time was pressed once.
     leftovers_armed: bool,
     width: Rc<Cell<f32>>,
+    /// The transfers under the list: their height, their handle.
+    pane: Pane,
     /// Dragging entries out of the window (SFTP-108): the platform side, the current gesture (from its start until
     /// the next one), the notice after a release outside, and the OS drags still answering the OS.
     drag_backend: Rc<dyn DragOutBackend>,
@@ -278,6 +281,54 @@ pub struct FilesPanel {
     #[cfg(test)]
     renders: u64,
     _subs: Vec<Subscription>,
+}
+
+#[cfg(test)]
+impl FilesPanel {
+    pub(crate) fn list_scroll_for_test(&self) -> gpui::ScrollHandle {
+        self.list.scroll.0.borrow().base_handle.clone()
+    }
+
+    pub(crate) fn marked_for_test(&self) -> Vec<String> {
+        self.list.marked.iter().cloned().collect()
+    }
+
+    /// Whether the keyboard is in the list, or in the card of a question.
+    pub(crate) fn keyboard_for_test(&self, window: &Window) -> (bool, bool) {
+        let list = self.list_focus.is_focused(window);
+        (list, self.nav.focus.is_focused(window))
+    }
+
+    pub(crate) fn renders_for_test(&self) -> u64 {
+        self.renders
+    }
+
+    /// These files in a folder of the server, the keyboard in the list.
+    pub(crate) fn list_for_test(
+        &mut self,
+        names: &[&str],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = |n: &&str| myxterm_files::FileEntry {
+            name: n.to_string(),
+            is_dir: false,
+            is_symlink: false,
+            size: 10,
+            mtime: Some(1_700_000_000),
+            permissions: Some(0o100644),
+        };
+        self.list
+            .set_listing("/srv".into(), names.iter().map(file).collect(), None);
+        window.focus(&self.list_focus, cx);
+        cx.notify();
+    }
+
+    /// Whether Delete is armed on the question before a delete; `None`: it isn't open.
+    pub(crate) fn delete_armed_for_test(&self) -> Option<bool> {
+        let armed = self.nav.armed == Some(CardAction::Delete);
+        self.confirm_delete.as_ref().map(|_| armed)
+    }
 }
 
 /// The notice after a drag was released outside the window and nothing was saved (M1): why, and the drag-start
@@ -499,23 +550,37 @@ pub(crate) fn nav_key(key: &str, shift: bool) -> NavKey {
     }
 }
 
+/// Where the keyboard is while a card is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeysAt {
+    /// In the terminal or somewhere else in the window.
+    Elsewhere,
+    /// On the Files list: Tab and Esc are for the card, all other keys for the list.
+    List,
+    Card,
+}
+
 /// The key hint under a card. The keys work only while the keyboard is on the card or the Files list (a card never
 /// takes it from the terminal), so otherwise the hint says how to get them (S8.05).
-pub(crate) fn card_hint_text(prod: bool, keys_here: bool) -> &'static str {
-    match (keys_here, prod) {
-        (false, _) => {
+pub(crate) fn card_hint_text(prod: bool, keys: KeysAt) -> &'static str {
+    match (keys, prod) {
+        (KeysAt::Elsewhere, _) => {
             tr!(
                 safety,
                 "Click the card (or the file list) to answer from the keyboard; Esc is the safe choice."
             )
         }
-        (true, true) => {
+        (KeysAt::List, _) => tr!(
+            safety,
+            "Tab goes to the buttons of this card; Esc is the safe choice."
+        ),
+        (KeysAt::Card, true) => {
             tr!(
                 safety,
                 "Tab to choose, Enter or Space to press; destructive buttons need a second press on PROD. Esc is the safe choice."
             )
         }
-        (true, false) => {
+        (KeysAt::Card, false) => {
             tr!(
                 safety,
                 "Tab or arrows to choose, Enter or Space to press, Esc is the safe choice."
@@ -566,9 +631,8 @@ struct CardNav {
     /// Move focus into the card at the next render, but only if the panel already has it (never steal focus).
     want_focus: bool,
     came_up: crate::held_key::CameUp,
-    /// At the last render the keyboard was on the card or the Files list, so Esc / Enter reach the card (its key
-    /// hint says so only then; otherwise it says to click the card).
-    keys_here: bool,
+    /// Where the keyboard was at the last render: the key hint says what works from there.
+    keys: KeysAt,
 }
 
 /// The permissions dialog: the bits as checkboxes plus an octal field, kept in sync.
@@ -828,7 +892,7 @@ impl FilesPanel {
                 focus: cx.focus_handle(),
                 want_focus: false,
                 came_up: Default::default(),
-                keys_here: false,
+                keys: KeysAt::Elsewhere,
             },
             had_list_focus: false,
             leftovers_armed: false,
@@ -837,6 +901,7 @@ impl FilesPanel {
             root_card: false,
             root_focus: None,
             width: Rc::new(Cell::new(DEFAULT_W)),
+            pane: Pane::new(Place::Dock),
             drag_backend: crate::drag_out::platform_backend(),
             drag: None,
             drag_notice: None,
@@ -1703,7 +1768,9 @@ impl FilesPanel {
         {
             return Some(CardId::EditAsk(t.key, AskKind::of(&q.kind, self.is_root())));
         }
-        if let Some(c) = fc.transfers.conflicts.first() {
+        // Folded away it is a line of the title row, and takes no key that nobody sees arrive.
+        let seen = !self.pane.folded(cx);
+        if let Some(c) = fc.transfers.conflicts.first().filter(|_| seen) {
             return Some(CardId::Conflict(c.id));
         }
         edits
@@ -1765,8 +1832,13 @@ impl FilesPanel {
                 window.focus(&self.nav.focus, cx);
             }
         }
-        self.nav.keys_here = self.nav.id.is_some()
-            && (self.nav.focus.is_focused(window) || self.list_focus.is_focused(window));
+        self.nav.keys = if self.nav.focus.is_focused(window) {
+            KeysAt::Card
+        } else if self.list_focus.is_focused(window) {
+            KeysAt::List
+        } else {
+            KeysAt::Elsewhere
+        };
     }
 
     fn card_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -2572,6 +2644,8 @@ impl FilesPanel {
             .is_some()
             .then(|| (self.list.selected, self.list.marked.clone()));
         match combo(&ev.keystroke).as_str() {
+            // One press starts one download.
+            k if k == keys::OPEN && crate::held_key::HeldKeys::repeats(cx) => {}
             k if k == keys::PARENT => self.go_up(cx),
             // Enter on a selection of several downloads them, but only while the cursor is on one of them; otherwise
             // it opens the cursor's row as always (M4).
@@ -3409,7 +3483,12 @@ impl FilesPanel {
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(icon("status-error", 14.0, color::WARN))
-                .child(div().flex_1().min_w_0().child(text))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(crate::select_text::select_text("notice", 0, text)),
+                )
                 .child(
                     div()
                         .id("notice-close")
@@ -3590,6 +3669,7 @@ impl FilesPanel {
         };
         div()
             .id(("card-button", index))
+            .debug_selector(move || format!("card-button-{index}"))
             .h(px(24.0))
             .px(px(10.0))
             .flex_none()
@@ -3662,14 +3742,19 @@ impl FilesPanel {
             .when(self.is_prod(), |d| {
                 d.child(plate("PROD".into(), color::PROD, true))
             })
-            .child(div().flex_1().min_w_0().child(text))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(crate::select_text::select_text("card", 0, text)),
+            )
     }
 
     fn card_hint(&self) -> gpui::Div {
         div()
             .text_size(px(11.0))
             .text_color(c(color::TEXT_TERTIARY))
-            .child(card_hint_text(self.is_prod(), self.nav.keys_here))
+            .child(card_hint_text(self.is_prod(), self.nav.keys))
     }
 
     fn delete_row(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
@@ -4148,13 +4233,12 @@ impl FilesPanel {
                     .text_size(px(size::UI_TEXT))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(c(color::TEXT))
-                    .child(title),
+                    .child(crate::select_text::select_text("state", 0, title)),
             );
-        for (line, mono) in lines {
+        for (i, (line, mono)) in lines.into_iter().enumerate() {
             d = d.child(
                 div()
                     .max_w_full()
-                    .text_center()
                     .text_color(c(if mono {
                         color::TEXT_TERTIARY
                     } else {
@@ -4163,7 +4247,7 @@ impl FilesPanel {
                     .when(mono, |d| {
                         d.font_family(theme::MONO_FONT).text_size(px(11.0))
                     })
-                    .child(line),
+                    .child(crate::select_text::select_text("state", 1 + i, line)),
             );
         }
         d
@@ -4895,16 +4979,24 @@ impl FilesPanel {
         Some(d)
     }
 
-    fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+    fn transfers(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         // A snapshot of the shared queue (bounded: queue cap, history cap), so listeners can borrow `cx`.
         let tm = self.fc.read(cx).transfers.clone();
         if tm.is_empty() {
+            self.pane.absent();
             return None;
         }
         let ready = self.fc.read(cx).takes_transfers();
         let mut list = div().flex().flex_col();
         if let Some(card) = self.conflict_card(&tm, cx) {
-            list = list.child(card);
+            list = list.child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .child(self.pane.measure_question(cx))
+                    .child(card),
+            );
         }
         for t in &tm.active {
             let id = t.id;
@@ -5079,60 +5171,65 @@ impl FilesPanel {
                     .child(tr!("{n} older ones not shown", n = n)),
             );
         }
-        let active = tm.active.len();
-        Some(
+        let mut links = queue_links(&self.fc, &tm, ready);
+        if !tm.history.is_empty() {
+            links.push(
+                div()
+                    .id("transfers-clear")
+                    .px(px(6.0))
+                    .rounded(px(size::R_SM))
+                    .cursor_pointer()
+                    .font_weight(FontWeight::NORMAL)
+                    .text_size(px(11.0))
+                    .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
+                    .on_click(cx.listener(|p, _, _, cx| {
+                        p.fc.update(cx, |c, cx| c.clear_history(cx));
+                    }))
+                    .child(tr!(ctx = "transfers header", "Clear"))
+                    .into_any_element(),
+            );
+        }
+        let rows = move |_: &mut Context<Self>| {
             div()
-                .flex_none()
-                .flex()
-                .flex_col()
-                .border_t_1()
-                .border_color(c(color::SEPARATOR))
-                .bg(c(color::SURFACE))
-                .child(
-                    div()
-                        .h(px(FOOTER_H))
-                        .px(px(10.0))
-                        .flex()
-                        .items_center()
-                        .gap(px(6.0))
-                        .text_size(px(10.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(c(color::TEXT_TERTIARY))
-                        .child(tr!(ctx = "transfers header", "TRANSFERS"))
-                        .when(active > 0 && !tm.paused, |d| {
-                            d.child(tr!("{n} ACTIVE", n = active))
-                        })
-                        .child(div().flex_1())
-                        .children(queue_links(&self.fc, &tm, ready))
-                        .when(!tm.history.is_empty(), |d| {
-                            d.child(
-                                div()
-                                    .id("transfers-clear")
-                                    .px(px(6.0))
-                                    .rounded(px(size::R_SM))
-                                    .cursor_pointer()
-                                    .font_weight(FontWeight::NORMAL)
-                                    .text_size(px(11.0))
-                                    .hover(|s| s.bg(c(color::HOVER)).text_color(c(color::TEXT)))
-                                    .on_click(cx.listener(|p, _, _, cx| {
-                                        p.fc.update(cx, |c, cx| c.clear_history(cx));
-                                    }))
-                                    .child(tr!(ctx = "transfers header", "Clear")),
-                            )
-                        }),
-                )
-                .child(crate::page_scroll::block(
-                    "transfers-list-bar",
-                    div().w_full().min_h_0().flex().flex_col(),
-                    div()
-                        .id("transfers-list")
-                        .max_h(px(150.0))
-                        .overflow_y_scroll()
-                        .pr(px(crate::page_scroll::ROOM))
-                        .pb(px(4.0))
-                        .child(list),
-                )),
-        )
+                .id("transfers-list")
+                .debug_selector(|| "transfers-list".into())
+                .track_scroll(&self.pane.scroll)
+                .overflow_y_scroll()
+                .pr(px(crate::page_scroll::ROOM))
+                .pb(px(4.0))
+                .child(list)
+        };
+        Some(transfers_pane::frame(self, &tm, 0, links, rows, cx))
+    }
+
+    /// Whether the transfers are drawn.
+    pub(crate) fn has_transfers(&self, cx: &App) -> bool {
+        !self.fc.read(cx).transfers.is_empty()
+    }
+
+    /// Whether a press at `at` is on a scroll bar or on the transfers' handle: it takes no keyboard.
+    pub(crate) fn quiet_at(&self, at: gpui::Point<gpui::Pixels>, cx: &App) -> bool {
+        if let Some(root) = self.root_shown()
+            && root.read(cx).quiet_at(at, cx)
+        {
+            return true;
+        }
+        (self.root_shown().is_none() && self.list.bar_at(at))
+            || (self.has_transfers(cx) && self.pane.quiet_at(at, cx))
+    }
+}
+
+impl transfers_pane::Host for FilesPanel {
+    fn pane(&self) -> &Pane {
+        &self.pane
+    }
+
+    fn pane_mut(&mut self) -> &mut Pane {
+        &mut self.pane
+    }
+
+    fn keyboard_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.list_focus, cx);
     }
 }
 
@@ -5813,16 +5910,26 @@ impl Render for FilesPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.take_root_focus(window, cx);
         self.sync_card(window, cx);
+        transfers_pane::sync(self, window, cx);
         if let Some(root) = self.root_shown() {
             // What this panel still does and asks stays in sight, below the other one's frame.
             return div()
                 .size_full()
                 .flex()
                 .flex_col()
+                .relative()
                 .bg(c(color::SURFACE))
                 .font_family(theme::UI_FONT)
                 .text_size(px(size::UI_TEXT))
-                .child(div().flex_1().min_h_0().child(root))
+                .child(self.pane.measure_view(cx))
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .child(self.pane.measure_files())
+                        .child(root),
+                )
                 .children(self.transfers(cx))
                 .children(self.edits_strip(cx))
                 .into_any_element();
@@ -5861,6 +5968,7 @@ impl Render for FilesPanel {
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::drag_released))
             .font_family(theme::UI_FONT)
             .text_size(px(size::UI_TEXT))
+            .child(self.pane.measure_view(cx))
             // Measures the dock once per layout change (no per-frame work when the width is stable).
             .child(
                 div().absolute().top_0().left_0().size_full().child(
@@ -5909,9 +6017,16 @@ impl Render for FilesPanel {
                 div()
                     .id("files-list-area")
                     .flex_1()
-                    // Room for the parent folder's row before the toolbar gets its second one.
-                    .flex_basis(px(crate::file_list::ROW_H + 2.0))
+                    // Room for the parent folder's row before the toolbar gets its second one, and for some more before
+                    // the transfers get theirs.
+                    .flex_basis(px(if self.has_transfers(cx) && !self.pane.folded(cx) {
+                        Place::Dock.files()
+                    } else {
+                        crate::file_list::ROW_H + 2.0
+                    }))
                     .min_h_0()
+                    .relative()
+                    .child(self.pane.measure_files())
                     // Nothing in the list area ever paints over the footer below it (BUG-161).
                     .overflow_hidden()
                     .flex()
@@ -6425,11 +6540,19 @@ mod tests {
     #[test]
     fn the_card_hint_says_where_the_keys_work() {
         for prod in [false, true] {
-            assert!(card_hint_text(prod, true).contains("Esc is the safe choice"));
-            let away = card_hint_text(prod, false);
+            for keys in [KeysAt::Card, KeysAt::List] {
+                assert!(card_hint_text(prod, keys).contains("Esc is the safe choice"));
+            }
+            // Enter and the arrows are the list's own there.
+            let list = card_hint_text(prod, KeysAt::List);
+            assert!(
+                !list.contains("Enter") && !list.contains("arrows"),
+                "{list}"
+            );
+            let away = card_hint_text(prod, KeysAt::Elsewhere);
             assert!(away.starts_with("Click the card"), "{away}");
         }
-        assert!(card_hint_text(true, true).contains("second press on PROD"));
+        assert!(card_hint_text(true, KeysAt::Card).contains("second press on PROD"));
     }
 }
 
@@ -6523,8 +6646,13 @@ mod edit_ui_tests {
                 .on_action(|_: &crate::FocusPrevControl, _, _| {})
                 .size_full()
                 .flex()
+                // As in the window: outside text fields and lists Tab goes to its next control.
+                .key_context("Workspace")
+                .on_action(|_: &crate::FocusNextControl, window, cx| window.focus_next(cx))
+                .on_action(|_: &crate::FocusPrevControl, window, cx| window.focus_prev(cx))
                 .track_focus(&self.focus)
                 .child(self.panel.clone())
+                .child(crate::workspace::focusable_flat(div().id("next-control")))
         }
     }
 
@@ -6832,6 +6960,27 @@ mod edit_ui_tests {
             })
         });
         o.cx.run_until_parked();
+    }
+
+    /// Held a moment too long, the keys that download a file start one download (held_key.rs).
+    #[gpui::test]
+    fn a_long_press_starts_one_download(cx: &mut TestAppContext) {
+        use crate::held_key::HeldKeys;
+        cx.update(HeldKeys::watch);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        let dir = o.dir.clone();
+        o.fc.update(o.cx, |c, _| c.download_dir = Some(dir));
+        // Past "..".
+        o.cx.simulate_keystrokes("down down");
+        for (i, key) in ["enter", keys::OPEN].into_iter().enumerate() {
+            for _ in 0..4 {
+                o.cx.simulate_keystrokes(key);
+            }
+            HeldKeys::hands_off(o.cx);
+            let started = o.fc.read_with(o.cx, |c, _| c.test_downloads.len());
+            assert_eq!(started, i + 1, "{key}");
+        }
     }
 
     /// XFER-106: what an upload left when its connection was lost is offered for deletion, which asks as always.
@@ -7343,6 +7492,256 @@ mod edit_ui_tests {
         run(o, &on, FileAct::Rename);
         let renaming = (o.panel).read_with(o.cx, |p, _| p.rename.as_ref().map(|r| r.0.clone()));
         assert_eq!(renaming.as_deref(), Some("c"));
+    }
+
+    /// Presses the keys one by one; the button that each of them selects. The card keeps the keyboard.
+    fn steps(o: &mut Open, steps: &[(&str, Option<usize>)]) {
+        for (key, want) in steps {
+            o.cx.simulate_keystrokes(key);
+            let (at, focus) = o
+                .panel
+                .read_with(o.cx, |p, _| (p.nav.selected, p.nav.focus.clone()));
+            assert_eq!(at, *want, "{key}");
+            assert!(o.cx.update(|window, _| focus.is_focused(window)), "{key}");
+        }
+    }
+
+    /// Tab outside a text field is the action `FocusNextControl`, not a key press: a card that only listened to the key
+    /// lost the keyboard to the next control of the window.
+    #[gpui::test]
+    fn tab_moves_between_the_buttons_of_a_card(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, true);
+        listed(o, &[("a", false)]);
+        o.cx.simulate_keystrokes(keys::SELECT_ALL);
+        o.cx.simulate_keystrokes(keys::DELETE);
+        assert!(matches!(top(o), Some(CardId::Delete(_))));
+        steps(
+            o,
+            &[
+                ("tab", Some(0)),
+                ("tab", Some(1)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(1)),
+                ("shift-tab", Some(0)),
+                ("right", Some(1)),
+            ],
+        );
+        // Enter presses that button. On PROD the first press arms it, and Tab takes that back.
+        let armed = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.nav.armed);
+        o.cx.simulate_keystrokes("enter");
+        assert_eq!(armed(o), Some(CardAction::Delete));
+        o.cx.simulate_keystrokes("tab");
+        assert_eq!(armed(o), None);
+        o.cx.simulate_keystrokes("escape");
+        assert_eq!(top(o), None);
+        // The one about permissions.
+        let panel = o.panel.clone();
+        o.cx.update(|window, cx| {
+            panel.update(cx, |p, cx| {
+                p.confirm_chmod = Some(ChmodConfirm {
+                    name: "a".into(),
+                    old: 0o644,
+                    new: 0o600,
+                });
+                window.focus(&p.nav.focus, cx);
+                cx.notify();
+            })
+        });
+        o.cx.run_until_parked();
+        assert_eq!(top(o), Some(CardId::Chmod));
+        steps(o, &[("tab", Some(0)), ("tab", Some(1)), ("tab", Some(0))]);
+    }
+
+    /// Questions about files that exist already, in a running transfer: Skip, Rename, Newer only, Overwrite.
+    fn conflicts(o: &mut Open, ids: std::ops::RangeInclusive<u64>) {
+        o.fc.update(o.cx, |c, cx| {
+            for id in ids {
+                c.transfers.active.push(crate::file_conn::Transfer {
+                    id,
+                    name: "app.conf".into(),
+                    upload: true,
+                    mode: myxterm_files::Mode::Copy,
+                    dir: "/srv".into(),
+                    done: 0,
+                    total: 1,
+                    batch: 1,
+                    folder: None,
+                    retry: None,
+                    again: None,
+                });
+                c.transfers.conflicts.push(ConflictCard {
+                    id,
+                    name: "app.conf".into(),
+                    upload: true,
+                    target: "/srv/app.conf".into(),
+                    local: (1, None),
+                    remote: (2, None),
+                    folder: None,
+                });
+            }
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+    }
+
+    fn answers(o: &mut Open) -> Vec<ConflictChoice> {
+        o.fc.update(o.cx, |c, _| std::mem::take(&mut c.test_answers))
+    }
+
+    fn wait(o: &mut Open, ms: u64) {
+        o.cx.executor()
+            .advance_clock(std::time::Duration::from_millis(ms));
+    }
+
+    /// A question that comes up by itself takes the keyboard. What was typed for the list at that moment answers nothing;
+    /// Shift+Tab and Enter would have replaced the file.
+    #[gpui::test]
+    fn steady_typing_for_the_list_answers_no_question(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        conflicts(o, 1..=1);
+        for key in ["shift-tab", "enter", "up", "escape"] {
+            steps(o, &[(key, Some(0))]);
+            assert_eq!(top(o), Some(CardId::Conflict(1)), "{key}");
+        }
+        // Steady typing answers nothing either, not even its last keys.
+        for key in ["left", "left", "enter", "down", "enter"] {
+            wait(o, 300);
+            steps(o, &[(key, Some(0))]);
+        }
+        assert_eq!(answers(o), []);
+        wait(o, 500);
+        steps(
+            o,
+            &[
+                ("tab", Some(1)),
+                ("tab", Some(2)),
+                ("tab", Some(3)),
+                ("tab", Some(0)),
+                ("shift-tab", Some(3)),
+            ],
+        );
+        // The rest of a key that is held presses nothing.
+        let held = |key: &'static str, o: &mut Open| {
+            o.cx.simulate_event(KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(key).expect("a key"),
+                is_held: true,
+                prefer_character_input: false,
+            });
+        };
+        for key in ["enter", "space"] {
+            held(key, o);
+            assert_eq!(top(o), Some(CardId::Conflict(1)), "{key}");
+        }
+        o.cx.simulate_keystrokes("enter");
+        assert_eq!(
+            (top(o), answers(o)),
+            (None, vec![ConflictChoice::Overwrite])
+        );
+
+        // The same for a question about an edited file.
+        let (key, _) = tracked(o);
+        o.fc.update(o.cx, |c, cx| {
+            let t = c.edits.get_mut(key).expect("tracked");
+            t.question = Some(EditAsk {
+                id: 7,
+                kind: EditQuestionKind::Missing,
+                path: "/srv/app/app.conf".into(),
+                detail: String::new(),
+            });
+            t.state = EditState::Asking;
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+        let asks = Some(CardId::EditAsk(key, AskKind::Missing));
+        assert_eq!(top(o), asks);
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        assert_eq!(top(o), asks);
+        wait(o, 500);
+        steps(o, &[("tab", Some(1))]);
+    }
+
+    /// Several files exist already, so one question follows the other. The user knows that by then: the same keys give each
+    /// of them the same answer, however fast they come.
+    #[gpui::test]
+    fn the_same_keys_answer_question_after_question(cx: &mut TestAppContext) {
+        use ConflictChoice::{NewerOnly, Overwrite, Rename, Skip};
+        cx.update(crate::bindings);
+        for (keys, want) in [
+            ("left left enter", NewerOnly),
+            ("shift-tab shift-tab enter", NewerOnly),
+            ("shift-tab enter", Overwrite),
+            ("tab enter", Rename),
+            ("enter", Skip),
+        ] {
+            let o = &mut open(cx, false);
+            listed(o, &[("a", false)]);
+            conflicts(o, 1..=4);
+            wait(o, 500);
+            for _ in 0..4 {
+                for key in keys.split(' ') {
+                    o.cx.simulate_keystrokes(key);
+                    wait(o, 100);
+                }
+            }
+            assert_eq!(answers(o), [want; 4], "{keys}");
+            // The next one comes up by itself again.
+            conflicts(o, 5..=5);
+            o.cx.simulate_keystrokes("shift-tab enter");
+            assert_eq!(answers(o), [], "{keys}");
+        }
+    }
+
+    /// Another question comes up while the user is on a card or in the permissions field: it takes no keys meant for that.
+    #[gpui::test]
+    fn a_question_over_another_card_waits_as_well(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        let o = &mut open(cx, false);
+        listed(o, &[("a", false)]);
+        let (key, file) = tracked(o);
+        saved_in_editor(o, &file);
+        steps(o, &[("tab", Some(0))]);
+        assert_eq!(top(o), Some(CardId::EditSave(key)));
+        conflicts(o, 1..=2);
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        // The question goes away with its transfer, and the next one takes its place.
+        wait(o, 500);
+        o.fc.update(o.cx, |c, cx| {
+            c.transfers.conflicts.remove(0);
+            cx.notify();
+        });
+        o.cx.run_until_parked();
+        assert_eq!(top(o), Some(CardId::Conflict(2)));
+        steps(o, &[("shift-tab", Some(0)), ("enter", Some(0))]);
+        assert_eq!((answers(o), uploads(o, key)), (Vec::new(), 0));
+    }
+
+    /// The card of a save that was found in the background leaves the keyboard on the list. Tab goes there from the list,
+    /// as its hint says; the first one selects no other button.
+    #[gpui::test]
+    fn tab_leads_from_the_list_to_the_card(cx: &mut TestAppContext) {
+        cx.update(crate::bindings);
+        for (key, prod) in [("tab", false), ("shift-tab", true)] {
+            let o = &mut open(cx, prod);
+            listed(o, &[("a", false)]);
+            // Without a card Tab does nothing on the list.
+            let list = o.panel.read_with(o.cx, |p, _| p.list_focus.clone());
+            o.cx.simulate_keystrokes(key);
+            assert!(o.cx.update(|window, _| list.is_focused(window)));
+            let (id, file) = tracked(o);
+            saved_in_editor(o, &file);
+            assert_eq!(top(o), Some(CardId::EditSave(id)));
+            let keys = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.nav.keys);
+            assert_eq!(keys(o), KeysAt::List);
+            // It only goes there: to the safe button.
+            steps(o, &[(key, Some(0))]);
+            assert_eq!(keys(o), KeysAt::Card);
+            steps(o, &[("tab", Some(1))]);
+            o.cx.simulate_keystrokes("escape");
+            assert_eq!((top(o), uploads(o, id)), (None, 0));
+        }
     }
 
     /// F4 on a folder opens nothing (no copy, no editor) and says why.

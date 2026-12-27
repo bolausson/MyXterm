@@ -31,6 +31,7 @@
 
 use crate::assets::icon;
 use crate::secure_input::SecureInput;
+use crate::select_text::select_text;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::workspace::Workspace;
@@ -182,6 +183,8 @@ pub enum AuthEvent {
     Changed,
     /// Disconnect on a hard stop: close this pane.
     CloseRequested,
+    /// The same by a key: what is pressed right after it is still about this tab.
+    Left,
     /// "Remember this password" stored the hop's password as `credential` (already in the OS store): assign it to
     /// saved session `session` (one write of the sessions file).
     Remembered {
@@ -1036,10 +1039,13 @@ impl AuthPane {
 
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
-        if k.modifiers.platform || k.modifiers.control {
+        let stopped = self.active.is_none() && self.shows_hard_stop();
+        // Ctrl+D closes an ended pane, also while this card has the keyboard.
+        let ctrl_d = stopped && crate::held_key::ctrl_d(k);
+        if (k.modifiers.platform || k.modifiers.control) && !ctrl_d {
             return;
         }
-        if self.active.is_none() && self.shows_hard_stop() {
+        if stopped {
             return self.stop_key_down(ev, window, cx);
         }
         let Some(a) = &self.active else { return };
@@ -1159,7 +1165,7 @@ fn step_text(hop: &HopLabel, step: &Step) -> String {
 }
 
 /// Label + monospace value, e.g. the fingerprint rows.
-fn kv(label: &'static str, value: String, col: u32) -> gpui::Div {
+fn kv(at: usize, label: &'static str, value: String, col: u32) -> gpui::Div {
     div()
         .flex()
         .gap_2()
@@ -1175,7 +1181,7 @@ fn kv(label: &'static str, value: String, col: u32) -> gpui::Div {
                 .min_w_0()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(col))
-                .child(value),
+                .child(select_text("card", at, value)),
         )
 }
 
@@ -1264,6 +1270,7 @@ fn server_frame(
     let label = tr!(safety, "FROM THE SERVER · NOT VERIFIED");
     let blocks: Vec<String> = blocks.into_iter().filter(|b| !b.is_empty()).collect();
     let spoken = blocks.join("\n");
+    let k_region = key.clone();
     let (k_label, k_text) = (format!("{key}-label"), format!("{key}-text"));
     div()
         .id(gpui::SharedString::from(format!("{key}-group")))
@@ -1318,11 +1325,10 @@ fn server_frame(
                         .gap(px(2.0))
                         .font_family(theme::MONO_FONT)
                         .text_color(c(color::TEXT_SECONDARY))
-                        .children(
-                            blocks
-                                .into_iter()
-                                .map(|b| div().w_full().min_w_0().child(b)),
-                        )
+                        .children(blocks.into_iter().enumerate().map(|(i, b)| {
+                            let text = select_text(format!("server-{k_region}"), i, b);
+                            div().w_full().min_w_0().child(text)
+                        }))
                         .debug_selector(move || k_text),
                 )
                 .debug_selector(move || key),
@@ -1688,14 +1694,14 @@ impl AuthPane {
                     fingerprint,
                     authority: None,
                 } => CardParts::new(header("server", tr!(safety, "New host key").into(), Some(&p.hop), prod))
-                    .body(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
+                    .body(said(tr!(
                         safety,
                         "First connection to {host}:{port} from this computer: its identity can't be checked yet. Compare the fingerprint with one from the host's owner before trusting it.",
                         host = p.hop.host,
                         port = p.hop.port
                     )))
-                    .body(kv(tr!(ctx = "host key card", "Key type"), algorithm.clone(), color::TEXT))
-                    .body(kv(tr!(ctx = "host key card", "Fingerprint"), fingerprint.clone(), color::TEXT))
+                    .body(kv(30, tr!(ctx = "host key card", "Key type"), algorithm.clone(), color::TEXT))
+                    .body(kv(31, tr!(ctx = "host key card", "Fingerprint"), fingerprint.clone(), color::TEXT))
                     .body_some((self.key_pressed && self.may_default_untouched(cx)).then(|| {
                         note_line(tr!(safety, "Enter doesn't trust this key: another key was pressed in this pane while it was connecting."))
                             .debug_selector(|| "auth-key-pressed".into())
@@ -1710,7 +1716,7 @@ impl AuthPane {
                         prod = if prod { "PROD. " } else { "" } // l10n: not-ui the PROD word stays English
                     ) })),
                 PromptKind::Password => CardParts::new(header("lock", tr!(ctx = "sign-in card title", "Password").into(), Some(&p.hop), prod))
-                    .body(div().text_color(c(color::TEXT_SECONDARY)).child(
+                    .body(said(
                         if p.hop.is_target() {
                             tr!("Password for {user}@{host}.", user = p.hop.user, host = p.hop.host)
                         } else {
@@ -1731,7 +1737,7 @@ impl AuthPane {
                         tr!("Enter: sign in · Esc: cancel this connection").into()
                     })),
                 PromptKind::KeyPassphrase { path, fingerprint } => CardParts::new(header("key", tr!(ctx = "sign-in card title", "Key passphrase").into(), Some(&p.hop), prod))
-                    .body(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
+                    .body(said(tr!(
                         "Unlock {key} to sign in. The passphrase never leaves this computer.",
                         key = format!(
                             "{}{}",
@@ -1754,7 +1760,7 @@ impl AuthPane {
                     prompts,
                 } => {
                     let mut parts = CardParts::new(header("lock", tr!("Sign-in question").into(), Some(&p.hop), prod))
-                        .body(div().text_color(c(color::TEXT_SECONDARY)).child(trn!(
+                        .body(said(trn!(
                             n = prompts.len(),
                             one = "The server asks {n} question (keyboard-interactive). The text below is the server's own; check it before answering.",
                             other = "The server asks {n} questions (keyboard-interactive). The text below is the server's own; check it before answering."
@@ -1806,7 +1812,7 @@ impl AuthPane {
                 }
             },
             Ask::SystemPassword { hop } => CardParts::new(header("lock", tr!(ctx = "sign-in card title", "Password").into(), Some(hop), prod))
-                .body(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
+                .body(said(tr!(
                     "Password for {user}@{host} (system OpenSSH asks for it).",
                     user = hop.user,
                     host = hop.host
@@ -1839,7 +1845,7 @@ impl AuthPane {
                     ))
             }
             Ask::ConfirmRelease { hop, credential, unproven } => CardParts::new(header("key", tr!(safety, "Send stored password?").into(), Some(hop), prod))
-                .body(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
+                .body(said(tr!(
                     safety,
                     "\"{credential}\" is sent only when you agree. Send it to {user}@{host}:{port}?",
                     credential = credential,
@@ -1880,7 +1886,7 @@ impl AuthPane {
                 user,
                 credential,
             } => CardParts::new(header("key", tr!(safety, "Sign in to the proxy?").into(), None, prod))
-                .body(div().text_color(c(color::TEXT_SECONDARY)).child(tr!(
+                .body(said(tr!(
                     safety,
                     "\"{credential}\" asks for confirmation before each use. Send it as {user} to the {proxy} proxy?",
                     credential = credential,
@@ -1902,7 +1908,7 @@ impl AuthPane {
             parts.footer_some(
                 a.guard
                     .paused
-                    .then(|| note_line(paused_text(&a.card.ask)).into_any_element()),
+                    .then(|| note_line_at(40, paused_text(&a.card.ask)).into_any_element()),
             ),
         )
     }
@@ -1954,20 +1960,7 @@ impl AuthPane {
     /// Scrolls the card's body by a page or by a line (BUG-180, Fable M4: a keyboard-only user can read a long
     /// server menu).
     fn scroll_card(&self, down: bool, page: bool, cx: &mut Context<Self>) {
-        let h = &self.card_scroll.handle;
-        let step = if page {
-            (h.bounds().size.height - px(24.0)).max(px(24.0))
-        } else {
-            px(24.0)
-        };
-        let max = h.max_offset().y;
-        let offset = h.offset();
-        let y = if down {
-            offset.y - step
-        } else {
-            offset.y + step
-        };
-        h.set_offset(gpui::point(offset.x, y.clamp(-max, px(0.0))));
+        self.card_scroll.step(down, page);
         cx.notify();
     }
 
@@ -2028,7 +2021,7 @@ impl AuthPane {
                     div()
                         .font_family(theme::MONO_FONT)
                         .text_color(c(color::TEXT_SECONDARY))
-                        .child(message.clone()),
+                        .child(select_text("card", 10, message.clone())),
                 )
                 // A wrong address, port or user name is a likely cause (usability review 2026-12-25, finding 8).
                 .when(self.saved || details, |d| {
@@ -2069,7 +2062,10 @@ impl AuthPane {
                             }),
                     )
                 })
-                .child(hint(tr!("Enter: close this tab").into())),
+                .child(hint(tr!(
+                    "{key}: close this tab",
+                    key = crate::platform::key("⌃D", "Ctrl+D")
+                ))),
         )
     }
 
@@ -2255,6 +2251,10 @@ fn paused_text(ask: &Ask) -> &'static str {
 }
 
 fn note_line(n: &str) -> gpui::Div {
+    note_line_at(20, n)
+}
+
+fn note_line_at(at: usize, n: &str) -> gpui::Div {
     div()
         .flex()
         .gap_1()
@@ -2268,8 +2268,15 @@ fn note_line(n: &str) -> gpui::Div {
                 .debug_selector(|| "auth-note-text".into())
                 .flex_1()
                 .min_w_0()
-                .child(n.to_string()),
+                .child(select_text("card", at, n.to_string())),
         )
+}
+
+/// What a card says, in one or two sentences.
+fn said(text: impl Into<gpui::SharedString>) -> gpui::Div {
+    div()
+        .text_color(c(color::TEXT_SECONDARY))
+        .child(select_text("card", 10, text))
 }
 
 impl Render for AuthPane {
@@ -2363,8 +2370,21 @@ impl Render for AuthPane {
                         .capture_key_down(cx.listener(Self::guard_key))
                         .capture_any_mouse_down(cx.listener(|p, _, _, _| p.stop_mouse_down()))
                         .on_key_down(cx.listener(Self::key_down))
-                        // Clicks on a card never reach the terminal (no selection, no focus change underneath).
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        // Clicks on a card never reach the terminal (no selection, no focus change underneath). One
+                        // beside its fields and buttons gives the card the keyboard: a password typed next is meant
+                        // for it, never for the session that had the keyboard.
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|p, _, window, cx| {
+                                cx.stop_propagation();
+                                if !p.focus.contains_focused(window, cx)
+                                    && let Some(to) = p.focus_target(cx)
+                                {
+                                    window.focus(&to, cx);
+                                }
+                            }),
+                        )
+                        .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                         .child(card),
                 )
             })

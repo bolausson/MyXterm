@@ -190,6 +190,7 @@ mod web_ui_tests {
             ws.set_cursor(Some(Key::Session(id.to_string())));
             window.focus(&ws.tree.focus, cx);
         });
+        crate::held_key::HeldKeys::hands_off(cx);
         cx.simulate_keystrokes("enter");
         cx.run_until_parked();
     }

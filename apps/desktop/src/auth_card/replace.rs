@@ -597,6 +597,14 @@ impl AuthPane {
     ) {
         let at = self.stop_key_at(window, cx);
         let k = &ev.keystroke;
+        if crate::held_key::ctrl_d(k) {
+            // It leaves the pane like Enter; not out of a replacement that has begun.
+            if matches!(self.stop.stage, Stage::Stop) {
+                cx.emit(AuthEvent::Left);
+                cx.stop_propagation();
+            }
+            return;
+        }
         match k.key.as_str() {
             "pageup" | "pagedown" => self.scroll_card(k.key == "pagedown", true, cx),
             "up" | "down" if at != KeyAt::Field => self.scroll_card(k.key == "down", false, cx),
@@ -604,11 +612,11 @@ impl AuthPane {
             "enter" | "space" if at == KeyAt::Control => return,
             "enter" => {
                 if matches!(self.stop.stage, Stage::Stop) {
-                    cx.emit(AuthEvent::CloseRequested);
+                    cx.emit(AuthEvent::Left);
                 }
             }
             "escape" => match self.stop.stage {
-                Stage::Stop => cx.emit(AuthEvent::CloseRequested),
+                Stage::Stop => cx.emit(AuthEvent::Left),
                 Stage::Writing => {}
                 Stage::Reading | Stage::Confirm(_) => self.leave_confirm(window, cx),
             },
@@ -754,8 +762,14 @@ impl AuthPane {
         prod: bool,
         cx: &mut Context<Self>,
     ) -> CardParts {
-        let presented =
-            |text: String| kv(tr!(ctx = "host key card", "Presented"), text, color::ERROR);
+        let presented = |text: String| {
+            kv(
+                31,
+                tr!(ctx = "host key card", "Presented"),
+                text,
+                color::ERROR,
+            )
+        };
         let (title, lead, rows): (&str, String, Vec<gpui::Div>) = match stop {
             HardStop::Changed {
                 expected,
@@ -770,6 +784,7 @@ impl AuthPane {
                 tr!(safety, "This host's key changed. This can mean an attack. Verify with the host owner.").into(),
                 vec![
                     kv(
+                        30,
                         tr!(ctx = "host key card", "Expected"),
                         recorded_key(algorithm, expected, *line),
                         color::TEXT,
@@ -960,10 +975,11 @@ impl AuthPane {
             } else {
                 ""
             };
-            parts = parts.body(kv(label, format!("{alg} {fp}"), color::TEXT));
+            parts = parts.body(kv(40 + i, label, format!("{alg} {fp}"), color::TEXT));
         }
         parts = parts.body(
             kv(
+                40 + old.len(),
                 tr!(ctx = "host key card", "Presented"),
                 format!("{alg} {fingerprint}"),
                 color::ERROR,
@@ -1206,7 +1222,7 @@ mod tests {
             let said = Rc::new(RefCell::new(Vec::new()));
             let log = said.clone();
             let events = cx.subscribe(&pane, move |_, _, ev: &AuthEvent, _| match ev {
-                AuthEvent::CloseRequested => log.borrow_mut().push("close"),
+                AuthEvent::CloseRequested | AuthEvent::Left => log.borrow_mut().push("close"),
                 AuthEvent::KeyReplaced => log.borrow_mut().push("replaced"),
                 _ => {}
             });

@@ -130,7 +130,8 @@ impl Workspace {
     pub(super) fn settings_restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let live: usize = (0..self.tabs.len()).map(|i| self.live_panes(i, cx).0).sum();
         let work = self.quit_work(cx);
-        if !crate::updates::restart_asks(live, self.editor.is_some(), &work)
+        let unsaved = self.editor.is_some() || self.quick.sheet_open();
+        if !crate::updates::restart_asks(live, unsaved, &work)
             && self.restart_version_note().is_none()
         {
             self.settings_restart_now(cx);

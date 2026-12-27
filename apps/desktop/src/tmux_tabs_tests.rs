@@ -2147,3 +2147,96 @@ fn list_over_child(cx: &mut TestAppContext) {
         cx.run_until_parked();
     }
 }
+
+/// Two split windows of a session, side by side in two tab groups. The line in the left one follows the pointer as it does
+/// when that tab is alone.
+#[test]
+fn a_line_follows_the_pointer_beside_another_tmux_tab() {
+    in_profile(&format!("{CHILD}two_grids_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by a_line_follows_the_pointer_beside_another_tmux_tab"]
+fn two_grids_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 1);
+    // The connection has threads of its own.
+    cx.executor().allow_parking();
+    cx.simulate_resize(gpui::size(px(1700.0), px(900.0)));
+    let host = Host::new(&[&[1, 2], &[3, 4]]);
+    start(&ws, &host, cx);
+    until(&ws, cx, "two tabs", has("[1* 2] | 3* 4"));
+    // The width that tmux is asked for when the line goes 50 px to the left.
+    let dragged = |cx: &mut VisualTestContext| {
+        act(&ws, cx, |_, _, cx| cx.notify());
+        let line = ws.read_with(cx, |ws, cx| {
+            let t = ws.term_tab(1).expect("tab");
+            let at = |i: usize| {
+                let b = t.panes[i].view.read(cx).bounds_for_test();
+                b.expect("drawn")
+            };
+            gpui::point((at(0).right() + at(1).left()) / 2.0, at(0).center().y)
+        });
+        host.told();
+        let none = gpui::Modifiers::none();
+        let left = |n: f32| line - gpui::point(px(n), px(0.0));
+        cx.simulate_mouse_down(line, MouseButton::Left, none);
+        cx.simulate_mouse_move(left(20.0), MouseButton::Left, none);
+        cx.simulate_mouse_move(left(50.0), MouseButton::Left, none);
+        cx.simulate_mouse_up(left(50.0), MouseButton::Left, none);
+        cx.run_until_parked();
+        let sent = heard(&host, "resize-pane");
+        sent.into_iter()
+            .find(|s| s.starts_with("resize-pane"))
+            .expect("a new size")
+    };
+    let alone = dragged(cx);
+    assert!(alone.starts_with("resize-pane -t %1 -x "), "{alone}");
+    act(&ws, cx, |ws, window, cx| {
+        ws.tab_to_new_group(2, crate::tab_groups::Side::Right, window, cx);
+        ws.activate(1, window, cx);
+    });
+    assert!(ws.read_with(cx, |ws, _| ws.is_shown(1) && ws.is_shown(2)));
+    assert_eq!(dragged(cx), alone, "both tabs on screen");
+}
+
+/// A quick command while tmux is connecting. What it says ("sent" or "Not sent to ...") is what happens; typing says
+/// that it was not sent.
+#[test]
+fn a_command_sent_while_tmux_connects_is_not_lost_unseen() {
+    in_profile(&format!("{CHILD}sent_early_child"));
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile, started by a_command_sent_while_tmux_connects_is_not_lost_unseen"]
+fn sent_early_child(cx: &mut TestAppContext) {
+    let (ws, cx) = open(cx, 1);
+    // The connection has threads of its own.
+    cx.executor().allow_parking();
+    let host = Host::new(&[&[1]]);
+    ws.update_in(cx, |ws, window, cx| {
+        open_with(ws, host.spec(), None, window, cx)
+    });
+    let send = |cx: &mut VisualTestContext| {
+        ws.update(cx, |ws, cx| {
+            let v = ws.term_tab(1).expect("tab").pane().view.clone();
+            v.update(cx, |v, cx| v.type_text("uptime\r", cx))
+        })
+    };
+    for _ in 0..500 {
+        if ws.update(cx, |ws, _| ws.tmux[0].client.model().ready) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    ws.update(cx, |ws, _| assert!(!ws.tmux[0].client.accepted()));
+    let sent = send(cx);
+    until(&ws, cx, "open", |ws, _| ws.tmux[0].client.accepted());
+    std::thread::sleep(Duration::from_millis(300));
+    cx.run_until_parked();
+    let arrived = |host: &Host| host.told().join("\n").contains("send-keys");
+    let early = arrived(&host);
+    // The same a moment later.
+    assert!(send(cx), "taken");
+    heard(&host, "send-keys");
+    assert_eq!(sent, early, "(it said that it was sent, it arrived)");
+}

@@ -217,6 +217,7 @@ fn press(id: &'static str, cx: &mut VisualTestContext) {
 
 fn keys(k: &str, cx: &mut VisualTestContext) {
     cx.simulate_keystrokes(k);
+    crate::held_key::HeldKeys::hands_off(cx);
     cx.run_until_parked();
 }
 
@@ -729,6 +730,7 @@ fn nobody_child(cx: &mut TestAppContext) {
             assert!(ran());
         }
         cx.simulate_keystrokes("escape");
+        crate::held_key::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         assert!(sheet(&ws, cx).is_none());
     }
@@ -808,12 +810,14 @@ fn here_child(cx: &mut TestAppContext) {
     assert_eq!(rows(&v, cx), ["lab|"]);
     wait(cx);
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     settled(cx);
     assert_eq!(rows(&v, cx).len(), 1);
     let tabs = ws.read_with(cx, |ws, _| ws.tabs.len());
     wait(cx);
     list(ONE);
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     settled(cx);
     let said = v.read_with(cx, |v, _| v.said.clone());
     assert!(
@@ -829,9 +833,11 @@ fn here_child(cx: &mut TestAppContext) {
     for keys in ["w", "down", "tab", "tab tab tab enter"] {
         std::fs::write(&slow, "").expect("write");
         cx.simulate_keystrokes("enter");
+        crate::held_key::HeldKeys::hands_off(cx);
         cx.run_until_parked();
         assert!(v.read_with(cx, |v, _| v.s.asking));
         cx.simulate_keystrokes(keys);
+        crate::held_key::HeldKeys::hands_off(cx);
         std::fs::remove_file(&slow).expect("removed");
         settled(cx);
         cx.run_until_parked();
@@ -842,6 +848,7 @@ fn here_child(cx: &mut TestAppContext) {
         assert_eq!(asked, keys.ends_with("enter"));
         if asked {
             cx.simulate_keystrokes("escape");
+            crate::held_key::HeldKeys::hands_off(cx);
         } else {
             let said = v.read_with(cx, |v, _| v.said.clone());
             assert!(
@@ -853,6 +860,7 @@ fn here_child(cx: &mut TestAppContext) {
         wait(cx);
     }
     cx.simulate_keystrokes("enter");
+    crate::held_key::HeldKeys::hands_off(cx);
     settled(cx);
     cx.run_until_parked();
     assert!(sheet(&ws, cx).is_none());

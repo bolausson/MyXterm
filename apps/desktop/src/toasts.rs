@@ -21,11 +21,16 @@ const TOAST_TTL: Duration = Duration::from_secs(4);
 const ACTION_TTL: Duration = Duration::from_secs(8);
 /// How long the "update available" toast stays on screen in an active window before it counts as seen.
 pub(crate) const UPDATE_TTL: Duration = Duration::from_secs(15);
-/// While the pointer rests on a toast, its timer re-checks after this long.
+/// While the pointer rests on a toast or its text is selected, its timer re-checks after this long.
 const HOVER_RECHECK: Duration = Duration::from_secs(2);
 pub(super) const TOAST_MAX: usize = 3;
 /// A toast's width.
 const TOAST_W: f32 = 320.0;
+
+/// The name of a toast's text for selecting it.
+fn toast_region(id: u64) -> String {
+    format!("toast-{id}")
+}
 
 pub(crate) struct Toast {
     pub id: u64,
@@ -44,6 +49,8 @@ pub(crate) struct Toast {
     pub lasting: bool,
     /// Its time is over, but nobody was at the window: it starts again when the window is used.
     pub unseen: bool,
+    /// Something was not done: it looks like that, and stays longer.
+    pub warn: bool,
 }
 
 /// The language toast: written in the language it is about, whatever the window speaks. No timer.
@@ -199,6 +206,28 @@ impl Workspace {
         self.push_toast_with(text, None, cx);
     }
 
+    /// A notification that something was not done, in every window.
+    pub(crate) fn push_warning(&mut self, text: String, cx: &mut Context<Self>) {
+        self.keep_note(&text, Severity::Warning, cx);
+        self.toast_seq += 1;
+        let id = self.toast_seq;
+        self.toasts.push(Toast {
+            id,
+            text,
+            actions: Vec::new(),
+            update: None,
+            disclosure: false,
+            lasting: false,
+            unseen: false,
+            warn: true,
+            done: false,
+            language: None,
+        });
+        self.trim_toasts();
+        Self::expire_toast(id, ACTION_TTL, cx);
+        cx.notify();
+    }
+
     /// Says something, for example why nothing happened: no tick.
     pub(crate) fn push_hint(&mut self, text: String, cx: &mut Context<Self>) {
         let id = self.push_toast_with(text, None, cx);
@@ -226,6 +255,7 @@ impl Workspace {
             language: None,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         let ttl = if action.is_some() {
@@ -261,6 +291,7 @@ impl Workspace {
             language: None,
             lasting: true,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         cx.notify();
@@ -292,6 +323,7 @@ impl Workspace {
             language: None,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         self.update_toast_clock(cx);
@@ -316,6 +348,7 @@ impl Workspace {
             language: None,
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         cx.notify();
@@ -335,6 +368,7 @@ impl Workspace {
             language: Some(t),
             lasting: false,
             unseen: false,
+            warn: false,
         });
         self.trim_toasts();
         cx.notify();
@@ -366,6 +400,7 @@ impl Workspace {
         #[cfg(not(feature = "agents"))]
         let active = self.win_active;
         let hover = self.toast_hover;
+        let read = |id: u64| crate::select_text::in_use(&toast_region(id), cx);
         let now = Instant::now();
         let Some(t) = self.toasts.iter_mut().find(|t| t.update.is_some()) else {
             self.update_toast_timer = None;
@@ -373,9 +408,16 @@ impl Workspace {
         };
         let id = t.id;
         let Some(u) = t.update.as_mut() else { return };
-        if u.sticky || !active || hover == Some(id) {
+        if u.sticky || !active || hover == Some(id) || read(id) {
             u.exposure.pause(now);
-            self.update_toast_timer = None;
+            // Nothing tells when its text isn't selected any more: look again.
+            let again = active && !u.sticky && hover != Some(id);
+            self.update_toast_timer = again.then(|| {
+                cx.spawn(async move |ws, cx| {
+                    cx.background_executor().timer(HOVER_RECHECK).await;
+                    let _ = ws.update(cx, |ws, cx| ws.update_toast_clock(cx));
+                })
+            });
             return;
         }
         let left = u.exposure.run(now);
@@ -413,7 +455,7 @@ impl Workspace {
         cx.spawn(async move |ws, cx| {
             cx.background_executor().timer(after).await;
             let _ = ws.update(cx, |ws, cx| {
-                if ws.toast_hover == Some(id) {
+                if ws.toast_hover == Some(id) || crate::select_text::in_use(&toast_region(id), cx) {
                     Self::expire_toast(id, HOVER_RECHECK, cx);
                     return;
                 }
@@ -490,11 +532,11 @@ impl Workspace {
     /// How far the main window's toasts stay from its right edge: beside a sidebar on the right, not over the rows
     /// that were just moved (review SIDEBAR_448 S6), as long as the window is wide enough for both.
     pub(crate) fn toast_room(&self, window: &gpui::Window) -> f32 {
-        if !(self.sidebar_open && self.sidebar_right) {
+        if !self.sidebar_right {
             return 0.0;
         }
         let free = f32::from(window.viewport_size().width) - TOAST_W - 2.0 * 16.0;
-        self.sidebar_w(window).min(free).max(0.0)
+        self.sidebar_space(window).min(free).max(0.0)
     }
 
     /// The toast stack of one window. `main`: the main window's stack ([`Self::toast_room`] from the right edge), the
@@ -530,7 +572,9 @@ impl Workspace {
             .debug_selector(|| "toasts".into())
             .right(px(16.0 + room))
             .when_some(top, |d, t| d.top(t))
-            .when(top.is_none(), |d| d.bottom(px(size::STATUS_BAR + 12.0)))
+            .when(top.is_none(), |d| {
+                d.bottom(px(size::STATUS_BAR + self.quick.height() + 12.0))
+            })
             .flex()
             .flex_col()
             .gap_2()
@@ -574,19 +618,32 @@ impl Workspace {
                 .rounded(px(size::R_SM))
                 .cursor_pointer()
                 .hover(|s| s.bg(c(color::HOVER)))
-                .on_click(cx.listener(move |ws, _, _, cx| {
+                // The mouse leaves the keyboard where it is.
+                .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                    window.prevent_default()
+                })
+                .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
                     ws.close_toast(id, cx);
+                    if matches!(ev, gpui::ClickEvent::Keyboard(_)) {
+                        // The cross had the keyboard, and it is gone.
+                        ws.refocus_active(window, cx);
+                    }
                     cx.notify();
                 }))
                 .child(icon("close", 12.0, color::TEXT_TERTIARY));
             let glyph = match update {
                 Some(u) if u.sticky => icon("lock", 14.0, color::WARN),
                 Some(_) => icon("arrow-down", 14.0, color::ACCENT),
-                None if t.lasting => icon("warning", 14.0, color::WARN),
+                None if t.lasting || t.warn => icon("warning", 14.0, color::WARN),
                 None if t.done => icon("status-ok", 14.0, color::OK),
                 None => icon("info", 14.0, color::ACCENT),
             };
-            let text = div().flex_1().min_w_0().child(t.text.clone());
+            let text = crate::select_text::select_text(toast_region(id), 0, t.text.clone());
+            let text = div()
+                .flex_1()
+                .min_w_0()
+                .debug_selector(|| "toast-text".into())
+                .child(text);
             // One action sits on the text's line; several get a row of their own under it.
             let body = if t.actions.len() > 1 {
                 let mut row = div().flex().justify_end().gap_1();
@@ -751,5 +808,55 @@ mod tests {
         );
         assert_eq!(info.as_deref(), Some("Couldn't is only a word here"));
         assert_eq!(banner.as_deref(), Some("Не удалось открыть сеанс"));
+    }
+
+    #[test]
+    fn a_dismissed_toast_gives_the_terminal_the_keyboard_back() {
+        super::super::hosts_ui_tests::in_profile("workspace::toasts::tests::dismissed_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_dismissed_toast_gives_the_terminal_the_keyboard_back"]
+    fn dismissed_child(cx: &mut gpui::TestAppContext) {
+        use super::super::close_guard_ui_tests::live_tab_in;
+        let (ws, cx) = super::super::hosts_ui_tests::open(cx, 0);
+        let on_the_terminal = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, app| match ws.read(app).tabs.last() {
+                Some(Tab::Terminal(t)) => t.pane().view.focus_handle(app).is_focused(window),
+                _ => false,
+            })
+        };
+        ws.update_in(cx, |ws, window, cx| {
+            live_tab_in(ws, "web-1", None, None, cx);
+            ws.activate(ws.tabs.len() - 1, window, cx);
+            // The notes of the first start.
+            ws.toasts.clear();
+        });
+        let offer = LangToast::Offer(myxterm_l10n::Lang::from_code("de").expect("German"));
+        for button in ["toast-close", "toast-action"] {
+            ws.update(cx, |ws, cx| match button {
+                "toast-close" => ws.push_toast("Saved.".into(), cx),
+                _ => ws.push_language_toast(offer, cx),
+            });
+            cx.run_until_parked();
+            assert!(on_the_terminal(cx), "a toast takes nothing");
+            let at = match button {
+                // The cross is at the right edge of the only toast.
+                "toast-close" => {
+                    let toast = cx.debug_bounds("toasts").expect("drawn");
+                    gpui::point(toast.right() - px(23.0), toast.center().y)
+                }
+                _ => {
+                    let a = ToastAction::LanguageNotNow;
+                    let name = myxterm_l10n::with_lang(offer.lang(), || a.label());
+                    let name: &'static str = format!("toast-action-{name}").leak();
+                    cx.debug_bounds(name).expect(name).center()
+                }
+            };
+            cx.simulate_click(at, gpui::Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| assert!(ws.toasts.is_empty(), "{button}"));
+            assert!(on_the_terminal(cx), "{button}");
+        }
     }
 }
