@@ -54,12 +54,17 @@ impl TerminalView {
     pub(super) fn toggle_watch(
         &mut self,
         _: &ToggleWatchOnly,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         // The key that locked and stays down doesn't unlock, nor answer the question on PROD.
         if !crate::held_key::shortcut_repeats(cx) {
+            let composing = self.pending_paste.is_some();
             self.press_watch(cx);
+            if composing && self.watch.on {
+                // The box that had it is gone; the same key unlocks.
+                window.focus(&self.focus, cx);
+            }
         }
     }
 

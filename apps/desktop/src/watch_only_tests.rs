@@ -305,3 +305,22 @@ fn locking_keeps_what_was_composed(cx: &mut TestAppContext) {
     assert_eq!(text, Some(vec!["interface vlan 7".to_string()]));
     assert_eq!(sent(&wire), "");
 }
+
+/// The key that locks while a text is being composed unlocks, too: the terminal has the keyboard then.
+#[gpui::test]
+fn the_key_that_locks_the_compose_box_away_unlocks(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (term, _wire, _feed, cx) = pane_fed(cx, b"");
+    let opened = term.update_in(cx, |t, window, cx| t.compose(window, cx));
+    opened.expect("opens");
+    settle(cx);
+    let on_it = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| term.read(cx).focus.is_focused(window))
+    };
+    assert!(!on_it(cx), "the box has it");
+    term.update_in(cx, |t, window, cx| {
+        t.toggle_watch(&ToggleWatchOnly, window, cx)
+    });
+    assert!(term.read_with(cx, |t, _| t.watch_only()) && on_it(cx));
+}
