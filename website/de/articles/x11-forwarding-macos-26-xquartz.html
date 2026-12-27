@@ -35,19 +35,19 @@
   <meta property="og:title" content="X11-Forwarding unter macOS 26 Tahoe: XQuartz-Hilfe | MyXterm">
   <meta property="og:description" content="X11-Forwarding unter macOS 26 Tahoe: welche Updates die XQuartz-Fehler behoben, ssh -X oder -Y, DISPLAY- und xauth-Fehler, Einrichtung Schritt für Schritt.">
   <meta property="og:url" content="https://myxterm.org/de/articles/x11-forwarding-macos-26-xquartz">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm auf dem Mac: der Session-Baum, ein SSH-Terminal und das Files-Panel (SFTP) in einem Fenster.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="X11-Forwarding unter macOS 26 Tahoe: XQuartz-Hilfe | MyXterm">
   <meta name="twitter:description" content="X11-Forwarding unter macOS 26 Tahoe: welche Updates die XQuartz-Fehler behoben, ssh -X oder -Y, DISPLAY- und xauth-Fehler, Einrichtung Schritt für Schritt.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "X11-Forwarding unter macOS 26", "item": "https://myxterm.org/de/articles/x11-forwarding-macos-26-xquartz"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "X11-Forwarding unter macOS 26 Tahoe: XQuartz-Probleme und wie entfernte Fenster erscheinen", "description": "X11-Forwarding unter macOS 26 Tahoe: welche Updates die XQuartz-Fehler behoben, ssh -X oder -Y, DISPLAY- und xauth-Fehler, Einrichtung Schritt für Schritt.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "X11-Forwarding unter macOS 26 Tahoe: XQuartz-Probleme und wie entfernte Fenster erscheinen", "description": "X11-Forwarding unter macOS 26 Tahoe: welche Updates die XQuartz-Fehler behoben, ssh -X oder -Y, DISPLAY- und xauth-Fehler, Einrichtung Schritt für Schritt.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Brauche ich unter macOS 26 noch XQuartz?", "acceptedAnswer": {"@type": "Answer", "text": "Ja. macOS hat keinen eigenen X-Server, daher brauchen Programme, die mit ssh -X oder ssh -Y weitergeleitet werden, XQuartz, um ihre Fenster zu zeichnen. XQuartz 2.8.7 erschien am 7. Dezember 2026. Melden Sie sich nach einer Erstinstallation ab und wieder an, damit DISPLAY gesetzt wird."}}, {"@type": "Question", "name": "Warum sind meine X11-Fenster unter macOS Tahoe schwarz?", "acceptedAnswer": {"@type": "Answer", "text": "macOS 26.0 bis 26.4 hatte einen Fehler, der X11-Fenster nach einer Größenänderung schwarz oder veraltet ließ. Apple hat ihn in macOS 26.5 behoben. Ein separater OpenGL-Fehler der Erweiterung Apple-DRI wurde in macOS 26.6 behoben. Aktualisieren Sie zuerst macOS; eine SSH-Einstellung hilft nicht."}}, {"@type": "Question", "name": "Soll ich ssh -X oder ssh -Y verwenden?", "acceptedAnswer": {"@type": "Answer", "text": "Beginnen Sie mit ssh -X, dem nicht vertrauenswürdigen Forwarding: Entfernte Programme sind eingeschränkt, und der Zugriff endet nach 20 Minuten, sofern Sie ForwardX11Timeout nicht ändern. Verwenden Sie ssh -Y, das vertrauenswürdige Forwarding, nur für Programme, die unter diesen Einschränkungen scheitern, und nur zu Servern, denen Sie vertrauen."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
@@ -136,7 +136,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p>Die Lehre für das macOS des nächsten Jahres: Wenn X11 nach einem System-Upgrade nicht mehr funktioniert, sehen Sie in den Issue-Tracker von XQuartz, bevor Sie Ihre SSH-Einstellungen ändern. Keiner dieser beiden Fehler hatte etwas mit SSH zu tun.</p>
 
       <h2 id="myxterm">X11-Forwarding in MyXterm unter macOS</h2>
-      <p data-i18n="fact">MyXterm ist der kostenlose Open-Source-SSH-Client, den wir bauen; sein neuestes stabiles Release ist <data class="rel" value="v0.1.5">v0.1.5</data>. Auf dem Mac hat er keinen X-Server eingebaut: Er braucht XQuartz, genau wie <code>ssh</code> im Terminal. Das Zeichnen übernehmen XQuartz und macOS, deshalb sahen die beiden Tahoe-Fehler oben in jedem SSH-Client gleich aus, und MyXterm behebt oder umgeht sie nicht. MyXterm für Windows kann einen eigenen experimentellen X-Server starten; siehe <a href="/de/articles/x-server-windows-x11-forwarding">X11-Weiterleitung unter Windows</a>.</p>
+      <p data-i18n="fact">MyXterm ist der kostenlose Open-Source-SSH-Client, den wir bauen; sein neuestes stabiles Release ist <data class="rel" value="v1.0.0">v1.0.0</data>. Auf dem Mac hat er keinen X-Server eingebaut: Er braucht XQuartz, genau wie <code>ssh</code> im Terminal. Das Zeichnen übernehmen XQuartz und macOS, deshalb sahen die beiden Tahoe-Fehler oben in jedem SSH-Client gleich aus, und MyXterm behebt oder umgeht sie nicht. MyXterm für Windows kann einen eigenen experimentellen X-Server starten; siehe <a href="/de/articles/x-server-windows-x11-forwarding">X11-Weiterleitung unter Windows</a>.</p>
       <p data-i18n="fact">Was er hinzufügt <a class="src" href="#s-mx-doc">[8]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>Eine Einstellung pro Session.</strong> <strong>X11 forwarding</strong> in den Advanced-Einstellungen einer Session und darunter <strong>Trusted X11</strong>. Standard ist nicht vertrauenswürdig (untrusted), und daraus wird nie hinter Ihrem Rücken vertrauenswürdig: Ohne <code>xauth</code> wird X11 nicht weitergeleitet, und der Bereich sagt das.</li>
@@ -174,7 +174,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
         <li id="s-mx-lab">Laborprotokoll von MyXterm, 30. November 2026, Abschnitt 3: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">docs/testing/LAB_2026-11-30.md</a></li>
         <li id="s-mx-changelog">Changelog von MyXterm, <q>X11 right after installing XQuartz</q>: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
       </ol>
-      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -224,7 +224,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>XQuartz ist ein Projekt aus der Community der X.Org Foundation. OpenSSH ist ein Projekt der OpenBSD Foundation. Sie werden nur genannt, um die Kompatibilität zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

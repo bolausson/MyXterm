@@ -35,19 +35,19 @@
   <meta property="og:title" content="Не той бойовий сервер: як уникнути помилки | MyXterm">
   <meta property="og:description" content="Команда пішла не на той сервер? Запрошення, позначки PROD, перевірка вставлення й заборона мультивводу на PROD допомагають; ось що робить MyXterm.">
   <meta property="og:url" content="https://myxterm.org/uk/articles/wrong-production-server-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сесій, SSH-термінал і панель Files (SFTP) в одному вікні.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Не той бойовий сервер: як уникнути помилки | MyXterm">
   <meta name="twitter:description" content="Команда пішла не на той сервер? Запрошення, позначки PROD, перевірка вставлення й заборона мультивводу на PROD допомагають; ось що робить MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Не той бойовий сервер", "item": "https://myxterm.org/uk/articles/wrong-production-server-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як не виконати команду не на тому бойовому сервері: звички й налаштування, що працюють", "description": "Команда пішла не на той сервер? Запрошення, позначки PROD, перевірка вставлення й заборона мультивводу на PROD допомагають; ось що робить MyXterm.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як не виконати команду не на тому бойовому сервері: звички й налаштування, що працюють", "description": "Команда пішла не на той сервер? Запрошення, позначки PROD, перевірка вставлення й заборона мультивводу на PROD допомагають; ось що робить MyXterm.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
@@ -116,7 +116,7 @@
       </ol>
 
       <h2 id="myxterm">Що робить MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
       <p data-i18n="fact">Безпека продакшну проходить крізь увесь інтерфейс. Це правило, якого має дотримуватися кожна функція <a class="src" href="#s-mx">[2]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>Смуга ідентифікації на кожній панелі.</strong> Її не можна сховати. Вона починається із зафарбованої плашки PROD, STG, LAB або вашої власної мітки, за якою йдуть хост і проміжні хости. У розділеній вкладці кожна панель має власну смугу, а сама вкладка показує найнебезпечніше середовище серед своїх панелей.</li>

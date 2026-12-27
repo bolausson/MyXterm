@@ -35,19 +35,19 @@
   <meta property="og:title" content="לקוח FTP, FTPS ו־S3 לצד לשוניות ה־SSH | MyXterm">
   <meta property="og:description" content="באיזה פרוטוקול להעתיק קבצים, איך לבדוק FTPS ו־S3 משורת הפקודה, ואיך לפתוח FTP ואחסון S3 בלשונית לצד SSH.">
   <meta property="og:url" content="https://myxterm.org/he/articles/ftp-s3-client-with-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm על Mac: עץ ה־sessions, מסוף SSH וחלונית Files (SFTP) בחלון אחד.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="לקוח FTP, FTPS ו־S3 לצד לשוניות ה־SSH | MyXterm">
   <meta name="twitter:description" content="באיזה פרוטוקול להעתיק קבצים, איך לבדוק FTPS ו־S3 משורת הפקודה, ואיך לפתוח FTP ואחסון S3 בלשונית לצד SSH.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="מאמרים על MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "דף הבית", "item": "https://myxterm.org/he/"}, {"@type": "ListItem", "position": 2, "name": "מאמרים", "item": "https://myxterm.org/he/articles/"}, {"@type": "ListItem", "position": 3, "name": "FTP ו־S3 לצד SSH", "item": "https://myxterm.org/he/articles/ftp-s3-client-with-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS ואחסון S3 באותו חלון עם ה־sessions של SSH", "description": "באיזה פרוטוקול להעתיק קבצים, איך לבדוק FTPS ו־S3 משורת הפקודה, ואיך לפתוח FTP ואחסון S3 בלשונית לצד SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS ואחסון S3 באותו חלון עם ה־sessions של SSH", "description": "באיזה פרוטוקול להעתיק קבצים, איך לבדוק FTPS ו־S3 משורת הפקודה, ואיך לפתוח FTP ואחסון S3 בלשונית לצד SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "האם SFTP זה אותו דבר כמו FTPS?", "acceptedAnswer": {"@type": "Answer", "text": "לא. SFTP הוא פרוטוקול קבצים בתוך SSH, על פורט 22 עם חשבון ה־SSH שלכם. FTPS הוא ה־FTP הישן עם TLS מסביבו, על פורט 21 עם תעודה. לקוח של אחד לא מדבר את השני, אלא אם נבנה לשניהם."}}, {"@type": "Question", "name": "אפשר לעיין ב־bucket של S3 כמו בתיקייה?", "acceptedAnswer": {"@type": "Answer", "text": "כן, עם לקוח שמציג את התחילית המשותפת של שמות האובייקטים כתיקיות. שינוי שם של תיקייה כזו אומר להעתיק כל אובייקט בתוכה, ולכן MyXterm משנה שמות של קבצים אבל לא של תיקיות."}}, {"@type": "Question", "name": "האם MyXterm עובד עם Amazon S3?", "acceptedAnswer": {"@type": "Answer", "text": "יש אפשרות כזו, אבל היא לא אומתה. הוא נבדק עם ארבעה שרתים תואמי S3. ל־Amazon S3 השתמשו בשורת הפקודה של AWS, ב־Cyberduck או ב־rclone עד שזה ישתנה."}}, {"@type": "Question", "name": "האם עדיין כדאי להריץ שרת FTP?", "acceptedAnswer": {"@type": "Answer", "text": "רק אם מכשיר או שותף לא מסוגלים לשום דבר אחר, ואז עם FTPS או ברשת נפרדת. למי שיש חשבון בשרת, SFTP לא דורש שירות נוסף ולא פורטים נוספים."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics פעיל בדפדפן הזה.", "analytics_off": "ביטלתם את ההסכמה: Google Analytics כבוי בדפדפן הזה.", "analytics_gpc": "הדפדפן שלכם שולח Global Privacy Control, ולכן Google Analytics כבוי.", "analytics_opt_out": "ביטול הסכמה ל־analytics", "analytics_opt_in": "הפעלת analytics מחדש"}</script>
 </head>
@@ -139,7 +139,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <ul data-i18n="fact">
       <li><strong><bdi dir="ltr">S3</bdi></strong> נבדק מול <bdi dir="ltr">RustFS</bdi>, <bdi dir="ltr">SeaweedFS</bdi>, <bdi dir="ltr">Garage</bdi> ו־<bdi dir="ltr">Versity S3 Gateway. Amazon S3</bdi> עצמו, <bdi dir="ltr">MinIO</bdi>, <bdi dir="ltr">Ceph</bdi>, <bdi dir="ltr">Wasabi</bdi>, <bdi dir="ltr">R2</bdi> ו־<bdi dir="ltr">B2</bdi> לא אומתו. נסו אותו על <bdi dir="ltr">bucket</bdi> שאתם יכולים להרשות לעצמכם לאבד.</li>
       <li><strong><bdi dir="ltr">FTP</bdi></strong> נבדק מול <bdi dir="ltr">vsftpd</bdi> ו־<bdi dir="ltr">ProFTPD. IIS</bdi>, <bdi dir="ltr">FileZilla Server</bdi> וציוד רשת לא אומתו.</li>
-      <li><strong>ידנית,</strong> אף אחד עדיין לא עבר על החלונות לכתיבת קבצים; הבדיקות האלה הורצו על ידי תוכנות.</li>
+      <li><strong>ידנית,</strong> עם קובצי בדיקה קטנים: ב־<bdi dir="ltr">Mac</bdi> העלינו קובץ דרך <bdi dir="ltr">FTPS</bdi> ומחקנו אותו; ב־<bdi dir="ltr">Windows 11</bdi> שינינו שמות ומחקנו קבצים דרך <bdi dir="ltr">FTP</bdi> ובאחסון <bdi dir="ltr">S3</bdi>. שאר הבדיקות הורצו על ידי תוכנות.</li>
       <li><strong>לא קיים:</strong> <bdi dir="ltr">implicit FTPS</bdi> (פורט 990), מצב <bdi dir="ltr">active</bdi>, המשך העברה שנקטעה, כמה חלקים של קובץ <bdi dir="ltr">S3</bdi> אחד בו־זמנית, פרופילים ו־<bdi dir="ltr">SSO</bdi> של <bdi dir="ltr">AWS</bdi>, הרשאות, גרסאות ותגים.</li>
       </ul>
 
@@ -187,7 +187,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
         <li id="s-cyberduck">דף הבית של <bdi dir="ltr">Cyberduck</bdi>: <a href="https://cyberduck.io/"><bdi dir="ltr">cyberduck.io</bdi></a></li>
         <li id="s-winscp">מבוא ל־<bdi dir="ltr">WinSCP</bdi>: <a href="https://winscp.net/eng/docs/introduction"><bdi dir="ltr">winscp.net/eng/docs/introduction</bdi></a></li>
       </ol>
-      <p class="updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -237,7 +237,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא פרויקט עצמאי ואינו קשור ל־<bdi dir="ltr">Mobatek</bdi> או ל־<bdi dir="ltr">MobaXterm. MobaXterm</bdi> הוא סימן מסחרי של <bdi dir="ltr">Mobatek</bdi>. האתר משתמש ב־<bdi dir="ltr">Google Analytics</bdi>, ששומר <bdi dir="ltr">cookies</bdi>, כדי לספור ביקורים (<a href="/he/privacy#analytics">פרטיות ואי־הצטרפות</a>); דפי ההורדה וה־<bdi dir="ltr">releases</bdi> פונים גם ל־<bdi dir="ltr">GitHub API</bdi> הציבורי כדי לקבל את רשימת הגרסאות.</p>
       <p><bdi dir="ltr">PuTTY</bdi>, <bdi dir="ltr">KiTTY</bdi>, <bdi dir="ltr">Termius</bdi>, <bdi dir="ltr">SecureCRT</bdi>, <bdi dir="ltr">Xshell</bdi>, <bdi dir="ltr">Royal TS</bdi>, <bdi dir="ltr">Royal TSX</bdi>, <bdi dir="ltr">Remote Desktop Manager</bdi>, <bdi dir="ltr">Tabby</bdi>, <bdi dir="ltr">mRemoteNG</bdi>, <bdi dir="ltr">Remmina</bdi>, <bdi dir="ltr">WindTerm</bdi>, <bdi dir="ltr">electerm</bdi>, Á<bdi dir="ltr">sbr</bdi>ú <bdi dir="ltr">Connection Manager</bdi>, <bdi dir="ltr">1Password</bdi>, <bdi dir="ltr">Bitwarden</bdi> ו־<bdi dir="ltr">KeePassXC</bdi> הם סימנים מסחריים של בעליהם; <bdi dir="ltr">MyXterm</bdi> אינו קשור אליהם, אינו מאושר על ידם ואינו ממומן על ידם. הם מוזכרים רק כדי לתאר תאימות והבדלים.</p>
       <p><bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">macOS</bdi> הם סימנים מסחריים של <bdi dir="ltr">Apple Inc. Windows</bdi> הוא סימן מסחרי של <bdi dir="ltr">Microsoft Corporation. Linux</bdi> הוא סימן מסחרי רשום של <bdi dir="ltr">Linus Torvalds</bdi>. סמלי <bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">Linux</bdi> מתוך <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>; סמל <bdi dir="ltr">Windows</bdi> הוא חלון כללי שצויר עבור האתר.</p>
-      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

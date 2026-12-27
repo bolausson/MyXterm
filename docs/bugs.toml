@@ -6830,3 +6830,27 @@ severity = "medium"
 status = "fixed"
 # Root cause: Proxmox collects the states of its cluster list only every few seconds.
 notes = "The machines that were started or stopped here are asked themselves with every refresh. Tests: a_guest_that_was_touched_is_asked_itself, nothing_is_sent_before_the_certificate_is_trusted."
+
+[[bug]]
+id = "BUG-288"
+title = "Windows portable: an update from inside the program installs nothing (LICENSE is missing)"
+source = "Hand test of the released 1.0.0 on Windows 11, update from 0.1.5 (2026-12-27)"
+report_date = "2026-12-27"
+affected_version = "0.1.0 to 1.0.0"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+# Root cause: boot::prepare and go_back emptied the shared work folder before every file instead of once.
+notes = "Only installs of several files in one folder were affected. Test: an_update_of_many_files_in_one_folder_installs_all_and_can_go_back. Issue #435."
+
+[[bug]]
+id = "BUG-289"
+title = "Windows: the update helper doesn't notice that MyXterm still runs"
+source = "Hand test of 1.0.1-rc.2 on Windows 11 (2026-12-27)"
+report_date = "2026-12-27"
+affected_version = "0.1.0 to 1.0.0"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+# Root cause: the helper opened the program file for reading without sharing; Windows allows that for a running program.
+notes = "The files were replaced and a second MyXterm was started while the old one was still open. Now the processes are looked up. Test: running::a_program_is_running_until_its_process_ends (Windows)."

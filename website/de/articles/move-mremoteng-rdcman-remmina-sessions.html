@@ -35,19 +35,19 @@
   <meta property="og:title" content="mRemoteNG/RDCMan-Sessions auf Mac/Linux umziehen | MyXterm">
   <meta property="og:description" content="Verbindungen aus mRemoteNG, RDCMan, Remmina oder Tabby auf Mac/Linux übertragen: wo die Dateien liegen, was mitkommt und warum Passwörter bleiben.">
   <meta property="og:url" content="https://myxterm.org/de/articles/move-mremoteng-rdcman-remmina-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm auf dem Mac: der Session-Baum, ein SSH-Terminal und das Files-Panel (SFTP) in einem Fenster.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="mRemoteNG/RDCMan-Sessions auf Mac/Linux umziehen | MyXterm">
   <meta name="twitter:description" content="Verbindungen aus mRemoteNG, RDCMan, Remmina oder Tabby auf Mac/Linux übertragen: wo die Dateien liegen, was mitkommt und warum Passwörter bleiben.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "Sessions aus mRemoteNG, RDCMan, Remmina oder Tabby übertragen", "item": "https://myxterm.org/de/articles/move-mremoteng-rdcman-remmina-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Sessions aus mRemoteNG, RDCMan, Remmina oder Tabby auf einen Mac oder Linux übertragen", "description": "Verbindungen aus mRemoteNG, RDCMan, Remmina oder Tabby auf Mac/Linux übertragen: wo die Dateien liegen, was mitkommt und warum Passwörter bleiben.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/move-mremoteng-rdcman-remmina-sessions", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Sessions aus mRemoteNG, RDCMan, Remmina oder Tabby auf einen Mac oder Linux übertragen", "description": "Verbindungen aus mRemoteNG, RDCMan, Remmina oder Tabby auf Mac/Linux übertragen: wo die Dateien liegen, was mitkommt und warum Passwörter bleiben.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/move-mremoteng-rdcman-remmina-sessions", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Gibt es mRemoteNG für Mac oder Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. Das Projekt veröffentlicht es nur für Windows. Sie können die Verbindungen als XML exportieren und in einen Client importieren, der auf Ihrem System läuft, oder die SSH-Verbindungen in ~/.ssh/config umwandeln."}}, {"@type": "Question", "name": "Kann ich eine .rdg-Datei auf dem Mac öffnen?", "acceptedAnswer": {"@type": "Answer", "text": "Nicht mit Remote Desktop Connection Manager, das ist ein Windows-Programm. Eine .rdg-Datei ist XML, Sie können die Servernamen also in einem Texteditor lesen, und MyXterm importiert ihre Gruppen und Server."}}, {"@type": "Question", "name": "Kann ich meine gespeicherten Passwörter mitnehmen?", "acceptedAnswer": {"@type": "Answer", "text": "Nicht aus diesen vier Programmen nach MyXterm. Der Import zählt sie nur. Passwörter von RDCMan sind an Ihr Windows-Konto oder ein Zertifikat gebunden, sie ließen sich auf einem anderen Computer ohnehin nicht öffnen."}}, {"@type": "Question", "name": "Ändert der Import mein altes Programm?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. MyXterm liest nur die Datei, die Sie wählen. mRemoteNG, RDCMan, Remmina und Tabby arbeiten damit weiter wie zuvor."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
@@ -140,9 +140,9 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
         <table>
           <thead><tr><th scope="col">Aus</th><th scope="col">Wird übernommen</th><th scope="col">Bleibt zurück</th></tr></thead>
           <tbody>
-            <tr><th scope="row">mRemoteNG</th><td data-label="Wird übernommen">Ordner und geerbte Einstellungen; SSH, Telnet, RDP, VNC, HTTP und HTTPS; Host, Port, Benutzer, Beschreibung</td><td data-label="Bleibt zurück">Rlogin und RAW, SSH-Tunnel, RD Gateway, externe Tools</td></tr>
-            <tr><th scope="row">RDCMan</th><td data-label="Wird übernommen">Gruppen als Ordner; Name, Computer, Port, Benutzer und Domäne, auch wenn eine Gruppe sie setzt; Kommentar</td><td data-label="Bleibt zurück">RD Gateway, Startprogramme, freigegebene Laufwerke, Hyper-V-Konsolen, intelligente Gruppen</td></tr>
-            <tr><th scope="row">Remmina</th><td data-label="Wird übernommen">Gruppen; SSH, SFTP (als SSH), RDP, VNC; Server, Port, Benutzer, Domäne, Schlüsselpfad</td><td data-label="Bleibt zurück">SSH-Tunnel, Gateway, freigegebene Ordner, Befehle</td></tr>
+            <tr><th scope="row">mRemoteNG</th><td data-label="Wird übernommen">Ordner und geerbte Einstellungen; SSH, Telnet, RDP, VNC, HTTP und HTTPS; Host, Port, Benutzer, Beschreibung; das RD Gateway eines RDP-Eintrags</td><td data-label="Bleibt zurück">Rlogin und RAW, SSH-Tunnel, externe Tools</td></tr>
+            <tr><th scope="row">RDCMan</th><td data-label="Wird übernommen">Gruppen als Ordner; Name, Computer, Port, Benutzer und Domäne, auch wenn eine Gruppe sie setzt; Kommentar; RD Gateway</td><td data-label="Bleibt zurück">Startprogramme, freigegebene Laufwerke, Hyper-V-Konsolen, intelligente Gruppen</td></tr>
+            <tr><th scope="row">Remmina</th><td data-label="Wird übernommen">Gruppen; SSH, SFTP (als SSH), RDP, VNC; Server, Port, Benutzer, Domäne, Schlüsselpfad; das RD Gateway eines RDP-Eintrags</td><td data-label="Bleibt zurück">SSH-Tunnel, freigegebene Ordner, Befehle</td></tr>
             <tr><th scope="row">Tabby</th><td data-label="Wird übernommen">SSH- und Telnet-Profile, Gruppen, Jump-Hosts, Schlüsseldatei, Agent- und X11-Weiterleitung</td><td data-label="Bleibt zurück">Serielle und lokale Profile, Proxys, Weiterleitungen; eine verschlüsselte Konfigurationsdatei</td></tr>
           </tbody>
         </table>
@@ -152,7 +152,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
 
       <h2 id="other">Wann ein anderes Tool besser passt</h2>
       <ul>
-      <li><strong>Vor allem RDP über ein Gateway:</strong> Der RDP-Tab von MyXterm kann kein RD Gateway. Die Windows App von Microsoft auf dem Mac kann es <a class="src" href="#s-winapp">[4]</a>, und Remmina unter Linux ist ein ausgereifter RDP- und VNC-Client.</li>
+      <li><strong>Ein Gateway, das Microsoft Entra ID oder eine Smartcard verlangt:</strong> MyXterm meldet sich an einem <a href="/de/articles/rd-gateway-client-mac-windows-linux">Remotedesktopgateway</a> nur mit Benutzername und Passwort an. Die Windows App von Microsoft verbindet sich auch auf dem Mac über ein Gateway <a class="src" href="#s-winapp">[4]</a>.</li>
       <li><strong>Sie bleiben bei Windows:</strong> Behalten Sie mRemoteNG oder RDCMan. Microsoft hat RDCMan 3.23 am 5. November 2026 veröffentlicht <a class="src" href="#s-rdc">[2]</a>.</li>
       <li><strong>Nur SSH, in einem Terminal, das Ihnen gefällt:</strong> Die Konfigurationsdatei oben ist alles, was Sie brauchen.</li>
       </ul>
@@ -186,7 +186,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
         <li id="s-winapp">Apple App Store, Windows App (verbindet sich über ein Remote Desktop Gateway): <a href="https://apps.apple.com/us/app/windows-app/id1295203466">apps.apple.com</a></li>
         <li id="s-mx">MyXterm-Benutzerhandbuch, Sessions importieren (Speicherorte der Dateien und was übernommen wird): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/IMPORT.md">docs/user/IMPORT.md</a></li>
       </ol>
-      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -236,7 +236,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden und KeePassXC sind Marken ihrer Inhaber; MyXterm steht mit keinem von ihnen in Verbindung und wird von keinem unterstützt oder gesponsert. Sie werden nur genannt, um Kompatibilität und Unterschiede zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

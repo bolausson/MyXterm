@@ -35,14 +35,14 @@
   <meta property="og:title" content="Аналог PuTTY для Mac, Linux и Windows | MyXterm">
   <meta property="og:description" content="Аналог PuTTY с вкладками, деревом сессий и SFTP по тому же подключению. Бесплатно, с открытым кодом, для Mac, Linux и Windows; импорт сессий PuTTY.">
   <meta property="og:url" content="https://myxterm.org/ru/putty-alternative">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сессий, SSH-терминал и панель Files (SFTP) в одном окне.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Аналог PuTTY для Mac, Linux и Windows | MyXterm">
   <meta name="twitter:description" content="Аналог PuTTY с вкладками, деревом сессий и SFTP по тому же подключению. Бесплатно, с открытым кодом, для Mac, Linux и Windows; импорт сессий PuTTY.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Альтернативы", "item": "https://myxterm.org/ru/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Аналог PuTTY", "item": "https://myxterm.org/ru/putty-alternative"}]}</script>
@@ -79,7 +79,7 @@
       <h1>Аналог PuTTY с вкладками для Mac, Linux и Windows</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 представляет собой одну бесплатную программу с открытым исходным кодом (Apache-2.0) для macOS, Windows и Linux: SSH, SFTP, FTP и S3, RDP и VNC, Telnet и serial, туннели, контейнеры, tmux и монитор хоста во вкладках одного окна. Платной редакции и аккаунта нет. PuTTY называет себя бесплатной реализацией SSH и Telnet для платформ Windows и Unix; MyXterm добавляет дерево сессий, вкладки и файловый браузер и открывает ваши сессии PuTTY и ключи .ppk. <a class="src" href="#s-putty">[1]</a></p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> является текущим стабильным релизом. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока без подписи кода.</strong></span> <span>Релизы тестируются на macOS (Apple silicon), Windows 11 и Ubuntu Linux</span> <span><a href="/ru/docs/changelog#v1.0.0-limitations">Известные ограничения</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> является текущим стабильным релизом. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока без подписи кода.</strong></span> <span>Релизы тестируются на macOS (Apple silicon), Windows 11 и Ubuntu Linux</span> <span><a href="/ru/docs/changelog#v1.0.0-limitations">Известные ограничения</a></span></p>
 
       <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#glance">Вкратце</a></li><li><a href="#differs">Что даёт MyXterm</a></li><li><a href="#move">Перенос сессий PuTTY</a></li><li><a href="#behind">Что есть в PuTTY и чего нет в MyXterm</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
 
@@ -91,7 +91,7 @@
           <tbody>
             <tr><th scope="row">Платформы</th><td data-label="PuTTY">Windows и Unix <a class="src" href="#s-putty">[1]</a>. В FAQ сомневаются, что основная команда когда-нибудь закончит версию для Mac <a class="src" href="#s-putty-faq">[3]</a></td><td data-label="MyXterm">Одна нативная программа для macOS, Windows и Linux</td></tr>
             <tr><th scope="row">Лицензия и цена</th><td data-label="PuTTY">Бесплатно, лицензия MIT <a class="src" href="#s-putty-licence">[2]</a></td><td data-label="MyXterm">Бесплатно, Apache-2.0, одна редакция</td></tr>
-            <tr><th scope="row">Протоколы</th><td data-label="PuTTY">SSH, Telnet, Rlogin и SUPDUP <a class="src" href="#s-putty-ch1">[4]</a>; локальный последовательный порт <a class="src" href="#s-putty-ch3">[5]</a></td><td data-label="MyXterm">SSH, Telnet, serial, mosh и локальные оболочки. RDP и VNC во вкладке или в программе вашей системы. У RDP есть буфер обмена, а звук и общие папки, когда вы их включаете; у VNC пока нет ни буфера обмена, ни передачи файлов. Rlogin и raw TCP нет</td></tr>
+            <tr><th scope="row">Протоколы</th><td data-label="PuTTY">SSH, Telnet, Rlogin и SUPDUP <a class="src" href="#s-putty-ch1">[4]</a>; локальный последовательный порт <a class="src" href="#s-putty-ch3">[5]</a></td><td data-label="MyXterm">SSH, Telnet, serial, mosh и локальные оболочки. RDP и VNC во вкладке или в программе вашей системы. RDP работает через шлюз удалённых рабочих столов, а на macOS и Windows и на нескольких мониторах; у него есть буфер обмена, а звук и общие папки, когда вы их включаете; у VNC пока нет ни буфера обмена, ни передачи файлов. Rlogin и raw TCP нет</td></tr>
             <tr><th scope="row">Несколько сессий в одном окне</th><td data-label="PuTTY">Окна с вкладками есть в списке пожеланий с оценкой <q>сложно</q> (tricky) <a class="src" href="#s-putty-wish">[6]</a></td><td data-label="MyXterm">Вкладки и до 9 панелей на вкладку</td></tr>
             <tr><th scope="row">Сохранённые сессии</th><td data-label="PuTTY">Хранятся в реестре Windows, в Unix&nbsp;— в <code>~/.putty</code> <a class="src" href="#s-putty-faq">[3]</a>; удобная работа с большим числом сохранённых сессий&nbsp;— пункт списка пожеланий <a class="src" href="#s-putty-wish">[6]</a></td><td data-label="MyXterm">Дерево сессий с папками, метками окружений, избранным и поиском, хранится в файле в папке данных приложения</td></tr>
             <tr><th scope="row">Пароли</th><td data-label="PuTTY">Намеренно не запоминаются <a class="src" href="#s-putty-faq">[3]</a></td><td data-label="MyXterm">По желанию и только в хранилище ключей ОС, никогда в файле</td></tr>
@@ -172,7 +172,7 @@
         <li><a href="/ru/docs/features">Статус функций по ID</a> и <a href="/ru/docs/security">модель безопасности</a></li>
         <li><a href="/ru/securecrt-alternative">Аналог SecureCRT</a> и <a href="/ru/xshell-alternative">аналог Xshell</a>&nbsp;— для других SSH-клиентов под Windows</li>
       </ul>
-      <p data-i18n="fact" class="updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p data-i18n="fact" class="updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -221,7 +221,7 @@
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>PuTTY&nbsp;— товарный знак своих владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ими. Название упоминается только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

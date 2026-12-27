@@ -33,19 +33,19 @@
   <meta property="og:title" content="Set up MyXterm on Windows: install, first session, WSL">
   <meta property="og:description" content="Install MyXterm on Windows 10 or 11 with the .msi, the portable zip, Scoop or the Store: first session, WSL tabs, RDP, COM ports and known limits.">
   <meta property="og:url" content="https://myxterm.org/articles/myxterm-on-windows">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Set up MyXterm on Windows: install, first session, WSL">
   <meta name="twitter:description" content="Install MyXterm on Windows 10 or 11 with the .msi, the portable zip, Scoop or the Store: first session, WSL tabs, RDP, COM ports and known limits.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "MyXterm on Windows", "item": "https://myxterm.org/articles/myxterm-on-windows"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Set up MyXterm on Windows: install, first session, WSL, RDP and COM ports", "description": "Install MyXterm on Windows 10 or 11 with the .msi, the portable zip, Scoop or the Store: first session, WSL tabs, RDP, COM ports and known limits.", "datePublished": "2026-12-06", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/myxterm-on-windows", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Set up MyXterm on Windows: install, first session, WSL, RDP and COM ports", "description": "Install MyXterm on Windows 10 or 11 with the .msi, the portable zip, Scoop or the Store: first session, WSL tabs, RDP, COM ports and known limits.", "datePublished": "2026-12-06", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/myxterm-on-windows", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does MyXterm work with WSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every WSL distribution that wsl.exe -l -q lists appears in the shell picker and opens in a local tab."}}, {"@type": "Question", "name": "Can I use MyXterm on Windows without administrator rights?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, with the portable .zip or Scoop. Only the .msi needs administrator approval, because it installs for all users."}}, {"@type": "Question", "name": "Does MyXterm use the OpenSSH client built into Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Not by default. New sessions use MyXterm's built-in SSH engine; you can switch a session to the system OpenSSH."}}, {"@type": "Question", "name": "Why does SmartScreen warn about MyXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Because the Windows files are not code-signed yet. Check the SHA-256, then choose More info and Run anyway. Don't turn SmartScreen off."}}]}</script>
 </head>
 <body>
@@ -133,13 +133,13 @@ scoop install myxterm/myxterm</code></pre>
       <p data-i18n="fact">These screenshots were taken on Windows 11 on 6 December 2026, with SSH to the same PC (127.0.0.1). Releases are tried on Windows 11 before they are published, and most of what 1.0.0 adds was tried there; the <a href="/docs/changelog#v1.0.0-limitations">release notes</a> say what was not.</p>
 
       <h2 id="rdp">Remote Desktop (RDP) and VNC on Windows</h2>
-      <p data-i18n="fact">RDP sessions open in a MyXterm tab by default. The tab has Network Level Authentication, a certificate check and the clipboard, and from version 1.0.0 sound and shared folders, both off by default. While the desktop has the keyboard, the Windows key goes to it; Win+L still locks your own PC. It has no Remote Desktop Gateway. If you prefer Remote Desktop Connection, choose the system app in <strong>Settings › Remote desktop</strong> or in the session's <strong>Open in</strong>; the session stays in the same sidebar. VNC sessions open in a MyXterm tab by default; with the system app chosen they open in TigerVNC, RealVNC, TightVNC or UltraVNC. MyXterm never passes a password to a system client; the client asks for it. What the RDP tab does and doesn't do is in <a href="/articles/free-rdp-client-mac">our RDP article</a>.</p>
+      <p data-i18n="fact">RDP sessions open in a MyXterm tab by default. The tab has Network Level Authentication, a certificate check and the clipboard, and from version 1.0.0 sound and shared folders, both off by default. While the desktop has the keyboard, the Windows key goes to it; Win+L still locks your own PC. It connects through a <a href="/articles/rd-gateway-client-mac-windows-linux">Remote Desktop Gateway</a> and can fill <a href="/articles/rdp-multiple-monitors-mac-windows">several monitors</a>. If you prefer Remote Desktop Connection, choose the system app in <strong>Settings › Remote desktop</strong> or in the session's <strong>Open in</strong>; the session stays in the same sidebar. VNC sessions open in a MyXterm tab by default; with the system app chosen they open in TigerVNC, RealVNC, TightVNC or UltraVNC. MyXterm never passes a password to a system client; the client asks for it. What the RDP tab does and doesn't do is in <a href="/articles/free-rdp-client-mac">our RDP article</a>.</p>
 
       <h2 id="serial">Serial consoles on COM ports</h2>
       <p data-i18n="fact">A serial session opens a COM port such as <code>COM3</code>. The port list is read when you open it, so plug the adapter in first. Line settings are yours to set, and presets for Cisco, Juniper, Arista and FortiGate consoles fill in the vendors' documented values. <kbd>Ctrl+Shift+F9</kbd> sends BREAK. If the port won't open, it is usually open in another program. Serial was tested on a virtual port pair on a Mac; not with a real adapter on Windows.</p>
 
       <h2 id="x11">X11 forwarding and the experimental X server</h2>
-      <p data-i18n="fact">Programs of a Linux server can open their windows on your PC through an X server you install, such as VcXsrv. The <code>.msi</code> and the <code>.zip</code> of version 1.0.0 also contain MyXterm's own, experimental X server. It is off until you switch it on for a session, because a program on that server can then see your screen. The Microsoft Store version doesn't have it. <a href="/articles/x-server-windows-x11-forwarding">X11 forwarding on Windows</a> compares the choices and explains the risk.</p>
+      <p data-i18n="fact">Programs of a Linux server can open their windows on your PC through an X server you install, such as VcXsrv. Version 1.0.0 also contains MyXterm's own, experimental X server. It is off until you switch it on for a session, because a program on that server can then see your screen. <a href="/articles/x-server-windows-x11-forwarding">X11 forwarding on Windows</a> compares the choices and explains the risk.</p>
 
       <h2 id="keyboard">Keyboard shortcuts on Windows</h2>
       <p data-i18n="fact">Plain Ctrl+letter belongs to the shell, so app shortcuts use Ctrl+Shift, as in Windows Terminal: <kbd>Ctrl+Shift+T</kbd> new tab, <kbd>Ctrl+Shift+W</kbd> close tab, <kbd>Ctrl+Shift+K</kbd> command palette, <kbd>Ctrl+Shift+C</kbd> and <kbd>Ctrl+Shift+V</kbd> copy and paste (also <kbd>Ctrl+Insert</kbd> and <kbd>Shift+Insert</kbd>), <kbd>Ctrl+Shift+D</kbd> and <kbd>Ctrl+Shift+S</kbd> split right and down, <kbd>Alt+1</kbd> to <kbd>Alt+9</kbd> switch tabs. No shortcut needs Alt and Shift together, because that pair switches the keyboard layout on Windows. AltGr types its characters in terminals (German AltGr+Q gives @, AltGr+7 gives {), as in Windows Terminal. From version 1.0.0 Alt plus a key reaches the program, for example in nano, Emacs and the shell; <q>Alt as Meta</q> in Settings turns that off.</p>
@@ -193,11 +193,11 @@ scoop install myxterm/myxterm</code></pre>
       <h2 id="sources">Sources</h2>
       <ol data-i18n="fact" class="small">
         <li><a href="/download-windows">MyXterm for Windows</a>: requirements, files, install, data and uninstall.</li>
-        <li>MyXterm changelog, 0.1.0 and its known limitations: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
+        <li>MyXterm release notes, 1.0.0 and its known limitations: <a href="/docs/changelog#v1.0.0-limitations">myxterm.org/docs/changelog</a></li>
         <li>MyXterm feature list, with what is verified: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a></li>
         <li>Release candidate 5 on Windows 11: <a href="/news/store-submission-and-windows-11">news, 4 December 2026</a></li>
       </ol>
-      <p class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -247,7 +247,7 @@ scoop install myxterm/myxterm</code></pre>
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden and KeePassXC are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

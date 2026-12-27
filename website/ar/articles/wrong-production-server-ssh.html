@@ -35,19 +35,19 @@
   <meta property="og:title" content="خادم إنتاج خاطئ: تجنّب الأوامر الخاطئة | MyXterm">
   <meta property="og:description" content="نفّذت أمرًا على الخادم الخطأ؟ موجّهات الأوامر وعلامات الإنتاج وفحوص اللصق ومنع الإدخال المتعدد على PROD، وكيف يساعد MyXterm في تفادي ذلك.">
   <meta property="og:url" content="https://myxterm.org/ar/articles/wrong-production-server-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm على Mac: شجرة الجلسات وطرفية SSH ولوحة Files (SFTP) في نافذة واحدة.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="خادم إنتاج خاطئ: تجنّب الأوامر الخاطئة | MyXterm">
   <meta name="twitter:description" content="نفّذت أمرًا على الخادم الخطأ؟ موجّهات الأوامر وعلامات الإنتاج وفحوص اللصق ومنع الإدخال المتعدد على PROD، وكيف يساعد MyXterm في تفادي ذلك.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="مقالات MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://myxterm.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المقالات", "item": "https://myxterm.org/ar/articles/"}, {"@type": "ListItem", "position": 3, "name": "خادم الإنتاج الخطأ", "item": "https://myxterm.org/ar/articles/wrong-production-server-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "كيف تتجنب تنفيذ أمر على خادم إنتاج خاطئ: عادات وإعدادات مجدية", "description": "نفّذت أمرًا على الخادم الخطأ؟ موجّهات الأوامر وعلامات الإنتاج وفحوص اللصق ومنع الإدخال المتعدد على PROD، وكيف يساعد MyXterm في تفادي ذلك.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "كيف تتجنب تنفيذ أمر على خادم إنتاج خاطئ: عادات وإعدادات مجدية", "description": "نفّذت أمرًا على الخادم الخطأ؟ موجّهات الأوامر وعلامات الإنتاج وفحوص اللصق ومنع الإدخال المتعدد على PROD، وكيف يساعد MyXterm في تفادي ذلك.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics مفعّل في هذا المتصفح.", "analytics_off": "لقد انسحبت: Google Analytics متوقف في هذا المتصفح.", "analytics_gpc": "يرسل متصفحك إشارة Global Privacy Control، ولذلك فإن Google Analytics متوقف.", "analytics_opt_out": "إلغاء الاشتراك في التحليلات", "analytics_opt_in": "تفعيل التحليلات مجددًا"}</script>
 </head>
 <body>
@@ -116,7 +116,7 @@
       </ol>
 
       <h2 id="myxterm">ما يفعله <bdi dir="ltr">MyXterm</bdi></h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مدير اتصالات وطرفية مجاني ومفتوح المصدر <bdi dir="ltr">(Apache-2.0)</bdi> لأنظمة <bdi dir="ltr">macOS</bdi> و<bdi dir="ltr">Linux</bdi> و<bdi dir="ltr">Windows</bdi>. <strong>الإصدار <data class="rel" value="v0.1.5">v0.1.5</data> هو الإصدار المستقر الحالي. بنيات <bdi dir="ltr">macOS</bdi> موقّعة وموثّقة <bdi dir="ltr">(notarized)</bdi>؛ أما بنيات <bdi dir="ltr">Windows</bdi> و<bdi dir="ltr">Linux</bdi> فغير موقّعة رقميًا حتى الآن.</strong></p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مدير اتصالات وطرفية مجاني ومفتوح المصدر <bdi dir="ltr">(Apache-2.0)</bdi> لأنظمة <bdi dir="ltr">macOS</bdi> و<bdi dir="ltr">Linux</bdi> و<bdi dir="ltr">Windows</bdi>. <strong>الإصدار <data class="rel" value="v1.0.0">v1.0.0</data> هو الإصدار المستقر الحالي. بنيات <bdi dir="ltr">macOS</bdi> موقّعة وموثّقة <bdi dir="ltr">(notarized)</bdi>؛ أما بنيات <bdi dir="ltr">Windows</bdi> و<bdi dir="ltr">Linux</bdi> فغير موقّعة رقميًا حتى الآن.</strong></p>
       <p data-i18n="fact">تمتد حماية الإنتاج عبر الواجهة كلها. وهي قاعدة يجب أن تلتزم بها كل ميزة <a class="src" href="#s-mx">[2]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>شريط هوية على كل جزء.</strong> لا يمكن إخفاؤه. يبدأ بلوحة مملوءة تعرض <bdi dir="ltr">PROD</bdi> أو <bdi dir="ltr">STG</bdi> أو <bdi dir="ltr">LAB</bdi> أو وسمك الخاص، يليها المضيف والمضيفات الوسيطة. في علامة تبويب مقسّمة يملك كل جزء شريطه، وتعرض علامة التبويب البيئة الأشد خطورة بين أجزائها.</li>

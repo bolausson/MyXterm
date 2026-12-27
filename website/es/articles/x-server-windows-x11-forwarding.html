@@ -35,19 +35,19 @@
   <meta property="og:title" content="Reenvío X11 en Windows: qué servidor X usar | MyXterm">
   <meta property="og:description" content="Mostrar en Windows programas Linux de un servidor SSH: VcXsrv, X410, Xming, WSLg y el servidor X experimental de MyXterm, ajustes y riesgos.">
   <meta property="og:url" content="https://myxterm.org/es/articles/x-server-windows-x11-forwarding">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm en un Mac: el árbol de sesiones, un terminal SSH y el panel Files (SFTP) en una sola ventana.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Reenvío X11 en Windows: qué servidor X usar | MyXterm">
   <meta name="twitter:description" content="Mostrar en Windows programas Linux de un servidor SSH: VcXsrv, X410, Xming, WSLg y el servidor X experimental de MyXterm, ajustes y riesgos.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Artículos de MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://myxterm.org/es/"}, {"@type": "ListItem", "position": 2, "name": "Artículos", "item": "https://myxterm.org/es/articles/"}, {"@type": "ListItem", "position": 3, "name": "Reenvío X11 en Windows", "item": "https://myxterm.org/es/articles/x-server-windows-x11-forwarding"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Reenvío X11 en Windows: servidores X, ajustes y lo que puede ver el lado remoto", "description": "Mostrar en Windows programas Linux de un servidor SSH: VcXsrv, X410, Xming, WSLg y el servidor X experimental de MyXterm, ajustes y riesgos.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/es/"}, "mainEntityOfPage": "https://myxterm.org/es/articles/x-server-windows-x11-forwarding", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Reenvío X11 en Windows: servidores X, ajustes y lo que puede ver el lado remoto", "description": "Mostrar en Windows programas Linux de un servidor SSH: VcXsrv, X410, Xming, WSLg y el servidor X experimental de MyXterm, ajustes y riesgos.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/es/"}, "mainEntityOfPage": "https://myxterm.org/es/articles/x-server-windows-x11-forwarding", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Tiene Windows un servidor X?", "acceptedAnswer": {"@type": "Answer", "text": "No para las sesiones SSH normales. WSL 2 trae uno con WSLg, pero solo pueden usarlo los programas Linux dentro de WSL. Para el ssh de PowerShell, PuTTY o MyXterm hace falta VcXsrv, X410, Xming o un cliente que traiga el suyo."}}, {"@type": "Question", "name": "¿Qué significa «Can't open display»?", "acceptedAnswer": {"@type": "Answer", "text": "El programa del servidor no encontró ninguna pantalla X. Comprobar que el servidor X se ejecuta en el PC, que DISPLAY se definió ahí antes de ejecutar ssh, que se usó -X o -Y y que el servidor permite el reenvío X11 y tiene xauth."}}, {"@type": "Question", "name": "¿Va cifrado el reenvío X11 por SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Sí, entre el PC y el servidor. El cifrado no limita lo que el programa remoto puede hacer con la pantalla, por eso el servidor tiene que ser de confianza."}}, {"@type": "Question", "name": "¿Debo usar ssh -X o ssh -Y en Windows?", "acceptedAnswer": {"@type": "Answer", "text": "-X es la opción más cuidadosa, pero necesita en el PC un servidor X con la extensión SECURITY y xauth. X410 solo funciona con -Y. Usar -Y solo con servidores a los que también se les confiaría el teclado."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics está activado en este navegador.", "analytics_off": "La analítica está desactivada: Google Analytics no se ejecuta en este navegador.", "analytics_gpc": "El navegador envía Global Privacy Control, así que Google Analytics está desactivado.", "analytics_opt_out": "Desactivar la analítica", "analytics_opt_in": "Volver a activar la analítica"}</script>
 </head>
@@ -132,13 +132,13 @@ ssh -Y admin@build01.example.com</code></pre>
       <p data-i18n="fact">MyXterm para Windows funciona con un servidor X que ya se esté ejecutando en <code>localhost:0</code>. Desde la versión 1.0.0 también puede iniciar el suyo <a class="src" href="#s-mx">[12]</a>:</p>
       <ul data-i18n="fact">
       <li><strong>Desactivado hasta que se activa</strong> para una sesión: Edit session › Advanced › X11 forwarding › <q>MyXterm's own X server (experimental)</q>. Necesita el motor SSH de MyXterm.</li>
-      <li><strong>Está en el .zip y en el .msi, no en la versión de Microsoft Store.</strong> La versión de la Store no muestra esa opción.</li>
+      <li><strong>Está en el .zip, en el .msi y en la versión de Microsoft Store.</strong></li>
       <li><strong>Qué se permite:</strong> un programa del servidor remoto puede ver la pantalla de este equipo. Puede abrir una ventana sin título que cubra la pantalla y parezca el inicio de sesión de Windows, y recibe lo que se escriba ahí. Si aparece una pantalla de inicio de sesión sin haber bloqueado el PC, pulsar primero Ctrl+Alt+Del: a eso solo responde Windows.</li>
       <li><strong>Qué queda aislado:</strong> el servidor X se ejecuta como un programa aparte al que Windows mantiene lejos de los archivos, el portapapeles, el Registro y la red. Eso no protege la pantalla, y los archivos en unidades FAT y exFAT no tienen esa protección.</li>
       <li><strong>PROD pregunta cada vez,</strong> y tras una reconexión automática el servidor X queda apagado hasta que se vuelve a conectar a mano.</li>
       <li><strong>Falta:</strong> sonido, el portapapeles, 3D (OpenGL) y distribuciones de teclado distintas de la de EE.&nbsp;UU., la del Reino Unido, la alemana y la francesa.</li>
       </ul>
-      <p data-i18n="fact"><strong>Probado</strong> en Windows 11 y Windows 10 (1809) desde el <code>.zip</code>, con xterm, xeyes y xclock. <strong>Sin probar:</strong> programas grandes, varias pantallas, la copia que instala el <code>.msi</code>, y VcXsrv, X410 o Xming junto con MyXterm. En un Mac hace falta XQuartz en su lugar: <a href="/es/articles/x11-forwarding-macos-26-xquartz">reenvío X11 en macOS 26</a>. Para el resto de MyXterm en Windows, véase <a href="/es/articles/myxterm-on-windows">la guía de configuración</a>.</p>
+      <p data-i18n="fact"><strong>Probado</strong> en Windows 11 y Windows 10 (1809) desde el <code>.zip</code>, con xterm, xeyes y xclock. <strong>Sin probar:</strong> programas grandes, varias pantallas, la copia que instala el <code>.msi</code>, la versión de Microsoft Store con una sesión real, y VcXsrv, X410 o Xming junto con MyXterm. En un Mac hace falta XQuartz en su lugar: <a href="/es/articles/x11-forwarding-macos-26-xquartz">reenvío X11 en macOS 26</a>. Para el resto de MyXterm en Windows, véase <a href="/es/articles/myxterm-on-windows">la guía de configuración</a>.</p>
       <p class="actions"><a class="btn btn-primary" href="/es/download">Descargar MyXterm</a> <a class="btn" href="/es/docs/features">Funciones y estado</a></p>
 
       <h2 id="faq">Preguntas frecuentes</h2>
@@ -175,7 +175,7 @@ ssh -Y admin@build01.example.com</code></pre>
         <li id="s-sshcfg">OpenSSH, página de manual de <code>ssh_config</code> (<code>ForwardX11Trusted</code>, <code>ForwardX11Timeout</code>): <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-mx">Guía de usuario de MyXterm, reenvío X11: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">docs/user/X11_FORWARDING.md</a></li>
       </ol>
-      <p class="updated">Última actualización: <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated">Última actualización: <time datetime="2026-12-27">27/12/2026</time></p>
       </article>
     </div>
   </main>
@@ -225,7 +225,7 @@ ssh -Y admin@build01.example.com</code></pre>
       <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden y KeePassXC son marcas de sus respectivos propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se nombran solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
-      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </footer>
 </body>

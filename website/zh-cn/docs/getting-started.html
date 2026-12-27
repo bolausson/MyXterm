@@ -35,14 +35,14 @@
   <meta property="og:title" content="在 macOS、Linux、Windows 上从源代码构建 | MyXterm 文档">
   <meta property="og:description" content="如何在 macOS、Linux 和 Windows 上从源代码构建并运行 MyXterm：工具链、依赖项、演示模式、数据位置、构建配置。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/docs/getting-started">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="在 macOS、Linux、Windows 上从源代码构建 | MyXterm 文档">
   <meta name="twitter:description" content="如何在 macOS、Linux 和 Windows 上从源代码构建并运行 MyXterm：工具链、依赖项、演示模式、数据位置、构建配置。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "文档", "item": "https://myxterm.org/zh-cn/docs/"}, {"@type": "ListItem", "position": 2, "name": "快速入门", "item": "https://myxterm.org/zh-cn/docs/getting-started"}]}</script>
@@ -82,7 +82,7 @@
       <h1>快速入门：从源代码构建</h1>
       
       <p data-i18n="fact" class="doc-meta">来源：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>、README 和 <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>，截至 1.0.0。</p>
-      <p data-i18n="fact" class="callout" role="note"><data class="rel" value="v0.1.5">v0.1.5</data> 是当前的稳定版。macOS 版本已签名并经公证；Windows 和 Linux 版本尚未做代码签名。各版本在 macOS（Apple 芯片）、Windows 11 和 Ubuntu Linux 上测试；Linux 软件包还在 CI 中对 10 个发行版做安装测试。请阅读本版本的<a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a>。</p>
+      <p data-i18n="fact" class="callout" role="note"><data class="rel" value="v1.0.0">v1.0.0</data> 是当前的稳定版。macOS 版本已签名并经公证；Windows 和 Linux 版本尚未做代码签名。各版本在 macOS（Apple 芯片）、Windows 11 和 Ubuntu Linux 上测试；Linux 软件包还在 CI 中对 10 个发行版做安装测试。请阅读本版本的<a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a>。</p>
 
       <p data-i18n="fact" class="lede">MyXterm 可在 macOS、Linux 和 Windows 上用 Rust 1.100 和 Cargo 从源代码构建：克隆仓库，然后运行 <code>cargo run --release -p myxterm-desktop</code>。</p>
 
@@ -145,7 +145,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">会话编辑器的<strong>日志</strong>选项卡可为每个会话单独设置：是否自动记录日志、保存文件夹、带实时预览的文件名模板（可转换 PuTTY 风格的 <code>&amp;H &amp;Y &amp;M &amp;D</code> 代码）、新建文件还是追加、纯文本还是原始字节，以及时间戳。<strong>编辑 › 将输出保存到文件…</strong>和<strong>将输出保存为 HTML…</strong>可按需保存回滚缓冲区。在 PROD 上，关闭自动日志或移动日志位置时，需要再保存一次进行确认。</p>
 
       <h3 id="x11">X11 转发</h3>
-      <p data-i18n="fact">在会话的“高级”设置中打开 <strong>X11 转发</strong>，即可把服务器上的图形程序以窗口形式显示在本机；两种 SSH 引擎都支持，默认按不受信任处理。本机需要一个 X 服务器：macOS 上用 XQuartz（刚装好时，窗格会提供<strong>启动 XQuartz</strong>），Linux 上用桌面自带的 Xorg 或 XWayland，Windows 上用 VcXsrv 或 X410。Windows 版 MyXterm 也自带一个 X 服务器：实验性功能，为某个会话打开后才启用，只应用于你信任的服务器，Microsoft Store 版中没有。服务器需要 <code>X11Forwarding yes</code> 和 <code>xauth</code>。详情：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>。</p>
+      <p data-i18n="fact">在会话的“高级”设置中打开 <strong>X11 转发</strong>，即可把服务器上的图形程序以窗口形式显示在本机；两种 SSH 引擎都支持，默认按不受信任处理。本机需要一个 X 服务器：macOS 上用 XQuartz（刚装好时，窗格会提供<strong>启动 XQuartz</strong>），Linux 上用桌面自带的 Xorg 或 XWayland，Windows 上用 VcXsrv 或 X410。Windows 版 MyXterm 也自带一个 X 服务器：实验性功能，为某个会话打开后才启用，且只应用于你信任的服务器。服务器需要 <code>X11Forwarding yes</code> 和 <code>xauth</code>。详情：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>。</p>
 
       <h3 id="keys">SSH 密钥和 known_hosts</h3>
       <p data-i18n="fact"><strong>工具 › SSH 密钥和 known_hosts</strong>（命令面板中也有）会列出 <code>~/.ssh</code> 中的密钥及其指纹，可生成 Ed25519（默认）、ECDSA 或 RSA 密钥，显示 SSH 代理持有的密钥，并允许你输入指纹的最后六个字符后删除 known_hosts 条目。密钥上的<strong>部署…</strong>会通过已打开的内置引擎 SSH 标签页，把它的公钥行加入 <code>authorized_keys</code>，作用与 <code>ssh-copy-id</code> 类似，并且会先显示将写入的完整一行以及目标账户。</p>
@@ -174,7 +174,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
 
       <h3 id="remote-desktop">远程桌面：rdp:// 和 vnc://，标签页中的 RDP</h3>
       <p data-i18n="fact">在“连接”框中（⌘K 或 Ctrl+Shift+K），输入 <code>rdp://user@host</code> 或 <code>vnc://host</code> 即可打开一个未保存的 RDP 或 VNC 会话，打开方式与已保存会话相同。</p>
-      <p data-i18n="fact">RDP 会话默认在 MyXterm 标签页中打开。“设置 &gt; 远程桌面 &gt; <strong>RDP 客户端</strong>”可选择“内置”或“系统应用”，每个会话也可以在编辑器的<strong>打开方式</strong>中单独选择。如果选了系统应用但没有安装，则在标签页中打开；经 SSH 会话的连接则用系统应用打开。标签页在窗格内完成登录，只要服务器提供就使用网络级别身份验证（NLA）（不用 NLA 登录前会先询问），并运行在独立的辅助进程中，因此崩溃只会终止该标签页。文本和文件可双向复制粘贴。声音和共享文件夹默认关闭，需在会话中打开。目前还没有：多显示器、RD Gateway、你的麦克风。听写和其他合成输入可以送达 Windows 控制台（11月30日已在 Windows Server 2022 实验机上验证）。每个 Linux 软件包都带有 RDP 辅助程序。</p>
+      <p data-i18n="fact">RDP 会话默认在 MyXterm 标签页中打开。“设置 &gt; 远程桌面 &gt; <strong>RDP 客户端</strong>”可选择“内置”或“系统应用”，每个会话也可以在编辑器的<strong>打开方式</strong>中单独选择。如果选了系统应用但没有安装，则在标签页中打开；经 SSH 会话的连接则用系统应用打开。标签页在窗格内完成登录，只要服务器提供就使用网络级别身份验证（NLA）（不用 NLA 登录前会先询问），并运行在独立的辅助进程中，因此崩溃只会终止该标签页。文本和文件可双向复制粘贴。声音和共享文件夹默认关闭，需在会话中打开。如果计算机位于远程桌面网关后面，请在会话中勾选<strong>通过远程桌面网关</strong>并输入网关地址（<a href="/zh-cn/articles/rd-gateway-client-mac-windows-linux">分步说明</a>）。在 macOS 和 Windows 上，身份栏中的<strong>使用多显示器</strong>会把桌面显示在全部显示器上（<a href="/zh-cn/articles/rdp-multiple-monitors-mac-windows">分步说明</a>）。你的麦克风从不传递给远程端。听写和其他合成输入可以送达 Windows 控制台（11月30日已在 Windows Server 2022 实验机上验证）。每个 Linux 软件包都带有 RDP 辅助程序。</p>
 
       <h3 id="vnc-viewer">VNC：自选查看器，以及 macOS 屏幕共享</h3>
       <p data-i18n="fact">VNC 会话在 MyXterm 标签页中打开。如果改选系统应用（“设置 &gt; 远程桌面 &gt; <strong>VNC 客户端</strong>”），它会使用找到的第一个查看器。要换用其他查看器，例如从 <code>.zip</code> 中解压的 TigerVNC，请在“设置 &gt; 远程桌面 &gt; <strong>VNC 查看器程序</strong>”中填写它的完整路径（在 Windows 上须为 <code>.exe</code>；不接受脚本和快捷方式）。它只会得到地址，绝不会得到密码，每次启动时都会重新检查路径；打开后的提示会写明程序名称。</p>
@@ -284,7 +284,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p>© 2026 Pavel Stegnii 和 MyXterm 贡献者 · 基于 <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

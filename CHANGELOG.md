@@ -53,6 +53,18 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 - The menu of the tab bar's free end takes the keyboard when it is opened with the mouse, so its letters and arrow keys work.
 - The session editor keeps its top edge: it was centred, so it jumped with the height of each of its pages.
 
+## [1.0.1] - 2026-12-27
+
+### Highlights
+
+- **Windows portable: the update from inside the program works.** From 1.0.0 and older it stopped and kept the old version.
+
+### Fixed
+
+- **Windows portable: the update from inside the program works (BUG-288, issue #435)**: updating a portable copy to 1.0.0 stopped with "… LICENSE is missing" and kept the old version, because the folder in which the new files wait was emptied before each of them. Going back to the previous version had the same fault. Nothing was lost: program and data stayed as they were. The update to this version works from 0.1.3 and later, because it is installed by the new version. The .msi, macOS, Linux and Scoop were not affected.
+- Windows portable: a copy that runs without the `MyXterm.portable` file stays that way after an update, so it finds its sessions. An update that is cut off half way, for example by a power loss, is undone at the next start, and one waits until MyXterm and its Remote Desktop, VNC and X server programs have really ended (BUG-288, BUG-289).
+- Team folders: a session whose jump hosts have tabs, line breaks or runs of spaces around them is refused, so nothing can push part of the address out of sight.
+
 ## [1.0.0] - 2026-12-27
 
 ### Highlights

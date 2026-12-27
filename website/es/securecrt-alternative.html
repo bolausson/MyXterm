@@ -35,14 +35,14 @@
   <meta property="og:title" content="Alternativa a SecureCRT de código abierto | MyXterm">
   <meta property="og:description" content="Alternativa a SecureCRT gratis y de código abierto para redes: pestañas, serie y Telnet, resaltado, importación de sesiones de SecureCRT.">
   <meta property="og:url" content="https://myxterm.org/es/securecrt-alternative">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm en un Mac: el árbol de sesiones, un terminal SSH y el panel Files (SFTP) en una sola ventana.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Alternativa a SecureCRT de código abierto | MyXterm">
   <meta name="twitter:description" content="Alternativa a SecureCRT gratis y de código abierto para redes: pestañas, serie y Telnet, resaltado, importación de sesiones de SecureCRT.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script src="/assets/lightbox.js" defer></script>
@@ -80,7 +80,7 @@
       <h1>Una alternativa gratuita y de código abierto a SecureCRT para ingenieros de redes y de sistemas</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 es un solo programa gratuito y de código abierto (Apache-2.0) para macOS, Windows y Linux: SSH, SFTP, FTP y S3, RDP y VNC, Telnet y serie, túneles, contenedores, tmux y un monitor de host, en pestañas de una sola ventana. No hay edición de pago ni cuenta. SecureCRT es un cliente de terminal comercial, que se vende por licencia con uno o tres años de actualizaciones; MyXterm no cuesta nada e importa las sesiones de SecureCRT con sus carpetas. <a class="src" href="#s-crt">[1]</a> <a class="src" href="#s-crt-pricing">[2]</a></p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> es la versión estable actual. Las compilaciones de macOS están firmadas y notarizadas; las de Windows y Linux aún no tienen firma de código.</strong></span> <span>Las versiones se prueban en macOS (Apple silicon), Windows 11 y Ubuntu Linux</span> <span><a href="/es/docs/changelog#v1.0.0-limitations">Limitaciones conocidas</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> es la versión estable actual. Las compilaciones de macOS están firmadas y notarizadas; las de Windows y Linux aún no tienen firma de código.</strong></span> <span>Las versiones se prueban en macOS (Apple silicon), Windows 11 y Ubuntu Linux</span> <span><a href="/es/docs/changelog#v1.0.0-limitations">Limitaciones conocidas</a></span></p>
 
       <nav class="on-this-page" aria-label="En esta página"><strong>En esta página</strong><ul><li><a href="#glance">De un vistazo</a></li><li><a href="#differs">Lo que ofrece MyXterm</a></li><li><a href="#move">Importar sesiones de SecureCRT</a></li><li><a href="#behind">Lo que tiene SecureCRT y le falta a MyXterm</a></li><li><a href="#faq">Preguntas frecuentes</a></li><li><a href="#sources">Fuentes</a></li></ul></nav>
 
@@ -92,7 +92,7 @@
           <tbody>
             <tr><th scope="row">Plataformas</th><td data-label="SecureCRT">Windows, macOS y Linux; VanDyke también ofrece SecureCRT para iOS <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Escritorio: macOS, Windows y Linux</td></tr>
             <tr><th scope="row">Precio</th><td data-label="SecureCRT">$119 por licencia con 1 año de actualizaciones, $190 con 3 años; descuentos por volumen; paquete SecureCRT + SecureFX $129 o $206 <a class="src" href="#s-crt-pricing">[2]</a>; evaluación de 30 días <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Gratuito, Apache-2.0, sin claves de licencia</td></tr>
-            <tr><th scope="row">Protocolos</th><td data-label="SecureCRT">SSH2, SSH1, Telnet, Telnet/TLS, serie, RDP (solo Windows) y otros <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">SSH-2, Telnet (también a través de un servidor SSH), serie, mosh. RDP y VNC en una pestaña, o en el programa del sistema. RDP tiene portapapeles, y sonido y carpetas compartidas cuando se activan; VNC todavía no tiene portapapeles ni transferencia de archivos. SSH-1 se rechaza por diseño</td></tr>
+            <tr><th scope="row">Protocolos</th><td data-label="SecureCRT">SSH2, SSH1, Telnet, Telnet/TLS, serie, RDP (solo Windows) y otros <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">SSH-2, Telnet (también a través de un servidor SSH), serie, mosh. RDP y VNC en una pestaña, o en el programa del sistema. RDP funciona a través de una puerta de enlace de Escritorio remoto y, en macOS y Windows, en varios monitores; tiene portapapeles, y sonido y carpetas compartidas cuando se activan; VNC todavía no tiene portapapeles ni transferencia de archivos. SSH-1 se rechaza por diseño</td></tr>
             <tr><th scope="row">Scripts</th><td data-label="SecureCRT">VBScript, JScript, PerlScript o Python <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Sin scripts. Fragmentos de comandos con campos que se piden; un comando de inicio por sesión y cambio a root tras iniciar sesión (<code>su -</code> o <code>sudo -i</code>); un comando en muchos hosts</td></tr>
             <tr><th scope="row">Pestañas y espacios de trabajo</th><td data-label="SecureCRT">Pestañas, grupos de pestañas, instantáneas (espacios de trabajo guardados), sesiones clonadas <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Pestañas, hasta 9 paneles divididos, pestañas en ventanas propias, espacios de trabajo guardados</td></tr>
             <tr><th scope="row">Comandos a muchas sesiones</th><td data-label="SecureCRT">Command Manager y barra de botones <a class="src" href="#s-crt">[1]</a></td><td data-label="MyXterm">Escritura en todos los paneles de una pestaña, con los paneles PROD fuera hasta que se incluyen; un cuadro que envía varias líneas a todos ellos</td></tr>
@@ -106,8 +106,8 @@
       </div>
 
       <div class="grid-2">
-        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/news/0.1.3/settings-terminal.png"><img src="/assets/news/0.1.3/settings-terminal.png" width="1120" height="730" loading="lazy" decoding="async" alt="Ajustes, Terminal: el selector de fuente con Cascadia Mono, tamaño de letra 13, el esquema de color, un campo para sus propios 16 colores y el tipo de terminal."></a><figcaption>Ajustes &gt; Terminal en Windows 11: fuente, tamaño, colores y tipo de terminal. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span></figcaption></figure>
-        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/news/0.1.3/become-root.png"><img src="/assets/news/0.1.3/become-root.png" width="1120" height="730" loading="lazy" decoding="async" alt="Una pestaña SSH en un prompt de root, con un aviso de que la sesión ejecuta su comando remoto en lugar del shell de inicio de sesión: sudo -i."></a><figcaption>Una sesión guardada que se convierte en root con <code>sudo -i</code> tras iniciar sesión. Datos de demostración ficticios. <span class="view-hint">Ver la ventana completa</span></figcaption></figure>
+        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-background-settings-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-background-settings-dark.webp"><img src="/assets/shots1120/v1-background-settings-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Configuración, Terminal en MyXterm: un campo para 16 colores propios, un tinte según el entorno, la imagen de fondo y el tipo de terminal."></picture></a><figcaption>Configuración &gt; Terminal: colores propios, una imagen de fondo y el tipo de terminal. Datos de demostración. <span class="view-hint">Ver la ventana completa</span></figcaption></figure>
+        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-highlight-rules-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-highlight-rules-dark.webp"><img src="/assets/shots1120/v1-highlight-rules-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Resaltado propio en MyXterm: una palabra o un patrón, siete colores, tres reglas y una línea de texto para probarlas."></picture></a><figcaption>Palabras y patrones propios en color, con un aviso si se quiere. Datos de demostración. <span class="view-hint">Ver la ventana completa</span></figcaption></figure>
       </div>
 
       <h2 id="differs">Lo que ofrece MyXterm</h2>
@@ -174,7 +174,7 @@
         <li><a href="/es/securecrt-license-key">Precio y licencia de SecureCRT</a>: lo que cuesta SecureCRT y lo que MyXterm cubre gratis</li>
         <li><a href="/es/articles/securecrt-free-license">Licencia gratuita de SecureCRT</a>: la prueba de 30 días y las opciones gratuitas</li>
       </ul>
-      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-12-26">26/12/2026</time></p>
+      <p data-i18n="fact" class="updated">Última actualización: <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -223,7 +223,7 @@
       <p data-i18n="fact">MyXterm es un proyecto independiente y no está afiliado a Mobatek ni a MobaXterm. MobaXterm es una marca comercial de Mobatek. Este sitio usa Google Analytics, que instala cookies, para contar las visitas (<a href="/es/privacy#analytics">privacidad y desactivación</a>); las páginas de descarga y de versiones también consultan la API pública de GitHub para obtener la lista de versiones.</p>
       <p>SecureCRT, SecureFX y VanDyke son marcas de sus propietarios; MyXterm no está afiliado a ninguno de ellos ni cuenta con su respaldo o patrocinio. Se mencionan solo para describir la compatibilidad y las diferencias.</p>
       <p>Apple y macOS son marcas comerciales de Apple Inc. Windows es una marca comercial de Microsoft Corporation. Linux es una marca registrada de Linus Torvalds. Iconos de Apple y Linux de <a href="https://simpleicons.org/">Simple Icons</a> (CC0); el icono de Windows es una ventana genérica dibujada para este sitio.</p>
-      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated footer-updated">Última actualización: <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </footer>
 </body>

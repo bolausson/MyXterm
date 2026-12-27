@@ -35,14 +35,14 @@
   <meta property="og:title" content="Дорожная карта: что готово и что после 1.0 | MyXterm">
   <meta data-i18n="fact" property="og:description" content="Что принёс MyXterm 1.0, сколько отслеживаемых функций работает, о чём просили пользователи и что после 1.0. Бесплатно, без платных редакций.">
   <meta property="og:url" content="https://myxterm.org/ru/roadmap">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сессий, SSH-терминал и панель Files (SFTP) в одном окне.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Дорожная карта: что готово и что после 1.0 | MyXterm">
   <meta data-i18n="fact" name="twitter:description" content="Что принёс MyXterm 1.0, сколько отслеживаемых функций работает, о чём просили пользователи и что после 1.0. Бесплатно, без платных редакций.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
@@ -75,7 +75,7 @@
       <p class="i18n-note" role="note">Трекер задач на GitHub — на английском. Задачи мы читаем на английском; можно писать и по-русски.</p>
       <h1>Дорожная карта</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm представляет собой бесплатный SSH-клиент и менеджер подключений с открытым исходным кодом для macOS, Linux и Windows. <data class="rel" value="v0.1.5">v0.1.5</data> является текущим стабильным релизом; его <a href="/ru/docs/changelog#v1.0.0-limitations">известные ограничения</a> есть в примечаниях к релизу. На этой странице описано, что принёс каждый релиз, о чём просили пользователи и что будет после 1.0. Сроков у планов здесь нет, и все функции бесплатны.</p>
+      <p data-i18n="fact" class="lede">MyXterm представляет собой бесплатный SSH-клиент и менеджер подключений с открытым исходным кодом для macOS, Linux и Windows. <data class="rel" value="v1.0.0">v1.0.0</data> является текущим стабильным релизом; его <a href="/ru/docs/changelog#v1.0.0-limitations">известные ограничения</a> есть в примечаниях к релизу. На этой странице описано, что принёс каждый релиз, о чём просили пользователи и что будет после 1.0. Сроков у планов здесь нет, и все функции бесплатны.</p>
       <p data-i18n="fact">Статус рядом с пунктом взят со страницы <a href="/ru/docs/features">Состояние функций по ID</a>; <q>частично</q> значит: работает, но ещё не всё, что описано в спецификации.</p>
 
       <nav class="faq-index" aria-label="На этой странице"><h2>На этой странице</h2><ul><li><a href="#today">Что работает уже сейчас</a></li><li><a href="#next">Что будет после 1.0</a></li><li><a href="#later">Позже (без дат)</a></li><li><a href="#done-1-0-0">Готово в 1.0.0</a></li><li><a href="#done-0-1-5">Готово в 0.1.5</a></li><li><a href="#done-0-1-3">Готово в 0.1.3</a></li><li><a href="#done-0-1-2">Готово в 0.1.2</a></li><li><a href="#done-0-1-1">Готово в 0.1.1</a></li><li><a href="#done">Готово в 0.1.0</a></li><li><a href="#feedback">По отзывам пользователей</a></li><li><a href="#rc">Найдено при тестировании релиз-кандидата</a></li><li><a href="#wont">Чего мы делать не будем</a></li><li><a href="#matters">Расскажите, что важно</a></li></ul></nav>
@@ -90,9 +90,9 @@
         <dl class="facts">
           <dt>Всего функций в учёте</dt><dd><data class="fcount" value="total">270</data></dd>
           <dt>Реализовано</dt><dd><data class="fcount" value="implemented">40</data></dd>
-          <dt>Частично</dt><dd><data class="fcount" value="partial">134</data> (работают, но пока не всё из спецификации готово)</dd>
-          <dt>В работе</dt><dd><data class="fcount" value="in_progress">10</data></dd>
-          <dt>В планах</dt><dd><data class="fcount" value="planned">86</data></dd>
+          <dt>Частично</dt><dd><data class="fcount" value="partial">140</data> (работают, но пока не всё из спецификации готово)</dd>
+          <dt>В работе</dt><dd><data class="fcount" value="in_progress">13</data></dd>
+          <dt>В планах</dt><dd><data class="fcount" value="planned">77</data></dd>
           <dt>Проверено</dt><dd><data class="fcount" value="verified">0</data> (реализовано, и тесты проходят на всех системах, к которым относится функция)</dd>
         </dl>
         <p><a href="/ru/docs/features">Состояние функций по ID</a></p>
@@ -102,19 +102,18 @@
         <h2 id="next">Что будет после 1.0</h2>
         <p>Ошибки, о которых сообщают люди, идут раньше новых функций. После этого мы планируем следующее. Ни у одного пункта нет срока.</p>
         <ol>
-          <li><strong>Remote Desktop Gateway</strong> <span class="st st-planned">в планах</span> <span class="id">PROTO-106</span>: RDP к рабочим столам, доступным только через сервер-шлюз</li>
-          <li><strong>Несколько мониторов для одной сессии RDP</strong> <span class="st st-planned">в планах</span> <span class="id">PROTO-105</span></li>
           <li><strong>Запись и воспроизведение сессий</strong> <span class="st st-planned">в планах</span> <span class="id">REC-001</span></li>
           <li><strong>Блокировка приложения</strong> <span class="st st-planned">в планах</span> <span class="id">APP-110</span>: скрывать окно после простоя и разблокировать его входом в вашу систему, пока сессии продолжают работать</li>
           <li><strong>X-сервер для Windows без собственного окна</strong> <span class="st st-partial">частично</span> <span class="id">SSH-018</span>: сегодняшний X-сервер экспериментальный и позволяет программе на сервере видеть весь ваш экран, поэтому он для серверов, которым вы доверяете; следующий должен это устранить</li>
         </ol>
         <h3>Начато, не закончено</h3>
         <ul>
+          <li>Один удалённый рабочий стол на нескольких мониторах в Linux; сегодня на macOS и Windows <span class="st st-partial">частично</span> <span class="id">PROTO-105</span></li>
           <li>VNC: буфер обмена, передача файлов и запоминаемый пароль <span class="st st-in_progress">в работе</span> <span class="id">PROTO-004</span></li>
           <li>Пароли из 1Password, Bitwarden или KeePassXC при входе; сегодня их можно настроить и проверить, но не более <span class="st st-partial">частично</span> <span class="id">VAULT-102</span></li>
           <li>ИИ-агенты через MCP в Windows; сегодня это предварительная версия на macOS и Linux <span class="st st-in_progress">в работе</span> <span class="id">MCP-001</span></li>
           <li>Веб-страницы устройств во вкладке в Windows и Linux; сегодня только на macOS <span class="id">PROTO-008</span></li>
-          <li>Kubernetes в дополнение к сегодняшним контейнерам docker и podman <span class="st st-in_progress">в работе</span> <span class="id">PROTO-104</span> <span class="id">CONT-001</span></li>
+          <li>Проброс портов к подам Kubernetes и контейнеры вашего собственного компьютера <span class="st st-in_progress">в работе</span> <span class="id">PROTO-104</span> <span class="id">CONT-001</span></li>
           <li>Макросы в дополнение к сегодняшним сниппетам <span class="st st-partial">частично</span> <span class="id">AUTO-001</span></li>
         </ul>
         <h3>Вокруг программы</h3>
@@ -149,7 +148,7 @@
         </ul>
         <h3>Контейнеры и виртуализация</h3>
         <ul>
-          <li>Proxmox, Hyper-V и VMware: инвентарь и консоли <span class="st st-planned">в планах</span> <span class="id">VIRT-001</span></li>
+          <li>Hyper-V и VMware <span class="st st-in_progress">в работе</span> <span class="id">VIRT-001</span></li>
         </ul>
         <h3>Базы данных</h3>
         <ul>
@@ -158,8 +157,6 @@
         <h3>Обзор сервера и инструменты</h3>
         <ul>
           <li>Больше сетевых инструментов: MTR, проверка TLS, калькулятор подсетей и DNS-записи (ping, traceroute, DNS-запрос, проверка портов и Wake-on-LAN уже есть) <span class="st st-partial">частично</span> <span class="id">TOOL-001</span></li>
-          <li>Сканер сети и портов <span class="st st-planned">в планах</span> <span class="id">TOOL-101</span></li>
-          <li>TFTP-сервер <span class="st st-planned">в планах</span> <span class="id">SRV-001</span></li>
           <li>Встроенный редактор и сравнение файлов <span class="st st-planned">в планах</span> <span class="id">EDIT-001</span> <span class="id">EDIT-002</span></li>
         </ul>
         <h3>Расширяемость</h3>
@@ -175,7 +172,6 @@
           <li>Синхронизация через WebDAV или git, а также настроек и рабочих пространств (синхронизация сессий через папку есть в 1.0.0) <span class="st st-partial">частично</span> <span class="id">SYNC-001</span></li>
           <li>Списки сессий, подключаемые из общей папки или по веб-адресу <span class="st st-planned">в планах</span> <span class="id">SESS-003</span> <span class="id">SESS-108</span></li>
           <li>Прямая передача с устройства на устройство <span class="st st-planned">в планах</span> <span class="id">XFER-104</span></li>
-          <li>Общий доступ к подключениям в команде без передачи секретов <span class="st st-planned">в планах</span> <span class="id">TEAM-001</span></li>
           <li>Единый вход (SAML и OIDC) через ваш собственный провайдер идентификации <span class="st st-planned">в планах</span> <span class="id">ENT-103</span></li>
           <li>Запись и выгрузка аудита для привилегированного доступа <span class="st st-planned">в планах</span> <span class="id">ENT-104</span></li>
           <li>Переводы интерфейса, проверенные носителями языка <span class="st st-partial">частично</span> <span class="id">APP-111</span></li>
@@ -188,14 +184,22 @@
         <ul>
           <li><strong>Импорт:</strong> Xshell, WindTerm, mRemoteNG, Remmina, Tabby, electerm, KiTTY, SuperPuTTY, Remote Desktop Connection Manager и таблицы CSV; пароли из MobaXterm, если хотите, в хранилище ключей вашей системы</li>
           <li><strong>Серверы:</strong> монитор хоста, контейнеры docker и podman и сессии tmux хоста, открытого впереди</li>
-          <li><strong>SSH:</strong> одноразовые коды из хранилища ключей, сертификаты, зашифрованные ключи PuTTY и шаг, на котором не удалось подключение; экспериментальный X-сервер для Windows, по умолчанию выключенный и отсутствующий в версии из Microsoft Store</li>
+          <li><strong>SSH:</strong> одноразовые коды из хранилища ключей, сертификаты, зашифрованные ключи PuTTY и шаг, на котором не удалось подключение; экспериментальный X-сервер для Windows, по умолчанию выключенный</li>
           <li><strong>Файлы:</strong> пауза, продолжение и повтор, предпросмотр, сравнение двух папок, файлы от имени root, папки с мелкими файлами одним потоком; FTP, FTPS и S3 (<a href="https://github.com/adramelech/MyXterm/issues/474">#474</a>)</li>
-          <li><strong>Remote Desktop:</strong> звук и общие папки (оба по умолчанию выключены), чёткое изображение при 125 % и других масштабах (<a href="https://github.com/adramelech/MyXterm/issues/354">#354</a>), клавиша Windows (<a href="https://github.com/adramelech/MyXterm/issues/462">#462</a>), учётные записи без пароля (<a href="https://github.com/adramelech/MyXterm/issues/471">#471</a>)</li>
+          <li><strong>Remote Desktop:</strong> <a href="/ru/articles/rd-gateway-client-mac-windows-linux">шлюз удалённых рабочих столов</a>, один рабочий стол на <a href="/ru/articles/rdp-multiple-monitors-mac-windows">нескольких мониторах</a>, звук и общие папки (оба по умолчанию выключены), чёткое изображение при 125 % и других масштабах (<a href="https://github.com/adramelech/MyXterm/issues/354">#354</a>), клавиша Windows (<a href="https://github.com/adramelech/MyXterm/issues/462">#462</a>), учётные записи без пароля (<a href="https://github.com/adramelech/MyXterm/issues/471">#471</a>)</li>
           <li><strong>Сессии:</strong> изменение ширины боковой панели перетаскиванием, порядок папок и заголовки (<a href="https://github.com/adramelech/MyXterm/issues/448">#448</a>), переход к открытой вкладке одним щелчком (<a href="https://github.com/adramelech/MyXterm/issues/466">#466</a>), сохранённые поиски, сессии и рабочие пространства из командной строки (<a href="https://github.com/adramelech/MyXterm/discussions/464">#464</a>), вопрос об имени пользователя (<a href="https://github.com/adramelech/MyXterm/issues/465">#465</a>)</li>
           <li><strong>Терминал:</strong> сниппеты и панель команд (<a href="https://github.com/adramelech/MyXterm/issues/202">#202</a>), своя подсветка, время строк, длинные строки без переноса, режим копирования, подсказки команд (по умолчанию выключены), все оболочки из <code>/etc/shells</code> (<a href="https://github.com/adramelech/MyXterm/issues/456">#456</a>)</li>
           <li><strong>Вкладки:</strong> перетаскивание вкладки на терминал для разделения (<a href="https://github.com/adramelech/MyXterm/issues/213">#213</a>) или за пределы окна в отдельное окно (<a href="https://github.com/adramelech/MyXterm/issues/342">#342</a>)</li>
           <li><strong>Оформление и клавиши:</strong> фоновое изображение и свои сочетания клавиш (<a href="https://github.com/adramelech/MyXterm/issues/201">#201</a>)</li>
           <li><strong>Ваши данные:</strong> резервные копии, недавно удалённые сессии, синхронизация через вашу папку (по умолчанию выключена), Offline mode</li>
+          <li><strong>Файловый сервер:</strong> <a href="/ru/articles/tftp-server-router-switch-firmware">папка для сетевых устройств</a> по TFTP или HTTP, выключен, пока вы его не запустите</li>
+          <li><strong>Сканер сети:</strong> <a href="/ru/articles/find-devices-open-ports-network">какие хосты и порты отвечают в вашей сети</a>, до сессии один щелчок</li>
+          <li><strong>Tailscale:</strong> <a href="/ru/articles/tailscale-devices-ssh-client">устройства вашей сети</a> списком, чтобы подключаться</li>
+          <li><strong>Kubernetes:</strong> <a href="/ru/articles/kubernetes-pod-shell-without-kubectl">оболочки и логи подов</a> через хост по SSH, перезапуск и удаление</li>
+          <li><strong>tmux:</strong> <a href="/ru/articles/tmux-windows-as-tabs">каждое окно сессии в своей вкладке</a>, а его панели разделяют экран</li>
+          <li><strong>Захват пакетов:</strong> на этом компьютере или <a href="/ru/articles/packet-capture-remote-server-wireshark">на хосте по SSH</a>, в файл для Wireshark</li>
+          <li><strong>Папки команды:</strong> <a href="/ru/articles/team-folders-shared-ssh-sessions">общие сессии через папку</a>, которая у команды уже есть, но никогда не пароли</li>
+          <li><strong>Proxmox:</strong> <a href="/ru/articles/proxmox-client-mac-windows-linux">виртуальные машины и контейнеры сервера</a>: состояние, запуск, выключение и сессия к машине</li>
           <li><strong>Исправления:</strong> обновление портативных копий в Windows (<a href="https://github.com/adramelech/MyXterm/issues/435">#435</a>), сочетания с Alt в nano и emacs (<a href="https://github.com/adramelech/MyXterm/issues/463">#463</a>), jump-хосты со своим ключом для входа (<a href="https://github.com/adramelech/MyXterm/issues/460">#460</a>), закрытие панели в плотном разделении (<a href="https://github.com/adramelech/MyXterm/issues/457">#457</a>), кириллические имена из MobaXterm (<a href="https://github.com/adramelech/MyXterm/issues/431">#431</a>), серверы TurboVNC без сертификата (<a href="https://github.com/adramelech/MyXterm/issues/445">#445</a>)</li>
         </ul>
       </section>
@@ -382,7 +386,7 @@
       <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated" data-content="6c0f04b2359a">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated" data-content="8b05d63400ee">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

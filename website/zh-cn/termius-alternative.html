@@ -35,14 +35,14 @@
   <meta property="og:title" content="Termius 替代品，免费开源 | MyXterm">
   <meta property="og:description" content="免费开源的桌面端 SSH 和 SFTP Termius 替代品：无需账号，无需订阅，机密保存在系统钥匙串中。支持 Mac、Linux、Windows。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/termius-alternative">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Termius 替代品，免费开源 | MyXterm">
   <meta name="twitter:description" content="免费开源的桌面端 SSH 和 SFTP Termius 替代品：无需账号，无需订阅，机密保存在系统钥匙串中。支持 Mac、Linux、Windows。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script src="/assets/lightbox.js" defer></script>
@@ -80,7 +80,7 @@
       <h1>免费开源的桌面端 Termius 替代品</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 是一个面向 macOS、Windows 和 Linux 的免费开源（Apache-2.0）程序：SSH、SFTP、FTP 和 S3、RDP 和 VNC、Telnet 和串口、隧道、容器、tmux 和主机监视器，都在一个窗口的标签页中。没有付费版，也不需要账户。Termius 是面向桌面和手机的客户端，有免费的 Starter 方案和用于同步与团队密码库的付费方案；在 MyXterm 中，每项功能都在同一个免费版本里。<a class="src" href="#s-termius">[1]</a> <a class="src" href="#s-termius-pricing">[2]</a></p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> 是当前的稳定版。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未做代码签名。</strong></span> <span>各版本在 macOS（Apple 芯片）、Windows 11 和 Ubuntu Linux 上测试</span> <span><a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> 是当前的稳定版。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未做代码签名。</strong></span> <span>各版本在 macOS（Apple 芯片）、Windows 11 和 Ubuntu Linux 上测试</span> <span><a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a></span></p>
 
       <nav class="on-this-page" aria-label="本页内容"><strong>本页内容</strong><ul><li><a href="#glance">概览</a></li><li><a href="#differs">MyXterm 能给你什么</a></li><li><a href="#move">迁移你的主机</a></li><li><a href="#behind">Termius 有而 MyXterm 没有的功能</a></li><li><a href="#faq">常见问题</a></li><li><a href="#sources">来源</a></li></ul></nav>
 
@@ -95,7 +95,7 @@
             <tr><th scope="row">免费档</th><td data-label="Termius">Starter：本地密码库、SSH 和 SFTP、人工智能自动补全、端口转发 <a class="src" href="#s-termius-pricing">[2]</a></td><td data-label="MyXterm">应用的全部功能；没有其他档位</td></tr>
             <tr><th scope="row">同步和密码库</th><td data-label="Termius">Pro 提供移动端和桌面端之间的同步以及个人云密码库；Team 和 Business 提供团队密码库 <a class="src" href="#s-termius-pricing">[2]</a>；密码库被描述为端到端加密 <a class="src" href="#s-termius">[1]</a></td><td data-label="MyXterm">经你选择的文件夹（iCloud Drive、OneDrive、Dropbox、Syncthing、网络共享）同步会话、文件夹、标签和片段，加密，默认关闭。密码不同步，留在各台电脑的钥匙串中</td></tr>
             <tr><th scope="row">文件传输</th><td data-label="Termius">所有方案都有 SFTP <a class="src" href="#s-termius-pricing">[2]</a></td><td data-label="MyXterm">SFTP 面板和双面板 Commander，支持暂停和续传、预览；FTP、FTPS 和 S3</td></tr>
-            <tr><th scope="row">其他会话类型</th><td data-label="Termius">此处不作比较</td><td data-label="MyXterm">Telnet、串口、mosh、本地 Shell。RDP 和 VNC 可在标签页中打开，或在系统的程序中打开。RDP 支持剪贴板，声音和共享文件夹在你打开后可用；VNC 目前还没有剪贴板和文件传输</td></tr>
+            <tr><th scope="row">其他会话类型</th><td data-label="Termius">此处不作比较</td><td data-label="MyXterm">Telnet、串口、mosh、本地 Shell。RDP 和 VNC 可在标签页中打开，或在系统的程序中打开。RDP 可以通过远程桌面网关连接，在 macOS 和 Windows 上还能使用多显示器；支持剪贴板，声音和共享文件夹在你打开后可用；VNC 目前还没有剪贴板和文件传输</td></tr>
             <tr><th scope="row">终端设置</th><td data-label="Termius">此处不作比较</td><td data-label="MyXterm">电脑上安装的任意等宽字体、字号、配色方案以及自定义 16 种 ANSI 颜色；按会话设置终端类型，例如 vt100</td></tr>
             <tr><th scope="row">粘贴安全</th><td data-label="Termius">此处不作比较</td><td data-label="MyXterm">含换行或隐藏字符的粘贴内容会逐行显示并等待 Enter；PROD 上始终启用</td></tr>
           </tbody>
@@ -103,8 +103,8 @@
       </div>
 
       <div class="grid-2">
-        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/news/0.1.3/paste-confirm.png"><img src="/assets/news/0.1.3/paste-confirm.png" width="1120" height="730" loading="lazy" decoding="async" alt="一个 SSH 标签页，显示“确认粘贴”卡片：三行带编号的命令，每个换行都有标记，按 Enter 粘贴，按 Esc 取消。"></a><figcaption>多行粘贴会等待 Enter，并显示将要发送的内容。Windows 11，虚构的演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
-        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/news/0.1.3/custom-palette.png"><img src="/assets/news/0.1.3/custom-palette.png" width="1120" height="730" loading="lazy" decoding="async" alt="一个 SSH 标签页，在目录列表上方以编号色块显示 16 种 ANSI 颜色，所用颜色在“设置”中设定。"></a><figcaption>SSH 会话中你自己设定的 16 种终端颜色。Windows 11，虚构的演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
+        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-compose-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-compose-dark.webp"><img src="/assets/shots1120/v1-compose-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="MyXterm 中在 PROD 会话上方撰写文本：六行带编号的命令，发送之前仍可修改。"></picture></a><figcaption>发往 PROD 主机的多行内容在发送前逐行显示。演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
+        <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-hosts-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-hosts-dark.webp"><img src="/assets/shots1120/v1-hosts-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="MyXterm 的“主机”页面：以卡片显示已保存的会话，每张卡片带用户名、地址和环境。"></picture></a><figcaption>文件夹、环境标签，以及对所有已保存会话的搜索。演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
       </div>
 
       <h2 id="differs">MyXterm 能给你什么</h2>
@@ -129,7 +129,7 @@
       <h2 id="behind">Termius 有而 MyXterm 没有的功能</h2>
       <ul data-i18n="fact">
         <li>iOS 和 Android 应用。MyXterm 计划做，没有日期。</li>
-        <li>团队共享的密码库。</li>
+        <li>团队共享的密码库。MyXterm 通过<a href="/zh-cn/articles/team-folders-shared-ssh-sessions">团队已有的文件夹</a>共享会话，从不共享密码。</li>
         <li>包含手机的同步。MyXterm 通过你选择的文件夹同步桌面电脑，不含密码；我们还没有在两台电脑之间用真实的云应用试过。</li>
         <li>AI 自动补全。MyXterm 根据你以前运行过的命令补全；不涉及 AI。</li>
         <li><strong>项目情况。</strong>稳定版自 2026年12月起才有。Windows 和 Linux 版本尚未做代码签名，也没有做过第三方安全审计。</li>
@@ -172,7 +172,7 @@
         <li><a href="/zh-cn/tabby-alternative">Tabby 替代品</a>，另一款跨平台 SSH 客户端</li>
         <li><a href="/zh-cn/termius-pro-free">Termius 免费吗？</a>Termius 各方案的价格，以及 MyXterm 无需订阅就能覆盖的内容</li>
       </ul>
-      <p data-i18n="fact" class="updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p data-i18n="fact" class="updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -221,7 +221,7 @@
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Termius 是其所有者的商标；MyXterm 与其无关联，也未获得其认可或赞助。文中提及该名称，仅用于说明兼容性和差异。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

@@ -33,14 +33,14 @@
   <meta property="og:title" content="Tabby alternative: a native open-source SSH client | MyXterm">
   <meta property="og:description" content="Tabby and MyXterm are both open-source SSH clients for Mac, Linux and Windows. How they differ: native app vs Electron, keychain secrets, SFTP, plugins.">
   <meta property="og:url" content="https://myxterm.org/tabby-alternative">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Tabby alternative: a native open-source SSH client | MyXterm">
   <meta name="twitter:description" content="Tabby and MyXterm are both open-source SSH clients for Mac, Linux and Windows. How they differ: native app vs Electron, keychain secrets, SFTP, plugins.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Alternatives", "item": "https://myxterm.org/alternatives"}, {"@type": "ListItem", "position": 3, "name": "Tabby alternative", "item": "https://myxterm.org/tabby-alternative"}]}</script>
@@ -75,7 +75,7 @@
       <h1>A Tabby alternative: a native, open-source SSH client</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 is one free, open-source (Apache-2.0) program for macOS, Windows and Linux: SSH, SFTP, FTP and S3, RDP and VNC, Telnet and serial, tunnels, containers, tmux and a host monitor, in tabs of one window. There is no paid edition and no account. Tabby is also free and open source (MIT); it runs on Electron and is extended with plugins, MyXterm is a native app in Rust with the functions built in. <a class="src" href="#s-tabby">[1]</a></p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Releases are tested on macOS (Apple silicon), Windows 11 and Ubuntu Linux</span> <span><a href="/docs/changelog#v1.0.0-limitations">Known limitations</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span>Releases are tested on macOS (Apple silicon), Windows 11 and Ubuntu Linux</span> <span><a href="/docs/changelog#v1.0.0-limitations">Known limitations</a></span></p>
 
       <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#glance">At a glance</a></li><li><a href="#differs">What MyXterm gives you</a></li><li><a href="#move">Moving your hosts</a></li><li><a href="#behind">What Tabby has and MyXterm lacks</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
 
@@ -87,7 +87,7 @@
           <tbody>
             <tr><th scope="row">Licence</th><td data-label="Tabby">MIT <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">Apache-2.0</td></tr>
             <tr><th scope="row">Built with</th><td data-label="Tabby">Electron (listed in its <code>package.json</code>) <a class="src" href="#s-tabby-pkg">[2]</a></td><td data-label="MyXterm">Rust, with a GPU-rendered native interface</td></tr>
-            <tr><th scope="row">Release state</th><td data-label="Tabby">v1.0.238, published 7 October 2026 <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Stable release <data class="rel" value="v0.1.5">v0.1.5</data></td></tr>
+            <tr><th scope="row">Release state</th><td data-label="Tabby">v1.0.238, published 7 October 2026 <a class="src" href="#s-tabby-rel">[3]</a></td><td data-label="MyXterm">Stable release <data class="rel" value="v1.0.0">v1.0.0</data></td></tr>
             <tr><th scope="row">SSH</th><td data-label="Tabby">SSH2 client with a connection manager; X11 and port forwarding; automatic jump hosts; agent forwarding incl. Pageant; login scripts <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SSH-2 with chains of jump hosts, SOCKS5 and HTTP proxies, keys, certificates, ssh-agent and one-time codes; local, remote and SOCKS forwards; X11 forwarding; a start command per session</td></tr>
             <tr><th scope="row">Secrets</th><td data-label="Tabby">Integrated encrypted container for SSH secrets and configuration <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">OS keychain only, no file fallback</td></tr>
             <tr><th scope="row">Files</th><td data-label="Tabby">Zmodem transfers from and to SSH sessions <a class="src" href="#s-tabby">[1]</a></td><td data-label="MyXterm">SFTP panel and a Commander with two panels on the tab's connection, with pause, resume and preview; FTP, FTPS and S3; ZMODEM</td></tr>
@@ -104,7 +104,7 @@
         <li><strong>A connection manager for large inventories.</strong> A session tree with folders, environment labels and favourites, designed for more than 10,000 saved sessions, with imports from MobaXterm, PuTTY, SecureCRT, Xshell, WindTerm, mRemoteNG, Remmina, Tabby, electerm and others, CSV tables and <code>~/.ssh/config</code>.</li>
         <li><strong>SFTP bound to the connection.</strong> The Files dock reuses the SSH tab's own connection and can't drift to another host; transfers are verified with SHA-256.</li>
         <li><strong>Production marking.</strong> A non-hideable identity strip, PROD in words, a paste guard that asks on PROD before any paste with a line break, and a hard stop on a changed host key.</li>
-        <li><strong>Remote desktop in the same tree.</strong> RDP and VNC in a tab, or in the program of your system. RDP has clipboard, and sound and shared folders when you switch them on; VNC has no clipboard and no file transfer yet.</li>
+        <li><strong>Remote desktop in the same tree.</strong> RDP and VNC in a tab, or in the program of your system. RDP works through a Remote Desktop Gateway and, on macOS and Windows, on several monitors; it has clipboard, and sound and shared folders when you switch them on; VNC has no clipboard and no file transfer yet.</li>
       </ul>
 
       <h2 id="move">Moving your hosts from Tabby</h2>
@@ -157,7 +157,7 @@
         <li><a href="/docs/features">Feature status by ID</a> and the <a href="/docs/security">security model</a></li>
         <li><a href="/termius-alternative">Termius alternative</a>, another cross-platform SSH client</li>
       </ul>
-      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -205,7 +205,7 @@
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Tabby are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

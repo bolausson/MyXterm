@@ -35,19 +35,19 @@
   <meta property="og:title" content="Експорт сесій і паролів MobaXterm на Mac чи Linux">
   <meta property="og:description" content="Де MobaXterm зберігає сесії й паролі, як експортувати MobaXterm.ini чи .mxtsessions та імпортувати обидва в MyXterm на Mac або Linux.">
   <meta property="og:url" content="https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сесій, SSH-термінал і панель Files (SFTP) в одному вікні.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Експорт сесій і паролів MobaXterm на Mac чи Linux">
   <meta name="twitter:description" content="Де MobaXterm зберігає сесії й паролі, як експортувати MobaXterm.ini чи .mxtsessions та імпортувати обидва в MyXterm на Mac або Linux.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Сесії MobaXterm: перенесення на Mac або Linux", "item": "https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як перенести сесії MobaXterm і збережені паролі на Mac або Linux", "description": "Де MobaXterm зберігає сесії й паролі, як експортувати MobaXterm.ini чи .mxtsessions та імпортувати обидва в MyXterm на Mac або Linux.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як перенести сесії MobaXterm і збережені паролі на Mac або Linux", "description": "Де MobaXterm зберігає сесії й паролі, як експортувати MobaXterm.ini чи .mxtsessions та імпортувати обидва в MyXterm на Mac або Linux.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Де MobaXterm зберігає свої сесії?", "acceptedAnswer": {"@type": "Answer", "text": "У файлі MobaXterm.ini, згідно з документацією Mobatek: у папці MobaXterm у «Документах» для інсталяційної редакції, поруч із програмою для портативної редакції або в %AppData%\\MobaXterm у деяких версіях."}}, {"@type": "Question", "name": "Як експортувати сесії MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Клацніть правою кнопкою миші папку сесій на бічній панелі MobaXterm і виберіть «Export sessions from this folder». Щоб перенести все, експортуйте верхню папку або скопіюйте MobaXterm.ini, коли MobaXterm закрито."}}, {"@type": "Question", "name": "Чи може MyXterm імпортувати паролі MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Так, починаючи з версії 1.0.0, якщо в MobaXterm є головний пароль і ви його введете. Паролі для входу по SSH переносяться у сховище ключів вашої системи. Паролі для RDP, VNC і FTP, файли без головного пароля та версії MobaXterm до 25 не підтримуються."}}, {"@type": "Question", "name": "Чи імпортуються сесії RDP, VNC і serial?", "acceptedAnswer": {"@type": "Answer", "text": "Так, і сесії Telnet також. Сесії RDP і VNC, до яких MobaXterm дістається через шлюз, пропускаються. SFTP, FTP, Mosh та інші типи підраховуються в підсумку, тож ви знаєте, що створити заново вручну."}}, {"@type": "Question", "name": "Чи може MyXterm відкрити файл .mobaconf?", "acceptedAnswer": {"@type": "Answer", "text": "Ні. MyXterm читає експорти .mxtsessions і MobaXterm.ini. Файл .mobaconf — це власний експорт конфігурації MobaXterm для іншої інсталяції MobaXterm."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
@@ -109,7 +109,7 @@
 
       <h2 id="import">Імпорт сесій MobaXterm у MyXterm</h2>
       <ol data-i18n="fact">
-        <li>Встановіть MyXterm на Mac або Linux-машину зі <a href="/uk/download">сторінки завантаження</a>. Його останній стабільний реліз&nbsp;— <data class="rel" value="v0.1.5">v0.1.5</data>; збірки для macOS підписані й нотаризовані, пакети для Linux не мають підпису коду.</li>
+        <li>Встановіть MyXterm на Mac або Linux-машину зі <a href="/uk/download">сторінки завантаження</a>. Його останній стабільний реліз&nbsp;— <data class="rel" value="v1.0.0">v1.0.0</data>; збірки для macOS підписані й нотаризовані, пакети для Linux не мають підпису коду.</li>
         <li>Виберіть Session › Import from MobaXterm… або натисніть Import на сторінці Hosts і виберіть MobaXterm. Та сама команда є в полі команд (<kbd>⌘K</kbd> на macOS, <kbd>Ctrl+Shift+K</kbd> на Linux).</li>
         <li>Виберіть файл <code>.mxtsessions</code> або <code>MobaXterm.ini</code>.</li>
         <li>Прочитайте підсумок. У ньому зазначено, скільки нових сесій буде збережено і в яких папках, скільки вже збережено, що пропущено й чому і які налаштування не застосовано. Нічого не зберігається, доки ви не натиснете <strong>Import</strong>; типова кнопка&nbsp;— Cancel.</li>
@@ -197,7 +197,7 @@
         <li id="s-mx-code">Імпорт MobaXterm у MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/mobaxterm.rs">crates/sessions/src/mobaxterm.rs</a></li>
         <li id="s-mx-log">Список змін MyXterm, розділ «Imports ask first»: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
       </ol>
-      <p class="updated">Оновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Оновлено <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -248,7 +248,7 @@
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden і KeePassXC&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

@@ -35,14 +35,14 @@
   <meta property="og:title" content="Модель безпеки SSH-клієнта | Документація MyXterm">
   <meta property="og:description" content="Принципи безпеки MyXterm, правила безпеки продакшну та як повідомити про вразливість.">
   <meta property="og:url" content="https://myxterm.org/uk/docs/security">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сесій, SSH-термінал і панель Files (SFTP) в одному вікні.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Модель безпеки SSH-клієнта | Документація MyXterm">
   <meta name="twitter:description" content="Принципи безпеки MyXterm, правила безпеки продакшну та як повідомити про вразливість.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документація", "item": "https://myxterm.org/uk/docs/"}, {"@type": "ListItem", "position": 2, "name": "Модель безпеки", "item": "https://myxterm.org/uk/docs/security"}]}</script>
@@ -83,7 +83,7 @@
       <h1>Модель безпеки</h1>
       
       <p data-i18n="fact" class="doc-meta">Джерела: інженерний посібник проєкту (§2, §3, §5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 і §5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> і <a href="/uk/docs/changelog">список змін</a>.</p>
-      <p data-i18n="fact" class="lede">MyXterm зберігає секрети лише в сховищі ключів ОС, ніколи мовчки не приймає змінений ключ хоста, типово прив’язує слухачі до loopback і позначає продакшн-хости словами. Поточний стабільний реліз: <data class="rel" value="v0.1.5">v0.1.5</data>. Аудиту безпеки людьми чи третьою стороною ще не було.</p>
+      <p data-i18n="fact" class="lede">MyXterm зберігає секрети лише в сховищі ключів ОС, ніколи мовчки не приймає змінений ключ хоста, типово прив’язує слухачі до loopback і позначає продакшн-хости словами. Поточний стабільний реліз: <data class="rel" value="v1.0.0">v1.0.0</data>. Аудиту безпеки людьми чи третьою стороною ще не було.</p>
       <p data-i18n="fact" class="callout" role="note">MyXterm ще не проходив аудиту безпеки (заплановано на етап M13); див. <a href="/uk/docs/changelog#v1.0.0-limitations">відомі обмеження</a> в примітках до релізу. Ця сторінка відокремлює <strong>правила</strong>, яких має дотримуватися кожна функція, від того, що <strong>є в застосунку сьогодні</strong>. Безпеку продакшну визначено як набір тестів, що блокує реліз; цього набору ще не створено, і список нижче показує, що є в застосунку сьогодні.</p>
 
       <h2 id="priorities">Пріоритети</h2>
@@ -152,7 +152,7 @@
         <li><strong>Альтернатива:</strong> лист на <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a> з темою <code>SECURITY: &lt;short summary&gt;</code>.</li>
         <li>Будь ласка, не відкривайте публічне завдання щодо проблем безпеки. Ніколи не надсилайте справжні облікові дані, приватні ключі чи дані клієнтів; використовуйте вигадані значення.</li>
       </ul>
-      <p data-i18n="fact">Підтвердження отримання протягом <strong>3 робочих днів</strong>, первинна оцінка протягом <strong>10 робочих днів</strong>, скоординоване розкриття (зазвичай ≤ 90 днів) із GitHub Security Advisory і постійний регресійний тест для кожного виправлення. Підтримувані версії: виправлення безпеки отримують останній стабільний реліз і попередній мінорний реліз. Останній стабільний реліз&nbsp;— <data class="rel" value="v0.1.5">v0.1.5</data>.</p>
+      <p data-i18n="fact">Підтвердження отримання протягом <strong>3 робочих днів</strong>, первинна оцінка протягом <strong>10 робочих днів</strong>, скоординоване розкриття (зазвичай ≤ 90 днів) із GitHub Security Advisory і постійний регресійний тест для кожного виправлення. Підтримувані версії: виправлення безпеки отримують останній стабільний реліз і попередній мінорний реліз. Останній стабільний реліз&nbsp;— <data class="rel" value="v1.0.0">v1.0.0</data>.</p>
       </article>
       </div>
 
@@ -203,7 +203,7 @@
       <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

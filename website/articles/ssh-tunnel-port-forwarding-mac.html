@@ -33,19 +33,19 @@
   <meta property="og:title" content="SSH port forwarding on a Mac: tunnels with a GUI | MyXterm">
   <meta property="og:description" content="SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.">
   <meta property="og:url" content="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSH port forwarding on a Mac: tunnels with a GUI | MyXterm">
   <meta name="twitter:description" content="SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH tunnels on a Mac", "item": "https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH tunnels and port forwarding on a Mac without the command line", "description": "SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH tunnels and port forwarding on a Mac without the command line", "description": "SSH port forwarding on a Mac: -L, -R and -D with plain examples, ~/.ssh/config, bind address pitfalls, and a free GUI for SSH tunnels in MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a GUI for SSH tunnels on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "macOS itself has none: the built-in way is the ssh command or ~/.ssh/config. MyXterm, which is free and open source, has a Tunnels tab that saves local, remote and SOCKS forwards and starts and stops them with a button."}}, {"@type": "Question", "name": "What is the difference between ssh -L, -R and -D?", "acceptedAnswer": {"@type": "Answer", "text": "-L listens on your computer and sends connections to a target that the SSH server can reach. -R listens on the SSH server and sends connections back to a target that your computer can reach. -D listens on your computer as a SOCKS proxy, so each program picks its own target."}}, {"@type": "Question", "name": "Why can't other computers reach my forwarded port?", "acceptedAnswer": {"@type": "Answer", "text": "A forwarded port listens on the loopback address by default, so only programs on the same machine can use it. That is the safe default. Listening on a network address needs an explicit bind address or the GatewayPorts option, and it exposes whatever is behind the tunnel to that network."}}, {"@type": "Question", "name": "How do I keep an SSH tunnel from dropping?", "acceptedAnswer": {"@type": "Answer", "text": "Set ServerAliveInterval so that ssh notices a dead connection, and ExitOnForwardFailure so that it exits instead of running without the forward. ssh does not reconnect by itself: a tunnel manager or a small script has to start it again."}}]}</script>
 </head>
 <body>
@@ -148,7 +148,7 @@
       </ul>
 
       <h2 id="myxterm">Tunnels without the command line: MyXterm</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
       <p data-i18n="fact">Its Tunnels tab (the Tunnels button in the command bar, or the command palette) is a list of saved forwards <a class="src" href="#s-mx-tun">[4]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>One form for all three kinds.</strong> Name, type (<q>Local → remote</q>, <q>Remote → local</q> or <q>SOCKS proxy</q>), listen port and target.</li>

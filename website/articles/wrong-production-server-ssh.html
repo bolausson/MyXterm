@@ -33,19 +33,19 @@
   <meta property="og:title" content="Wrong production server: avoid bad commands | MyXterm">
   <meta property="og:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.">
   <meta property="og:url" content="https://myxterm.org/articles/wrong-production-server-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Wrong production server: avoid bad commands | MyXterm">
   <meta name="twitter:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Wrong production server", "item": "https://myxterm.org/articles/wrong-production-server-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to avoid running a command on the wrong production server: habits and settings that work", "description": "Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to avoid running a command on the wrong production server: habits and settings that work", "description": "Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -112,7 +112,7 @@
       </ol>
 
       <h2 id="myxterm">What MyXterm does</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
       <p data-i18n="fact">Production safety runs through the whole interface. It is a rule that each feature has to follow <a class="src" href="#s-mx">[2]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>An identity strip on every pane.</strong> It cannot be hidden. It starts with a filled plate that says PROD, STG, LAB or your own label, followed by the host and the jump hosts. In a split tab each pane has its own strip, and the tab shows the most severe environment among its panes.</li>

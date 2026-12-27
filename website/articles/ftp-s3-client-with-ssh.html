@@ -33,19 +33,19 @@
   <meta property="og:title" content="FTP, FTPS and S3 client beside your SSH tabs | MyXterm">
   <meta property="og:description" content="Which protocol to use for file copies, how to test FTPS and S3 from the command line, and how to open FTP and S3 storage in a tab beside SSH.">
   <meta property="og:url" content="https://myxterm.org/articles/ftp-s3-client-with-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FTP, FTPS and S3 client beside your SSH tabs | MyXterm">
   <meta name="twitter:description" content="Which protocol to use for file copies, how to test FTPS and S3 from the command line, and how to open FTP and S3 storage in a tab beside SSH.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "FTP and S3 beside SSH", "item": "https://myxterm.org/articles/ftp-s3-client-with-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS and S3 storage in the same window as your SSH sessions", "description": "Which protocol to use for file copies, how to test FTPS and S3 from the command line, and how to open FTP and S3 storage in a tab beside SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS and S3 storage in the same window as your SSH sessions", "description": "Which protocol to use for file copies, how to test FTPS and S3 from the command line, and how to open FTP and S3 storage in a tab beside SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is SFTP the same as FTPS?", "acceptedAnswer": {"@type": "Answer", "text": "No. SFTP is a file protocol inside SSH, on port 22 with your SSH account. FTPS is the old FTP with TLS around it, on port 21 with a certificate. A client for one doesn't speak the other unless it was built for both."}}, {"@type": "Question", "name": "Can I browse an S3 bucket like a folder?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, with a client that shows the shared start of object names as folders. Renaming such a folder means copying every object in it, which is why MyXterm renames files but not folders."}}, {"@type": "Question", "name": "Does MyXterm work with Amazon S3?", "acceptedAnswer": {"@type": "Answer", "text": "There is a choice for it, but it is not verified. It was tested with four S3-compatible servers. For Amazon S3 use the AWS command line, Cyberduck or rclone until that has changed."}}, {"@type": "Question", "name": "Should I still run an FTP server?", "acceptedAnswer": {"@type": "Answer", "text": "Only if a device or partner can't do anything else, and then with FTPS or on a separate network. For people with an account on the server, SFTP needs no extra service and no extra ports."}}]}</script>
 </head>
 <body>
@@ -135,7 +135,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <ul data-i18n="fact">
       <li><strong>S3</strong> was tested against RustFS, SeaweedFS, Garage and Versity S3 Gateway. Amazon S3 itself, MinIO, Ceph, Wasabi, R2 and B2 are not verified. Try it on a bucket you can afford to lose.</li>
       <li><strong>FTP</strong> was tested against vsftpd and ProFTPD. IIS, FileZilla Server and network equipment are not verified.</li>
-      <li><strong>By hand,</strong> nobody has worked through the windows for writing files yet; those tests were run by programs.</li>
+      <li><strong>By hand,</strong> with small test files: on a Mac we uploaded a file over FTPS and deleted it; on Windows 11 we renamed and deleted files over FTP and on S3 storage. The other tests were run by programs.</li>
       <li><strong>Not there:</strong> implicit FTPS (port 990), active mode, resuming a transfer, several parts of one S3 file at once, AWS profiles and SSO, permissions, versions and tags.</li>
       </ul>
 
@@ -183,7 +183,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
         <li id="s-cyberduck">Cyberduck home page: <a href="https://cyberduck.io/">cyberduck.io</a></li>
         <li id="s-winscp">WinSCP introduction: <a href="https://winscp.net/eng/docs/introduction">winscp.net/eng/docs/introduction</a></li>
       </ol>
-      <p class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -232,7 +232,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden and KeePassXC are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

@@ -35,19 +35,19 @@
   <meta property="og:title" content="Експорт сесій SecureCRT у ssh config або MyXterm">
   <meta property="og:description" content="Експортуйте сесії SecureCRT у XML або скопіюйте папку Config, перетворіть їх на ~/.ssh/config скриптом чи імпортуйте в MyXterm. Що лишається.">
   <meta property="og:url" content="https://myxterm.org/uk/articles/move-securecrt-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сесій, SSH-термінал і панель Files (SFTP) в одному вікні.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Експорт сесій SecureCRT у ssh config або MyXterm">
   <meta name="twitter:description" content="Експортуйте сесії SecureCRT у XML або скопіюйте папку Config, перетворіть їх на ~/.ssh/config скриптом чи імпортуйте в MyXterm. Що лишається.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Перенесення сесій SecureCRT", "item": "https://myxterm.org/uk/articles/move-securecrt-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як експортувати сесії SecureCRT і перенести їх в інший SSH-клієнт", "description": "Експортуйте сесії SecureCRT у XML або скопіюйте папку Config, перетворіть їх на ~/.ssh/config скриптом чи імпортуйте в MyXterm. Що лишається.", "datePublished": "2026-12-23", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як експортувати сесії SecureCRT і перенести їх в інший SSH-клієнт", "description": "Експортуйте сесії SecureCRT у XML або скопіюйте папку Config, перетворіть їх на ~/.ssh/config скриптом чи імпортуйте в MyXterm. Що лишається.", "datePublished": "2026-12-23", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Де SecureCRT зберігає сесії?", "acceptedAnswer": {"@type": "Answer", "text": "У файлах .ini, по одному на сесію, у підтеці Sessions теки конфігурації. Де ця тека на вашому комп’ютері, показує Options, Global Options, Configuration Paths."}}, {"@type": "Question", "name": "Як експортувати сесії SecureCRT?", "acceptedAnswer": {"@type": "Answer", "text": "У SecureCRT 7.3 або новішому виберіть Export Settings у меню Tools і збережіть файл XML. Можна також закрити SecureCRT і скопіювати теку Config."}}, {"@type": "Question", "name": "Чи експортуються збережені паролі?", "acceptedAnswer": {"@type": "Answer", "text": "Можуть: за словами VanDyke, резервна копія з особистими даними конфігурації містить імена користувачів, паролі й дані для входу. MyXterm ніколи їх не читає, тож кожен пароль треба ввести ще раз."}}, {"@type": "Question", "name": "Чи можна перетворити сесії SecureCRT на файл конфігурації OpenSSH?", "acceptedAnswer": {"@type": "Answer", "text": "Так, для сесій SSH2. Ім’я хоста, порт та ім’я користувача прямо відповідають HostName, Port і User. Ключі та jump-хости треба перевірити вручну."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
@@ -131,7 +131,7 @@ done &gt; ../securecrt-hosts</code></pre>
       </ul>
 
       <h2 id="myxterm">Імпорт сесій SecureCRT у MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
       <p data-i18n="fact">MyXterm читає обидві форми: XML-експорт і папку <code>Config</code>. Запустіть <q>Import from SecureCRT…</q> (палітра команд або Import на сторінці Hosts), потім <q>Choose file…</q> для XML або <q>Choose folder…</q> для папки <a class="src" href="#s-mx-crt">[4]</a>.</p>
       <ul data-i18n="fact">
         <li><strong>Імпортується:</strong> сесії SSH2 і Telnet з папками, іменем, хостом, портом і користувачем. Спершу з’являється підсумок із кнопками Import і Cancel, а повторний імпорт тих самих сесій не створює дублікатів.</li>
@@ -177,7 +177,7 @@ done &gt; ../securecrt-hosts</code></pre>
         <li id="s-ssh-config">OpenSSH, сторінка посібника <code>ssh_config</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-mx-crt">Імпортер SecureCRT у MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/securecrt.rs">crates/sessions/src/securecrt.rs</a>, його діалог у <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/import_view.rs">import_view.rs</a> і SESS-008 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
-      <p class="updated">Оновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Оновлено <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -228,7 +228,7 @@ done &gt; ../securecrt-hosts</code></pre>
       <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, SecureFX, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden і KeePassXC&nbsp;— торговельні марки їхніх власників; MyXterm не пов’язаний із жодним із них, і жоден із них не схвалює й не спонсорує MyXterm. Їх згадано лише для опису сумісності та відмінностей.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
-      <p class="updated footer-updated">Оновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Оновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

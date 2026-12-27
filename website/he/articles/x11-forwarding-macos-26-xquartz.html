@@ -35,19 +35,19 @@
   <meta property="og:title" content="הפניית X11 ב־macOS 26 Tahoe: תיקוני XQuartz | MyXterm">
   <meta property="og:description" content="הפניית X11 ב־macOS 26 Tahoe: אילו עדכונים תיקנו את באגי XQuartz, ssh -X או -Y, שגיאות DISPLAY ו־xauth, והגדרה צעד אחר צעד.">
   <meta property="og:url" content="https://myxterm.org/he/articles/x11-forwarding-macos-26-xquartz">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm על Mac: עץ ה־sessions, מסוף SSH וחלונית Files (SFTP) בחלון אחד.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="הפניית X11 ב־macOS 26 Tahoe: תיקוני XQuartz | MyXterm">
   <meta name="twitter:description" content="הפניית X11 ב־macOS 26 Tahoe: אילו עדכונים תיקנו את באגי XQuartz, ssh -X או -Y, שגיאות DISPLAY ו־xauth, והגדרה צעד אחר צעד.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="מאמרים על MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "דף הבית", "item": "https://myxterm.org/he/"}, {"@type": "ListItem", "position": 2, "name": "מאמרים", "item": "https://myxterm.org/he/articles/"}, {"@type": "ListItem", "position": 3, "name": "הפניית X11 ב־macOS 26", "item": "https://myxterm.org/he/articles/x11-forwarding-macos-26-xquartz"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "הפניית X11 ב־macOS 26 Tahoe: בעיות XQuartz ואיך מקבלים חלונות מרוחקים על המסך", "description": "הפניית X11 ב־macOS 26 Tahoe: אילו עדכונים תיקנו את באגי XQuartz, ssh -X או -Y, שגיאות DISPLAY ו־xauth, והגדרה צעד אחר צעד.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "הפניית X11 ב־macOS 26 Tahoe: בעיות XQuartz ואיך מקבלים חלונות מרוחקים על המסך", "description": "הפניית X11 ב־macOS 26 Tahoe: אילו עדכונים תיקנו את באגי XQuartz, ssh -X או -Y, שגיאות DISPLAY ו־xauth, והגדרה צעד אחר צעד.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "האם עדיין צריך XQuartz ב־macOS 26?", "acceptedAnswer": {"@type": "Answer", "text": "כן. ל־macOS אין שרת X משלו, ולכן תוכנות שמופנות עם ssh -X או ssh -Y צריכות XQuartz כדי לצייר את החלונות שלהן. XQuartz 2.8.7 יצא ב־7 בדצמבר 2026. אחרי התקנה ראשונה, התנתקו והתחברו מחדש כדי ש־DISPLAY יוגדר."}}, {"@type": "Question", "name": "למה חלונות X11 שחורים ב־macOS Tahoe?", "acceptedAnswer": {"@type": "Answer", "text": "ב־macOS 26.0 עד 26.4 היה באג שהשאיר חלונות X11 שחורים או לא מרועננים אחרי שינוי גודל. Apple תיקנה אותו ב־macOS 26.5. שגיאת OpenGL נפרדת מהרחבת Apple-DRI תוקנה ב־macOS 26.6. עדכנו קודם את macOS; הגדרת SSH לא תעזור."}}, {"@type": "Question", "name": "ssh -X או ssh -Y?", "acceptedAnswer": {"@type": "Answer", "text": "התחילו עם ssh -X, הפניית untrusted: תוכניות מרוחקות מוגבלות והגישה נגמרת אחרי 20 דקות, אלא אם משנים את ForwardX11Timeout. השתמשו ב־ssh -Y, הפניית trusted, רק בתוכניות שנכשלות תחת ההגבלות האלה, ורק מול שרתים שאתם סומכים עליהם."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics פעיל בדפדפן הזה.", "analytics_off": "ביטלתם את ההסכמה: Google Analytics כבוי בדפדפן הזה.", "analytics_gpc": "הדפדפן שלכם שולח Global Privacy Control, ולכן Google Analytics כבוי.", "analytics_opt_out": "ביטול הסכמה ל־analytics", "analytics_opt_in": "הפעלת analytics מחדש"}</script>
 </head>
@@ -88,7 +88,7 @@
 echo $DISPLAY        # on the server: something like localhost:10.0
 xclock               # or xeyes: a window should open on the Mac</code></pre>
 
-      <nav class="on-this-page" aria-label="בדף הזה"><strong>בדף הזה</strong><ul><li><a href="#setup">מפעילים אותו, צעד אחר צעד</a></li><li><a href="#xy"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> או <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi></a></li><li><a href="#problems">בעיות נפוצות ותיקונים</a></li><li><a href="#tahoe">מה נשבר ב־<bdi dir="ltr">Tahoe</bdi>, ומתי תוקן</a></li><li><a href="#myxterm">הפניית <bdi dir="ltr">X11</bdi> ב־<bdi dir="ltr">MyXterm</bdi> על <bdi dir="ltr">macOS</bdi></a></li><li><a href="#faq">שאלות נפוצות</a></li><li><a href="#sources">מקורות</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="בדף הזה"><strong>בדף הזה</strong><ul><li><a href="#setup">מפעילים אותו, צעד אחר צעד</a></li><li><a href="#xy"><bdi dir="ltr">ssh -X</bdi> או <bdi dir="ltr">ssh -Y</bdi></a></li><li><a href="#problems">בעיות נפוצות ותיקונים</a></li><li><a href="#tahoe">מה נשבר ב־<bdi dir="ltr">Tahoe</bdi>, ומתי תוקן</a></li><li><a href="#myxterm">הפניית <bdi dir="ltr">X11</bdi> ב־<bdi dir="ltr">MyXterm</bdi> על <bdi dir="ltr">macOS</bdi></a></li><li><a href="#faq">שאלות נפוצות</a></li><li><a href="#sources">מקורות</a></li></ul></nav>
 
       <h2 id="setup">מפעילים אותו, צעד אחר צעד</h2>
       <ol data-i18n="fact">
@@ -100,7 +100,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
         <li><strong>התחברו עם <code>ssh -X</code></strong> והפעילו תוכנית <bdi dir="ltr">X</bdi> קטנה כמו <code>xclock</code>. אם <code>echo $DISPLAY</code> על השרת לא מדפיס כלום, ההפניה לא הוגדרה; ראו את הטבלה למטה.</li>
       </ol>
 
-      <h2 id="xy"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> או <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi></h2>
+      <h2 id="xy"><bdi dir="ltr">ssh -X</bdi> או <bdi dir="ltr">ssh -Y</bdi></h2>
       <p data-i18n="fact"><code>ssh -X</code> מבקש הפניה <strong>לא מהימנה</strong>. תוכניות מרוחקות מטופלות כלקוחות <bdi dir="ltr">X</bdi> לא מהימנים ואינן יכולות לקרוא או לשבש את מה ששייך לחלונות האחרים שלכם, ואסימון הגישה שלהן פג אחרי 20 דקות; אחר כך חלונות חדשים נדחים עד שמתחברים מחדש <a class="src" href="#s-man">[4]</a>. <code>ssh -Y</code> מבקש הפניה <strong>מהימנה</strong>: תוכניות מרוחקות מקבלות גישה מלאה לתצוגה שלכם, בדיוק כמו תוכניות מקומיות <a class="src" href="#s-man">[4]</a>.</p>
       <p>התחילו עם <code>-X</code>. חלק מהתוכניות, לרוב אלה שמשתמשות ב־<bdi dir="ltr">OpenGL</bdi> או בערכות כלים מסוימות, לא פועלות תחת ההגבלות ויוצאות עם שגיאת <bdi dir="ltr">X</bdi>; עבורן השתמשו ב־<code>-Y</code>, ורק מול שרתים שאתם סומכים עליהם, כי תוכנית מרוחקת מהימנה יכולה לצפות במקשים שאתם מקלידים בחלונות <bdi dir="ltr">X</bdi> אחרים. אם 20 הדקות מפריעות, הגדירו <code>ForwardX11Timeout</code> עבור אותו <bdi dir="ltr">host</bdi> <a class="src" href="#s-man">[4]</a>:</p>
       <pre data-i18n="skip"><code>Host build-server.example.com
@@ -136,7 +136,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p>הלקח לגבי ה־<bdi dir="ltr">macOS</bdi> של השנה הבאה: כש־<bdi dir="ltr">X11</bdi> מפסיק לעבוד אחרי שדרוג מערכת, הסתכלו ב־<bdi dir="ltr">issue tracker</bdi> של <bdi dir="ltr">XQuartz</bdi> לפני שתשנו הגדרות <bdi dir="ltr">SSH</bdi>. לאף אחד משני הבאגים האלה לא היה קשר ל־<bdi dir="ltr">SSH</bdi>.</p>
 
       <h2 id="myxterm">הפניית <bdi dir="ltr">X11</bdi> ב־<bdi dir="ltr">MyXterm</bdi> על <bdi dir="ltr">macOS</bdi></h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא לקוח ה־<bdi dir="ltr">SSH</bdi> החינמי בקוד פתוח שאנחנו בונים; הגרסה היציבה האחרונה שלו היא <data class="rel" value="v0.1.5">v0.1.5</data>. ב־<bdi dir="ltr">Mac</bdi> אין בו שרת <bdi dir="ltr">X</bdi>: הוא צריך <bdi dir="ltr">XQuartz</bdi>, כמו <code>ssh</code> ב־<bdi dir="ltr">Terminal</bdi>. את הציור עושים <bdi dir="ltr">XQuartz</bdi> ו־<bdi dir="ltr">macOS</bdi>, ולכן שני הבאגים של <bdi dir="ltr">Tahoe</bdi> שלמעלה נראו אותו דבר בכל לקוח <bdi dir="ltr">SSH</bdi>, ו־<bdi dir="ltr">MyXterm</bdi> לא מתקן ולא עוקף אותם. <bdi dir="ltr">MyXterm</bdi> ל־<bdi dir="ltr">Windows</bdi> יכול להפעיל שרת <bdi dir="ltr">X</bdi> ניסיוני משלו; ראו <a href="/he/articles/x-server-windows-x11-forwarding">הפניית <bdi dir="ltr">X11</bdi> ב־<bdi dir="ltr">Windows</bdi></a>.</p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא לקוח ה־<bdi dir="ltr">SSH</bdi> החינמי בקוד פתוח שאנחנו בונים; הגרסה היציבה האחרונה שלו היא <data class="rel" value="v1.0.0">v1.0.0</data>. ב־<bdi dir="ltr">Mac</bdi> אין בו שרת <bdi dir="ltr">X</bdi>: הוא צריך <bdi dir="ltr">XQuartz</bdi>, כמו <code>ssh</code> ב־<bdi dir="ltr">Terminal</bdi>. את הציור עושים <bdi dir="ltr">XQuartz</bdi> ו־<bdi dir="ltr">macOS</bdi>, ולכן שני הבאגים של <bdi dir="ltr">Tahoe</bdi> שלמעלה נראו אותו דבר בכל לקוח <bdi dir="ltr">SSH</bdi>, ו־<bdi dir="ltr">MyXterm</bdi> לא מתקן ולא עוקף אותם. <bdi dir="ltr">MyXterm</bdi> ל־<bdi dir="ltr">Windows</bdi> יכול להפעיל שרת <bdi dir="ltr">X</bdi> ניסיוני משלו; ראו <a href="/he/articles/x-server-windows-x11-forwarding">הפניית <bdi dir="ltr">X11</bdi> ב־<bdi dir="ltr">Windows</bdi></a>.</p>
       <p data-i18n="fact">מה היא כן מוסיפה <a class="src" href="#s-mx-doc">[8]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>הגדרה לכל <bdi dir="ltr">session</bdi>.</strong> <strong><bdi dir="ltr">X11 forwarding</bdi></strong> בהגדרות המתקדמות של <bdi dir="ltr">session</bdi>, ו־<strong><bdi dir="ltr">Trusted X11</bdi></strong> מתחתיו. ברירת המחדל היא לא מהימן, והוא אף פעם לא הופך למהימן מאחורי גבכם: בלי <code>xauth</code>, <bdi dir="ltr">X11</bdi> לא מופנה והחלונית אומרת זאת.</li>
@@ -149,15 +149,15 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <h2 id="faq">שאלות נפוצות</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-1">
         <h3 id="faq-x11-1">האם עדיין צריך <bdi dir="ltr">XQuartz</bdi> ב־<bdi dir="ltr">macOS 26</bdi>?</h3>
-        <p>כן. ל־<bdi dir="ltr">macOS</bdi> אין שרת <bdi dir="ltr">X</bdi> משלו, ולכן תוכנות שמופנות עם <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> או <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi> צריכות <bdi dir="ltr">XQuartz</bdi> כדי לצייר את החלונות שלהן. <bdi dir="ltr">XQuartz 2.8.7</bdi> יצא ב־7 בדצמבר 2026. אחרי התקנה ראשונה, התנתקו והתחברו מחדש כדי ש־<bdi dir="ltr">DISPLAY</bdi> יוגדר.</p>
+        <p>כן. ל־<bdi dir="ltr">macOS</bdi> אין שרת <bdi dir="ltr">X</bdi> משלו, ולכן תוכנות שמופנות עם <bdi dir="ltr">ssh -X</bdi> או <bdi dir="ltr">ssh -Y</bdi> צריכות <bdi dir="ltr">XQuartz</bdi> כדי לצייר את החלונות שלהן. <bdi dir="ltr">XQuartz 2.8.7</bdi> יצא ב־7 בדצמבר 2026. אחרי התקנה ראשונה, התנתקו והתחברו מחדש כדי ש־<bdi dir="ltr">DISPLAY</bdi> יוגדר.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-2">
         <h3 id="faq-x11-2">למה חלונות <bdi dir="ltr">X11</bdi> שחורים ב־<bdi dir="ltr">macOS Tahoe</bdi>?</h3>
         <p>ב־<bdi dir="ltr">macOS 26.0</bdi> עד 26.4 היה באג שהשאיר חלונות <bdi dir="ltr">X11</bdi> שחורים או לא מרועננים אחרי שינוי גודל. <bdi dir="ltr">Apple</bdi> תיקנה אותו ב־<bdi dir="ltr">macOS 26.5</bdi>. שגיאת <bdi dir="ltr">OpenGL</bdi> נפרדת מהרחבת <bdi dir="ltr">Apple-DRI</bdi> תוקנה ב־<bdi dir="ltr">macOS 26.6</bdi>. עדכנו קודם את <bdi dir="ltr">macOS</bdi>; הגדרת <bdi dir="ltr">SSH</bdi> לא תעזור.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-3">
-        <h3 id="faq-x11-3"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> או <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi>?</h3>
-        <p>התחילו עם <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi>, הפניית <bdi dir="ltr">untrusted</bdi>: תוכניות מרוחקות מוגבלות והגישה נגמרת אחרי 20 דקות, אלא אם משנים את <bdi dir="ltr">ForwardX11Timeout</bdi>. השתמשו ב־<bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi>, הפניית <bdi dir="ltr">trusted</bdi>, רק בתוכניות שנכשלות תחת ההגבלות האלה, ורק מול שרתים שאתם סומכים עליהם.</p>
+        <h3 id="faq-x11-3"><bdi dir="ltr">ssh -X</bdi> או <bdi dir="ltr">ssh -Y</bdi>?</h3>
+        <p>התחילו עם <bdi dir="ltr">ssh -X</bdi>, הפניית <bdi dir="ltr">untrusted</bdi>: תוכניות מרוחקות מוגבלות והגישה נגמרת אחרי 20 דקות, אלא אם משנים את <bdi dir="ltr">ForwardX11Timeout</bdi>. השתמשו ב־<bdi dir="ltr">ssh -Y</bdi>, הפניית <bdi dir="ltr">trusted</bdi>, רק בתוכניות שנכשלות תחת ההגבלות האלה, ורק מול שרתים שאתם סומכים עליהם.</p>
       </section>
 
       <h2 id="sources">מקורות</h2>
@@ -174,7 +174,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
         <li id="s-mx-lab">יומן המעבדה של <bdi dir="ltr">MyXterm</bdi>, 30 בנובמבר 2026, סעיף 3: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md"><bdi dir="ltr">docs/testing/LAB_2026-11-30.md</bdi></a></li>
         <li id="s-mx-changelog"><bdi dir="ltr">changelog</bdi> של <bdi dir="ltr">MyXterm</bdi>, <q><bdi dir="ltr">X11 right after installing XQuartz</bdi></q>: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md"><bdi dir="ltr">CHANGELOG.md</bdi></a></li>
       </ol>
-      <p class="updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -224,7 +224,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא פרויקט עצמאי ואינו קשור ל־<bdi dir="ltr">Mobatek</bdi> או ל־<bdi dir="ltr">MobaXterm. MobaXterm</bdi> הוא סימן מסחרי של <bdi dir="ltr">Mobatek</bdi>. האתר משתמש ב־<bdi dir="ltr">Google Analytics</bdi>, ששומר <bdi dir="ltr">cookies</bdi>, כדי לספור ביקורים (<a href="/he/privacy#analytics">פרטיות ואי־הצטרפות</a>); דפי ההורדה וה־<bdi dir="ltr">releases</bdi> פונים גם ל־<bdi dir="ltr">GitHub API</bdi> הציבורי כדי לקבל את רשימת הגרסאות.</p>
       <p><bdi dir="ltr">XQuartz</bdi> הוא פרויקט של קהילת <bdi dir="ltr">X.Org Foundation. OpenSSH</bdi> הוא פרויקט של <bdi dir="ltr">OpenBSD Foundation</bdi>. הם מוזכרים רק כדי לתאר תאימות.</p>
       <p><bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">macOS</bdi> הם סימנים מסחריים של <bdi dir="ltr">Apple Inc. Windows</bdi> הוא סימן מסחרי של <bdi dir="ltr">Microsoft Corporation. Linux</bdi> הוא סימן מסחרי רשום של <bdi dir="ltr">Linus Torvalds</bdi>. סמלי <bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">Linux</bdi> מתוך <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>; סמל <bdi dir="ltr">Windows</bdi> הוא חלון כללי שצויר עבור האתר.</p>
-      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

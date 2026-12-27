@@ -7,7 +7,7 @@ summary: MobaXterm es solo para Windows. MyXterm 0.1.0 es un cliente SSH gratis 
 image: assets/shots1120/hosts-dark.png
 image_alt: La página Hosts en un Mac con sesiones guardadas etiquetadas PROD, STG y LAB, tema oscuro.
 image_caption: macOS, 6 de diciembre de 2026. Hosts de demostración con direcciones de documentación.
-source: 6038e2cb7c54
+source: 66bd67618f6b
 ---
 
 MobaXterm es un programa de Windows, y no funciona en Mac. MyXterm es una alternativa gratuita y de código abierto: un cliente SSH con navegador SFTP, desarrollado en un Mac. La 0.1.0 funciona en Mac con Apple silicon y, con un paquete aparte, en Mac con Intel. Aquí está lo que funciona, cómo instalarlo y qué todavía no está probado. El detalle, desde Gatekeeper hasta los nombres de los dispositivos serie, está en la nueva guía [MyXterm en macOS](/articles/myxterm-on-macos).
@@ -30,7 +30,7 @@ La aplicación está firmada con un Developer ID y notarizada por Apple, así qu
 
 Estas capturas son de macOS del 6 de diciembre, conectado a las máquinas de laboratorio del proyecto:
 
-![Un escritorio de Windows 11 por Escritorio remoto en una pestaña de MyXterm](/assets/remote/rdp-windows.png)
+![Un escritorio de Windows 11 por Escritorio remoto en una pestaña de MyXterm](/assets/remote/rdp-windows-1-0.png)
 
 ## Limitaciones conocidas
 

@@ -33,19 +33,19 @@
   <meta property="og:title" content="MobaXterm for Mac: there is none. Alternatives compared">
   <meta property="og:description" content="MobaXterm runs on Windows only. Mac alternatives compared from the vendors&#x27; own pages: MyXterm, Royal TSX, Termius, Tabby, electerm and SecureCRT.">
   <meta property="og:url" content="https://myxterm.org/articles/mobaxterm-for-mac">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MobaXterm for Mac: there is none. Alternatives compared">
   <meta name="twitter:description" content="MobaXterm runs on Windows only. Mac alternatives compared from the vendors&#x27; own pages: MyXterm, Royal TSX, Termius, Tabby, electerm and SecureCRT.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Is there a MobaXterm for Mac?", "item": "https://myxterm.org/articles/mobaxterm-for-mac"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "MobaXterm for Mac does not exist. The alternatives, compared", "description": "MobaXterm runs on Windows only. Mac alternatives compared from the vendors&#x27; own pages: MyXterm, Royal TSX, Termius, Tabby, electerm and SecureCRT.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/mobaxterm-for-mac", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "MobaXterm for Mac does not exist. The alternatives, compared", "description": "MobaXterm runs on Windows only. Mac alternatives compared from the vendors&#x27; own pages: MyXterm, Royal TSX, Termius, Tabby, electerm and SecureCRT.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/mobaxterm-for-mac", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a MobaXterm version for macOS?", "acceptedAnswer": {"@type": "Answer", "text": "No. Mobatek publishes MobaXterm for Windows only. Its changelog mentions macOS only for running the Windows program under Wine, which we have not tested."}}, {"@type": "Question", "name": "Is there a free MobaXterm alternative for Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, several. Tabby and electerm are free and open source under the MIT licence; Royal TSX and Termius have free editions with limits. MyXterm is free under Apache-2.0 with one edition, and puts saved sessions, an SFTP panel, tunnels, RDP and VNC tabs and a serial console in one Mac app."}}, {"@type": "Question", "name": "Does MyXterm include an X server like MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Not on a Mac. There MyXterm forwards X11 to XQuartz, a separate free download, and offers to start it. MyXterm for Windows has an experimental X server of its own, off by default."}}, {"@type": "Question", "name": "Can I bring my MobaXterm sessions to a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Yes: SSH, Telnet, RDP, VNC and serial sessions with their folders. Export them in MobaXterm on Windows and import the file in MyXterm on the Mac. Saved SSH passwords can follow if MobaXterm has a master password and you type it."}}]}</script>
 </head>
 <body>
@@ -118,7 +118,7 @@
       <p data-i18n="fact">Read the table by what you do most. Mostly RDP and VNC with some SSH: Royal TSX lists both, with two connections open at a time in its free edition. SSH on a phone as well as the Mac: Termius. Network gear with scripts and vendor support: SecureCRT. A free terminal with SSH and serial: Tabby. The longest free protocol list: electerm. What MyXterm lacks is listed further down.</p>
 
       <h2 id="myxterm">Where MyXterm fits on a Mac</h2>
-      <p data-i18n="fact">MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager, built around the same workstation layout: sessions on the left, tabs in the middle, files next to the terminal. Its latest stable release is <data class="rel" value="v0.1.5">v0.1.5</data>; the macOS builds are signed and notarized. What it does on a Mac:</p>
+      <p data-i18n="fact">MyXterm is our free, open-source (Apache-2.0) SSH client and connection manager, built around the same workstation layout: sessions on the left, tabs in the middle, files next to the terminal. Its latest stable release is <data class="rel" value="v1.0.0">v1.0.0</data>; the macOS builds are signed and notarized. What it does on a Mac:</p>
       <ul data-i18n="fact">
         <li><strong>Sessions sidebar.</strong> Folders, environment tags and favourites, and an importer for your MobaXterm sessions. See <a href="/articles/move-mobaxterm-sessions-to-mac-linux">how to move your MobaXterm sessions to a Mac or Linux</a>.</li>
         <li><strong>SFTP panel.</strong> When an SSH tab's shell is up, the Files dock opens on that same connection with no second sign-in, and stays closed on devices that have no SFTP <a class="src" href="#s-mx-log">[13]</a>.</li>
@@ -131,12 +131,13 @@
       </ul>
 
       <h2 id="myxterm-100">What version 1.0.0 adds on a Mac</h2>
-      <p data-i18n="fact">From the <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">changelog of version 1.0.0</a>. Most of it has automated tests, and little of it a recorded check by hand; the changelog says which:</p>
+      <p data-i18n="fact">From the <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">changelog of version 1.0.0</a>. On a Mac we tried by hand the load of the server in the status bar, FTPS and copying over SFTP; the <a href="/docs/changelog#v1.0.0-limitations">known limitations</a> say what else, and much of the rest has automated tests only there:</p>
       <ul data-i18n="fact">
         <li><strong>Passwords from MobaXterm.</strong> After the sessions are imported, MyXterm can copy the passwords they use into your Mac's keychain. You type the MobaXterm master password; without one they stay behind. See <a href="/articles/move-mobaxterm-sessions-to-mac-linux">the limits</a>.</li>
         <li><strong>Host monitor.</strong> CPU, memory, disks and network of the Linux host in the front tab, with nothing installed on it. More in <a href="/articles/monitor-linux-server-over-ssh">Monitor a Linux server over SSH</a>.</li>
         <li><strong>Snippets.</strong> Saved commands with blanks to fill in, put into the terminal without running.</li>
         <li><strong>FTP, FTPS and S3 storage</strong> in a tab with two file panels.</li>
+        <li><strong>RDP through a gateway and on all your monitors:</strong> a <a href="/articles/rd-gateway-client-mac-windows-linux">Remote Desktop Gateway</a>, and one desktop on <a href="/articles/rdp-multiple-monitors-mac-windows">several monitors</a> of the Mac.</li>
         <li><strong>RDP sound and shared folders,</strong> both off until you switch them on.</li>
         <li><strong>File transfers</strong> that pause, resume and go on after a lost connection, and a preview of remote files with F3.</li>
       </ul>
@@ -145,8 +146,8 @@
       <ul data-i18n="fact">
         <li><strong>No X server inside on a Mac.</strong> MobaXterm embeds one <a class="src" href="#s-moba">[1]</a>; MyXterm needs XQuartz installed. Its own experimental X server is for Windows only.</li>
         <li><strong>VNC has gaps.</strong> No VNC clipboard, file transfer or remembered VNC password yet.</li>
-        <li><strong>RDP is narrower.</strong> No RD Gateway and no multiple monitors. Sound and shared folders were tried with one Windows 10 computer only.</li>
-        <li><strong>No recorded macros, plugins, text editor or embedded servers.</strong> The last three are planned.</li>
+        <li><strong>RDP is narrower.</strong> No sign-in with a smart card, no printers and no microphone. The gateway was tried with one Windows Server 2022. Sound and shared folders were tried with one Windows 10 computer only.</li>
+        <li><strong>No recorded macros, plugins or text editor.</strong> Of the embedded servers there are TFTP and HTTP.</li>
         <li><strong>The import leaves some session types behind.</strong> SSH, Telnet, RDP, VNC and serial sessions come over. Sessions through an RDP or VNC gateway, FTP, SFTP, Mosh and the rest are counted, not imported.</li>
         <li><strong>Maturity.</strong> Stable releases only since December 2026, and many features have had little use outside automated tests. No third-party security audit has been done.</li>
       </ul>
@@ -189,7 +190,7 @@
         <li id="s-mx-log">MyXterm changelog: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
         <li id="s-mx-lab">MyXterm lab log of 30 November 2026 (X11 from macOS, typing in the RDP tab): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">docs/testing/LAB_2026-11-30.md</a></li>
       </ol>
-      <p class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -239,7 +240,7 @@
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden and KeePassXC are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

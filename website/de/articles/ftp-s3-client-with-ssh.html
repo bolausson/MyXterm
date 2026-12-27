@@ -35,19 +35,19 @@
   <meta property="og:title" content="FTP-, FTPS- und S3-Client neben SSH-Tabs | MyXterm">
   <meta property="og:description" content="Welches Protokoll zum Kopieren, wie Sie FTPS und S3 von der Kommandozeile testen und FTP- und S3-Speicher im Tab neben SSH öffnen.">
   <meta property="og:url" content="https://myxterm.org/de/articles/ftp-s3-client-with-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm auf dem Mac: der Session-Baum, ein SSH-Terminal und das Files-Panel (SFTP) in einem Fenster.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FTP-, FTPS- und S3-Client neben SSH-Tabs | MyXterm">
   <meta name="twitter:description" content="Welches Protokoll zum Kopieren, wie Sie FTPS und S3 von der Kommandozeile testen und FTP- und S3-Speicher im Tab neben SSH öffnen.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "FTP und S3 neben SSH", "item": "https://myxterm.org/de/articles/ftp-s3-client-with-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS und S3-Speicher im selben Fenster wie Ihre SSH-Sessions", "description": "Welches Protokoll zum Kopieren, wie Sie FTPS und S3 von der Kommandozeile testen und FTP- und S3-Speicher im Tab neben SSH öffnen.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS und S3-Speicher im selben Fenster wie Ihre SSH-Sessions", "description": "Welches Protokoll zum Kopieren, wie Sie FTPS und S3 von der Kommandozeile testen und FTP- und S3-Speicher im Tab neben SSH öffnen.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Ist SFTP dasselbe wie FTPS?", "acceptedAnswer": {"@type": "Answer", "text": "Nein. SFTP ist ein Dateiprotokoll innerhalb von SSH, auf Port 22 mit Ihrem SSH-Konto. FTPS ist das alte FTP mit TLS darum, auf Port 21 mit einem Zertifikat. Ein Client für das eine spricht das andere nicht, sofern er nicht für beide gebaut wurde."}}, {"@type": "Question", "name": "Kann ich einen S3-Bucket wie einen Ordner durchsuchen?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, mit einem Client, der den gemeinsamen Anfang von Objektnamen als Ordner zeigt. Einen solchen Ordner umzubenennen heißt, jedes Objekt darin zu kopieren; deshalb benennt MyXterm Dateien um, aber keine Ordner."}}, {"@type": "Question", "name": "Funktioniert MyXterm mit Amazon S3?", "acceptedAnswer": {"@type": "Answer", "text": "Es gibt eine Auswahl dafür, verifiziert ist sie aber nicht. Getestet wurde mit vier S3-kompatiblen Servern. Für Amazon S3 nutzen Sie die AWS-Kommandozeile, Cyberduck oder rclone, bis sich das geändert hat."}}, {"@type": "Question", "name": "Sollte ich noch einen FTP-Server betreiben?", "acceptedAnswer": {"@type": "Answer", "text": "Nur wenn ein Gerät oder Partner nichts anderes kann, und dann mit FTPS oder in einem getrennten Netz. Für Personen mit einem Konto auf dem Server braucht SFTP keinen zusätzlichen Dienst und keine zusätzlichen Ports."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
@@ -139,7 +139,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <ul data-i18n="fact">
       <li><strong>S3</strong> wurde gegen RustFS, SeaweedFS, Garage und Versity S3 Gateway getestet. Amazon S3 selbst, MinIO, Ceph, Wasabi, R2 und B2 sind nicht verifiziert. Probieren Sie es an einem Bucket, dessen Verlust Sie verschmerzen können.</li>
       <li><strong>FTP</strong> wurde gegen vsftpd und ProFTPD getestet. IIS, FileZilla Server und Netzwerkgeräte sind nicht verifiziert.</li>
-      <li><strong>Von Hand</strong> hat die Fenster zum Schreiben von Dateien noch niemand durchgearbeitet; diese Tests liefen durch Programme.</li>
+      <li><strong>Von Hand,</strong> mit kleinen Testdateien: Auf einem Mac haben wir eine Datei über FTPS hochgeladen und gelöscht; unter Windows 11 haben wir Dateien über FTP und auf S3-Speicher umbenannt und gelöscht. Die übrigen Tests wurden von Programmen ausgeführt.</li>
       <li><strong>Nicht vorhanden:</strong> implizites FTPS (Port 990), aktiver Modus, Fortsetzen einer Übertragung, mehrere Teile einer S3-Datei gleichzeitig, AWS-Profile und SSO, Berechtigungen, Versionen und Tags.</li>
       </ul>
 
@@ -187,7 +187,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
         <li id="s-cyberduck">Cyberduck-Startseite: <a href="https://cyberduck.io/">cyberduck.io</a></li>
         <li id="s-winscp">WinSCP-Einführung: <a href="https://winscp.net/eng/docs/introduction">winscp.net/eng/docs/introduction</a></li>
       </ol>
-      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -237,7 +237,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden und KeePassXC sind Marken ihrer Inhaber; MyXterm steht mit keinem von ihnen in Verbindung und wird von keinem unterstützt oder gesponsert. Sie werden nur genannt, um Kompatibilität und Unterschiede zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

@@ -35,14 +35,14 @@
   <meta property="og:title" content="SSH 客户端安全模型 | MyXterm 文档">
   <meta property="og:description" content="MyXterm 的安全原则、生产环境安全规则，以及如何报告安全漏洞。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/docs/security">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSH 客户端安全模型 | MyXterm 文档">
   <meta name="twitter:description" content="MyXterm 的安全原则、生产环境安全规则，以及如何报告安全漏洞。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "文档", "item": "https://myxterm.org/zh-cn/docs/"}, {"@type": "ListItem", "position": 2, "name": "安全模型", "item": "https://myxterm.org/zh-cn/docs/security"}]}</script>
@@ -83,7 +83,7 @@
       <h1>安全模型</h1>
       
       <p data-i18n="fact" class="doc-meta">来源：项目工程指南（§2、§3、§5）、<a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §3 和 §5、<a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> 以及<a href="/zh-cn/docs/changelog">变更日志</a>。</p>
-      <p data-i18n="fact" class="lede">MyXterm 只在系统钥匙串中保存机密，绝不静默接受变更后的主机密钥，监听器默认绑定到回环地址，并用文字标明生产主机。当前的稳定版是 <data class="rel" value="v0.1.5">v0.1.5</data>，尚未经过人工或第三方安全审计。</p>
+      <p data-i18n="fact" class="lede">MyXterm 只在系统钥匙串中保存机密，绝不静默接受变更后的主机密钥，监听器默认绑定到回环地址，并用文字标明生产主机。当前的稳定版是 <data class="rel" value="v1.0.0">v1.0.0</data>，尚未经过人工或第三方安全审计。</p>
       <p data-i18n="fact" class="callout" role="note">MyXterm 尚未经过安全审计（计划在里程碑 M13 进行）；请参阅发行说明中的<a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a>。本页区分每个功能都必须遵守的<strong>规则</strong>与<strong>应用目前已有的保护</strong>。生产环境安全被定义为一套作为发布门槛的测试；该测试套件尚未建成，下面的列表说明应用目前已有哪些保护。</p>
 
       <h2 id="priorities">优先级</h2>
@@ -152,7 +152,7 @@
         <li><strong>备选：</strong>发送邮件到 <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a>，主题为 <code>SECURITY: &lt;short summary&gt;</code>。</li>
         <li>请不要为安全问题公开提交 Issue。切勿发送真实的凭据、私钥或客户数据；请使用虚构的值。</li>
       </ul>
-      <p data-i18n="fact"><strong>3 个工作日</strong>内确认收到，<strong>10 个工作日</strong>内给出初步评估，通过 GitHub Security Advisory 协调披露（通常不超过 90 天），并为每个修复添加永久的回归测试。受支持的版本：最新稳定版和上一个次版本会获得安全修复。最新稳定版是 <data class="rel" value="v0.1.5">v0.1.5</data>。</p>
+      <p data-i18n="fact"><strong>3 个工作日</strong>内确认收到，<strong>10 个工作日</strong>内给出初步评估，通过 GitHub Security Advisory 协调披露（通常不超过 90 天），并为每个修复添加永久的回归测试。受支持的版本：最新稳定版和上一个次版本会获得安全修复。最新稳定版是 <data class="rel" value="v1.0.0">v1.0.0</data>。</p>
       </article>
       </div>
 
@@ -203,7 +203,7 @@
       <p>© 2026 Pavel Stegnii 和 MyXterm 贡献者 · 基于 <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

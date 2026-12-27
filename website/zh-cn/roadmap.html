@@ -35,14 +35,14 @@
   <meta property="og:title" content="路线图：已完成的和 1.0 之后 | MyXterm">
   <meta data-i18n="fact" property="og:description" content="MyXterm 1.0 带来了什么、有多少项跟踪中的功能可用、用户提出了什么、1.0 之后有什么。免费，没有付费版。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/roadmap">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="路线图：已完成的和 1.0 之后 | MyXterm">
   <meta data-i18n="fact" name="twitter:description" content="MyXterm 1.0 带来了什么、有多少项跟踪中的功能可用、用户提出了什么、1.0 之后有什么。免费，没有付费版。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/json" id="ui-strings">{"analytics_on": "此浏览器中已开启 Google Analytics。", "analytics_off": "你已选择退出：此浏览器中的 Google Analytics 已关闭。", "analytics_gpc": "你的浏览器发送了 Global Privacy Control，因此 Google Analytics 已关闭。", "analytics_opt_out": "退出分析统计", "analytics_opt_in": "重新开启分析统计"}</script>
@@ -75,7 +75,7 @@
       <p class="i18n-note" role="note">GitHub 上的 Issue 跟踪器为英文。我们用英文阅读 Issue，用俄语提交也可以。</p>
       <h1>路线图</h1>
 
-      <p data-i18n="fact" class="lede">MyXterm 是适用于 macOS、Linux 和 Windows 的免费开源 SSH 客户端和连接管理器。<data class="rel" value="v0.1.5">v0.1.5</data> 是当前的稳定版；它的<a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a>见发行说明。本页说明每个版本带来了什么、用户提出了什么，以及 1.0 之后有什么。这里的计划不标日期，所有功能都免费。</p>
+      <p data-i18n="fact" class="lede">MyXterm 是适用于 macOS、Linux 和 Windows 的免费开源 SSH 客户端和连接管理器。<data class="rel" value="v1.0.0">v1.0.0</data> 是当前的稳定版；它的<a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a>见发行说明。本页说明每个版本带来了什么、用户提出了什么，以及 1.0 之后有什么。这里的计划不标日期，所有功能都免费。</p>
       <p data-i18n="fact">条目旁的状态来自<a href="/zh-cn/docs/features">按 ID 查看功能状态</a>；<q>部分完成</q>表示它能用，但尚未实现其规格中的全部内容。</p>
 
       <nav class="faq-index" aria-label="本页内容"><h2>本页内容</h2><ul><li><a href="#today">目前可用的功能</a></li><li><a href="#next">1.0 之后有什么</a></li><li><a href="#later">以后（无日期）</a></li><li><a href="#done-1-0-0">1.0.0 中已完成</a></li><li><a href="#done-0-1-5">0.1.5 中已完成</a></li><li><a href="#done-0-1-3">0.1.3 中已完成</a></li><li><a href="#done-0-1-2">0.1.2 中已完成</a></li><li><a href="#done-0-1-1">0.1.1 中已完成</a></li><li><a href="#done">0.1.0 中已完成</a></li><li><a href="#feedback">来自用户反馈</a></li><li><a href="#rc">候选版本测试中发现的问题</a></li><li><a href="#wont">我们不会做的事</a></li><li><a href="#matters">告诉我们什么最重要</a></li></ul></nav>
@@ -90,9 +90,9 @@
         <dl class="facts">
           <dt>已跟踪的功能</dt><dd><data class="fcount" value="total">270</data></dd>
           <dt>已实现</dt><dd><data class="fcount" value="implemented">40</data></dd>
-          <dt>部分完成</dt><dd><data class="fcount" value="partial">134</data>（已能使用，但尚未满足其规格中的全部要求）</dd>
-          <dt>进行中</dt><dd><data class="fcount" value="in_progress">10</data></dd>
-          <dt>计划中</dt><dd><data class="fcount" value="planned">86</data></dd>
+          <dt>部分完成</dt><dd><data class="fcount" value="partial">140</data>（已能使用，但尚未满足其规格中的全部要求）</dd>
+          <dt>进行中</dt><dd><data class="fcount" value="in_progress">13</data></dd>
+          <dt>计划中</dt><dd><data class="fcount" value="planned">77</data></dd>
           <dt>已验证</dt><dd><data class="fcount" value="verified">0</data>（已实现，且在该功能适用的每个系统上测试均通过）</dd>
         </dl>
         <p><a href="/zh-cn/docs/features">按 ID 查看功能状态</a></p>
@@ -102,19 +102,18 @@
         <h2 id="next">1.0 之后有什么</h2>
         <p>大家报告的缺陷优先于新功能。之后我们计划做这些，均没有日期。</p>
         <ol>
-          <li><strong>Remote Desktop Gateway</strong> <span class="st st-planned">计划中</span> <span class="id">PROTO-106</span>：连接只能经网关服务器到达的远程桌面</li>
-          <li><strong>单个 RDP 会话使用多显示器</strong> <span class="st st-planned">计划中</span> <span class="id">PROTO-105</span></li>
           <li><strong>会话录制与回放</strong> <span class="st st-planned">计划中</span> <span class="id">REC-001</span></li>
           <li><strong>应用锁</strong> <span class="st st-planned">计划中</span> <span class="id">APP-110</span>：闲置一段时间后隐藏窗口，用系统登录解锁，期间会话照常运行</li>
           <li><strong>不带独立窗口的 Windows 版 X 服务器</strong> <span class="st st-partial">部分完成</span> <span class="id">SSH-018</span>：目前的 X 服务器是实验性的，会让服务器上的程序看到你的整个屏幕，因此只适用于你信任的服务器；下一个版本的目标是消除这一点</li>
         </ol>
         <h3>已开始、未完成</h3>
         <ul>
+          <li>Linux 上一个远程桌面铺在多台显示器上；目前已支持 macOS 和 Windows <span class="st st-partial">partial</span> <span class="id">PROTO-105</span></li>
           <li>VNC：剪贴板、文件传输和记住密码 <span class="st st-in_progress">进行中</span> <span class="id">PROTO-004</span></li>
           <li>登录时使用 1Password、Bitwarden 或 KeePassXC 中的密码；目前只能设置和测试 <span class="st st-partial">部分完成</span> <span class="id">VAULT-102</span></li>
           <li>Windows 上经 MCP 接入的 AI 代理；目前在 macOS 和 Linux 上是预览功能 <span class="st st-in_progress">进行中</span> <span class="id">MCP-001</span></li>
           <li>在 Windows 和 Linux 上以标签页打开设备网页；目前仅限 macOS <span class="id">PROTO-008</span></li>
-          <li>在现有的 docker 和 podman 容器之外支持 Kubernetes <span class="st st-in_progress">进行中</span> <span class="id">PROTO-104</span> <span class="id">CONT-001</span></li>
+          <li>到 Kubernetes Pod 的端口转发，以及你自己电脑上的容器 <span class="st st-in_progress">进行中</span> <span class="id">PROTO-104</span> <span class="id">CONT-001</span></li>
           <li>在现有片段之外支持宏 <span class="st st-partial">部分完成</span> <span class="id">AUTO-001</span></li>
         </ul>
         <h3>程序之外的事项</h3>
@@ -149,7 +148,7 @@
         </ul>
         <h3>容器和虚拟化</h3>
         <ul>
-          <li>Proxmox、Hyper-V 和 VMware：清单和控制台 <span class="st st-planned">计划中</span> <span class="id">VIRT-001</span></li>
+          <li>Hyper-V 和 VMware <span class="st st-in_progress">进行中</span> <span class="id">VIRT-001</span></li>
         </ul>
         <h3>数据库</h3>
         <ul>
@@ -158,8 +157,6 @@
         <h3>服务器洞察和工具</h3>
         <ul>
           <li>更多网络工具：MTR、TLS 检查、子网计算器和 DNS 记录（目前已有 ping、traceroute、DNS 查询、端口检测和 Wake-on-LAN） <span class="st st-partial">部分完成</span> <span class="id">TOOL-001</span></li>
-          <li>网络扫描器和端口扫描器 <span class="st st-planned">计划中</span> <span class="id">TOOL-101</span></li>
-          <li>TFTP 服务器 <span class="st st-planned">计划中</span> <span class="id">SRV-001</span></li>
           <li>内置编辑器和差异视图 <span class="st st-planned">计划中</span> <span class="id">EDIT-001</span> <span class="id">EDIT-002</span></li>
         </ul>
         <h3>可扩展性</h3>
@@ -175,7 +172,6 @@
           <li>经 WebDAV 或 git 同步，以及同步设置和工作区（经文件夹同步会话已在 1.0.0 中） <span class="st st-partial">部分完成</span> <span class="id">SYNC-001</span></li>
           <li>从共享文件夹或网址链接的会话列表 <span class="st st-planned">计划中</span> <span class="id">SESS-003</span> <span class="id">SESS-108</span></li>
           <li>设备间直接传输 <span class="st st-planned">计划中</span> <span class="id">XFER-104</span></li>
-          <li>团队连接共享，不共享机密 <span class="st st-planned">计划中</span> <span class="id">TEAM-001</span></li>
           <li>对接你自己的身份提供方的单点登录（SAML 和 OIDC） <span class="st st-planned">计划中</span> <span class="id">ENT-103</span></li>
           <li>面向特权访问的录制和审计导出 <span class="st st-planned">计划中</span> <span class="id">ENT-104</span></li>
           <li>经母语者校对的界面翻译 <span class="st st-partial">部分完成</span> <span class="id">APP-111</span></li>
@@ -188,14 +184,22 @@
         <ul>
           <li><strong>导入：</strong>Xshell、WindTerm、mRemoteNG、Remmina、Tabby、electerm、KiTTY、SuperPuTTY、Remote Desktop Connection Manager 和 CSV 表格；如果你需要，MobaXterm 中的密码可导入系统钥匙串</li>
           <li><strong>服务器：</strong>主机监视器、docker 和 podman 容器，以及最前面那台主机的 tmux 会话</li>
-          <li><strong>SSH：</strong>来自钥匙串的一次性验证码、证书、加密的 PuTTY 密钥，以及指出连接在哪一步失败；Windows 上的实验性 X 服务器，默认关闭，Microsoft Store 版中没有</li>
+          <li><strong>SSH：</strong>来自钥匙串的一次性验证码、证书、加密的 PuTTY 密钥，以及指出连接在哪一步失败；Windows 上的实验性 X 服务器，默认关闭</li>
           <li><strong>文件：</strong>暂停、续传和重试、预览、比较两个文件夹、以 root 操作文件、小文件文件夹单流传输；FTP、FTPS 和 S3（<a href="https://github.com/adramelech/MyXterm/issues/474">#474</a>）</li>
-          <li><strong>远程桌面：</strong>声音和共享文件夹（均默认关闭）、在 125 % 等缩放下画面清晰（<a href="https://github.com/adramelech/MyXterm/issues/354">#354</a>）、Windows 键（<a href="https://github.com/adramelech/MyXterm/issues/462">#462</a>）、无密码账户（<a href="https://github.com/adramelech/MyXterm/issues/471">#471</a>）</li>
+          <li><strong>远程桌面：</strong><a href="/zh-cn/articles/rd-gateway-client-mac-windows-linux">远程桌面网关</a>、一个桌面铺在<a href="/zh-cn/articles/rdp-multiple-monitors-mac-windows">多台显示器</a>上、声音和共享文件夹（均默认关闭）、在 125 % 等缩放下画面清晰（<a href="https://github.com/adramelech/MyXterm/issues/354">#354</a>）、Windows 键（<a href="https://github.com/adramelech/MyXterm/issues/462">#462</a>）、无密码账户（<a href="https://github.com/adramelech/MyXterm/issues/471">#471</a>）</li>
           <li><strong>会话：</strong>拖动调整侧边栏宽度、文件夹顺序和标题（<a href="https://github.com/adramelech/MyXterm/issues/448">#448</a>）、单击跳到已打开的标签页（<a href="https://github.com/adramelech/MyXterm/issues/466">#466</a>）、已保存搜索、从命令行打开会话和工作区（<a href="https://github.com/adramelech/MyXterm/discussions/464">#464</a>）、询问用户名（<a href="https://github.com/adramelech/MyXterm/issues/465">#465</a>）</li>
           <li><strong>终端：</strong>片段和命令面板（<a href="https://github.com/adramelech/MyXterm/issues/202">#202</a>）、自定义高亮、行时间、长行不换行、复制模式、命令建议（默认关闭）、<code>/etc/shells</code> 中的全部 Shell（<a href="https://github.com/adramelech/MyXterm/issues/456">#456</a>）</li>
           <li><strong>标签页：</strong>把标签页拖到终端上进行拆分（<a href="https://github.com/adramelech/MyXterm/issues/213">#213</a>），或拖出成为独立窗口（<a href="https://github.com/adramelech/MyXterm/issues/342">#342</a>）</li>
           <li><strong>外观与按键：</strong>背景图片，以及自定义键盘快捷键（<a href="https://github.com/adramelech/MyXterm/issues/201">#201</a>）</li>
           <li><strong>你的数据：</strong>备份、最近删除的会话、经你指定的文件夹同步（默认关闭）、离线模式</li>
+          <li><strong>文件服务器：</strong>通过 TFTP 或 HTTP 提供<a href="/zh-cn/articles/tftp-server-router-switch-firmware">给网络设备用的文件夹</a>，在你启动之前保持关闭</li>
+          <li><strong>网络扫描：</strong><a href="/zh-cn/articles/find-devices-open-ports-network">你的网络中哪些主机和端口有响应</a>，点一下即可打开会话</li>
+          <li><strong>Tailscale：</strong>列出<a href="/zh-cn/articles/tailscale-devices-ssh-client">你网络中的设备</a>，直接连接</li>
+          <li><strong>Kubernetes：</strong>经由主机通过 SSH 打开 <a href="/zh-cn/articles/kubernetes-pod-shell-without-kubectl">Pod 的 Shell 和日志</a>，以及重启和删除</li>
+          <li><strong>tmux：</strong><a href="/zh-cn/articles/tmux-windows-as-tabs">会话的每个窗口都有自己的标签页</a>，窗格显示为分屏</li>
+          <li><strong>抓包：</strong>在这台电脑上或<a href="/zh-cn/articles/packet-capture-remote-server-wireshark">通过 SSH 在主机上</a>进行，保存为供 Wireshark 使用的文件</li>
+          <li><strong>团队文件夹：</strong>通过团队已有的<a href="/zh-cn/articles/team-folders-shared-ssh-sessions">文件夹共享会话</a>，从不共享密码</li>
+          <li><strong>Proxmox：</strong><a href="/zh-cn/articles/proxmox-client-mac-windows-linux">一台服务器上的虚拟机和容器</a>：状态、启动、关机，以及到其中一台的会话</li>
           <li><strong>修复：</strong>Windows 上便携版的更新（<a href="https://github.com/adramelech/MyXterm/issues/435">#435</a>）、nano 和 emacs 中的 Alt 快捷键（<a href="https://github.com/adramelech/MyXterm/issues/463">#463</a>）、用自己密钥登录的跳板机（<a href="https://github.com/adramelech/MyXterm/issues/460">#460</a>）、在密集拆分中关闭窗格（<a href="https://github.com/adramelech/MyXterm/issues/457">#457</a>）、来自 MobaXterm 的西里尔字母名称（<a href="https://github.com/adramelech/MyXterm/issues/431">#431</a>）、无证书的 TurboVNC 服务器（<a href="https://github.com/adramelech/MyXterm/issues/445">#445</a>）</li>
         </ul>
       </section>
@@ -382,7 +386,7 @@
       <p>© 2026 Pavel Stegnii 和 MyXterm 贡献者 · 基于 <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated" data-content="6c0f04b2359a">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated" data-content="8b05d63400ee">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

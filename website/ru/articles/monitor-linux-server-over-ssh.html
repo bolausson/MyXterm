@@ -35,19 +35,19 @@
   <meta property="og:title" content="Мониторинг Linux-сервера по SSH без агента | MyXterm">
   <meta property="og:description" content="Проверка CPU, памяти, дисков и сети Linux-сервера по SSH с помощью top, free, df, ss и /proc и живые показатели без установки чего-либо.">
   <meta property="og:url" content="https://myxterm.org/ru/articles/monitor-linux-server-over-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сессий, SSH-терминал и панель Files (SFTP) в одном окне.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Мониторинг Linux-сервера по SSH без агента | MyXterm">
   <meta name="twitter:description" content="Проверка CPU, памяти, дисков и сети Linux-сервера по SSH с помощью top, free, df, ss и /proc и живые показатели без установки чего-либо.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Мониторинг сервера по SSH", "item": "https://myxterm.org/ru/articles/monitor-linux-server-over-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Мониторинг Linux-сервера по SSH без установки агента", "description": "Проверка CPU, памяти, дисков и сети Linux-сервера по SSH с помощью top, free, df, ss и /proc и живые показатели без установки чего-либо.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/monitor-linux-server-over-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Мониторинг Linux-сервера по SSH без установки агента", "description": "Проверка CPU, памяти, дисков и сети Linux-сервера по SSH с помощью top, free, df, ss и /proc и живые показатели без установки чего-либо.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/monitor-linux-server-over-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Как проверить загрузку CPU на удалённом Linux-сервере?", "acceptedAnswer": {"@type": "Answer", "text": "Выполните ssh user@host 'top -b -n 1 | head -n 15' и прочитайте строку CPU или откройте сессию и запустите top. Значение id показывает время простоя, поэтому 100 минус id даёт занятую долю."}}, {"@type": "Question", "name": "Что смотреть, свободную или доступную память?", "acceptedAnswer": {"@type": "Answer", "text": "Доступную (available). Свободная память не включает файловый кэш, который Linux отдаёт, когда он нужен программам. Если available держится около нуля, а использование swap растёт, памяти не хватает."}}, {"@type": "Question", "name": "Нужен ли root для мониторинга сервера по SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Для CPU, памяти, дисков и сетевых счётчиков не нужен: их может читать любая учётная запись. Root нужен, чтобы увидеть, какая программа другого пользователя держит порт или открытый файл."}}, {"@type": "Question", "name": "Устанавливает ли MyXterm что-нибудь на сервер для мониторинга?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. Он выполняет одну команду оболочки только на чтение по уже имеющемуся SSH-подключению, только пока цифры на экране, и его можно отключить для каждой сессии."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
@@ -178,7 +178,7 @@
         <li id="s-node">Prometheus, мониторинг метрик Linux-хоста с помощью Node Exporter: <a href="https://prometheus.io/docs/guides/node-exporter/">prometheus.io/docs/guides/node-exporter</a></li>
         <li id="s-mx">Руководство пользователя MyXterm, монитор хоста: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/HOST_MONITOR.md">docs/user/HOST_MONITOR.md</a></li>
       </ol>
-      <p class="updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -228,7 +228,7 @@
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

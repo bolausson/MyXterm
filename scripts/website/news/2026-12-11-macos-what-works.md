@@ -29,7 +29,7 @@ The app is signed with a Developer ID and notarized by Apple, so macOS only asks
 
 These screenshots are from macOS on 6 December, connected to the project's lab machines:
 
-![A Windows 11 desktop over Remote Desktop in a MyXterm tab](/assets/remote/rdp-windows.png)
+![A Windows 11 desktop over Remote Desktop in a MyXterm tab](/assets/remote/rdp-windows-1-0.png)
 
 ## Known limitations
 

@@ -35,19 +35,19 @@
   <meta property="og:title" content="SecureCRT-Sessions exportieren: ssh config oder MyXterm">
   <meta property="og:description" content="SecureCRT-Sessions als XML exportieren oder den Ordner Config kopieren, per Skript zu ~/.ssh/config machen oder in MyXterm importieren. Was zurückbleibt.">
   <meta property="og:url" content="https://myxterm.org/de/articles/move-securecrt-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm auf dem Mac: der Session-Baum, ein SSH-Terminal und das Files-Panel (SFTP) in einem Fenster.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SecureCRT-Sessions exportieren: ssh config oder MyXterm">
   <meta name="twitter:description" content="SecureCRT-Sessions als XML exportieren oder den Ordner Config kopieren, per Skript zu ~/.ssh/config machen oder in MyXterm importieren. Was zurückbleibt.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm-Artikel" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Artikel", "item": "https://myxterm.org/de/articles/"}, {"@type": "ListItem", "position": 3, "name": "SecureCRT-Sessions übertragen", "item": "https://myxterm.org/de/articles/move-securecrt-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SecureCRT-Sessions exportieren und in einen anderen SSH-Client übernehmen", "description": "SecureCRT-Sessions als XML exportieren oder den Ordner Config kopieren, per Skript zu ~/.ssh/config machen oder in MyXterm importieren. Was zurückbleibt.", "datePublished": "2026-12-23", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SecureCRT-Sessions exportieren und in einen anderen SSH-Client übernehmen", "description": "SecureCRT-Sessions als XML exportieren oder den Ordner Config kopieren, per Skript zu ~/.ssh/config machen oder in MyXterm importieren. Was zurückbleibt.", "datePublished": "2026-12-23", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/de/"}, "mainEntityOfPage": "https://myxterm.org/de/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Wo speichert SecureCRT seine Sessions?", "acceptedAnswer": {"@type": "Answer", "text": "In .ini-Dateien, eine pro Session, im Unterordner Sessions des Konfigurationsordners. Wo dieser Ordner auf Ihrem Rechner liegt, zeigt Options, Global Options, Configuration Paths."}}, {"@type": "Question", "name": "Wie exportiere ich SecureCRT-Sessions?", "acceptedAnswer": {"@type": "Answer", "text": "Wählen Sie in SecureCRT 7.3 oder neuer im Menü Tools den Befehl Export Settings und speichern Sie die XML-Datei. Sie können auch SecureCRT schließen und den Ordner Config kopieren."}}, {"@type": "Question", "name": "Werden meine gespeicherten Passwörter mit exportiert?", "acceptedAnswer": {"@type": "Answer", "text": "Das kann sein: Laut VanDyke enthält ein Backup mit persönlichen Konfigurationsdaten Benutzernamen, Passwörter und Anmeldeinformationen. MyXterm liest sie nie, daher geben Sie jedes Passwort noch einmal ein."}}, {"@type": "Question", "name": "Kann ich SecureCRT-Sessions in eine OpenSSH-Konfigurationsdatei umwandeln?", "acceptedAnswer": {"@type": "Answer", "text": "Ja, für SSH2-Sessions. Hostname, Port und Benutzername entsprechen direkt HostName, Port und User. Schlüssel und Jump-Hosts müssen Sie von Hand prüfen."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics ist in diesem Browser eingeschaltet.", "analytics_off": "Sie haben widersprochen: Google Analytics ist in diesem Browser ausgeschaltet.", "analytics_gpc": "Ihr Browser sendet Global Privacy Control, daher ist Google Analytics ausgeschaltet.", "analytics_opt_out": "Analytics deaktivieren", "analytics_opt_in": "Analytics wieder einschalten"}</script>
 </head>
@@ -131,7 +131,7 @@ done &gt; ../securecrt-hosts</code></pre>
       </ul>
 
       <h2 id="myxterm">SecureCRT-Sessions in MyXterm importieren</h2>
-      <p data-i18n="fact">MyXterm ist ein kostenloser Open-Source-Verbindungsmanager (Apache-2.0) und ein Terminal für macOS, Linux und Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data> ist das aktuelle stabile Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</strong></p>
+      <p data-i18n="fact">MyXterm ist ein kostenloser Open-Source-Verbindungsmanager (Apache-2.0) und ein Terminal für macOS, Linux und Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data> ist das aktuelle stabile Release. macOS-Builds sind signiert und notarisiert; Windows- und Linux-Builds sind noch nicht codesigniert.</strong></p>
       <p data-i18n="fact">MyXterm liest beide Formen, den XML-Export und den Ordner <code>Config</code>. Führen Sie <q>Import from SecureCRT…</q> aus (Befehlspalette oder Import auf der Seite Hosts), dann <q>Choose file…</q> für die XML-Datei oder <q>Choose folder…</q> für den Ordner <a class="src" href="#s-mx-crt">[4]</a>.</p>
       <ul data-i18n="fact">
         <li><strong>Importiert:</strong> SSH2- und Telnet-Sessions mit ihren Ordnern, Name, Host, Port und Benutzer. Zuerst erscheint eine Zusammenfassung mit Import und Cancel, und ein erneuter Import derselben Sessions erzeugt keine Duplikate.</li>
@@ -177,7 +177,7 @@ done &gt; ../securecrt-hosts</code></pre>
         <li id="s-ssh-config">OpenSSH, Manpage <code>ssh_config</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-mx-crt">SecureCRT-Import von MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/securecrt.rs">crates/sessions/src/securecrt.rs</a>, der Dialog dazu in <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/import_view.rs">import_view.rs</a> und SESS-008 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
-      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -228,7 +228,7 @@ done &gt; ../securecrt-hosts</code></pre>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, SecureFX, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden und KeePassXC sind Marken ihrer Inhaber; MyXterm steht mit keinem von ihnen in Verbindung und wird von keinem unterstützt oder gesponsert. Sie werden nur genannt, um Kompatibilität und Unterschiede zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

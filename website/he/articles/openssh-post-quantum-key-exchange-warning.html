@@ -35,19 +35,19 @@
   <meta property="og:title" content="תיקון SSH &quot;not using a post-quantum key exchange&quot; | MyXterm">
   <meta property="og:description" content="מה משמעות האזהרה &quot;not using a post-quantum key exchange algorithm&quot; של OpenSSH, התיקון בשרת, ואיך להשתיק אותה עבור host אחד.">
   <meta property="og:url" content="https://myxterm.org/he/articles/openssh-post-quantum-key-exchange-warning">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm על Mac: עץ ה־sessions, מסוף SSH וחלונית Files (SFTP) בחלון אחד.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="תיקון SSH &quot;not using a post-quantum key exchange&quot; | MyXterm">
   <meta name="twitter:description" content="מה משמעות האזהרה &quot;not using a post-quantum key exchange algorithm&quot; של OpenSSH, התיקון בשרת, ואיך להשתיק אותה עבור host אחד.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="מאמרים על MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "דף הבית", "item": "https://myxterm.org/he/"}, {"@type": "ListItem", "position": 2, "name": "מאמרים", "item": "https://myxterm.org/he/articles/"}, {"@type": "ListItem", "position": 3, "name": "אזהרת החלפת מפתחות פוסט־קוונטית", "item": "https://myxterm.org/he/articles/openssh-post-quantum-key-exchange-warning"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "\"** WARNING: connection is not using a post-quantum key exchange algorithm\": מה זה אומר ומה עושים", "description": "מה משמעות האזהרה \"not using a post-quantum key exchange algorithm\" של OpenSSH, התיקון בשרת, ואיך להשתיק אותה עבור host אחד.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/openssh-post-quantum-key-exchange-warning", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "\"** WARNING: connection is not using a post-quantum key exchange algorithm\": מה זה אומר ומה עושים", "description": "מה משמעות האזהרה \"not using a post-quantum key exchange algorithm\" של OpenSSH, התיקון בשרת, ואיך להשתיק אותה עבור host אחד.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/openssh-post-quantum-key-exchange-warning", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "האם חיבור ה־SSH שלי לא מאובטח כשאני רואה את האזהרה הפוסט־קוונטית?", "acceptedAnswer": {"@type": "Answer", "text": "לא מול תוקפים של היום. ה־session מוצפן בהחלפת מפתחות קלאסית שמחשבים של ימינו אינם יכולים לשבור. האזהרה נוגעת למי שמקליט את התעבורה עכשיו ומפענח אותה אחר כך עם מחשב קוונטי, ולכן היא חשובה בעיקר לנתונים שצריכים להישאר סודיים שנים רבות."}}, {"@type": "Question", "name": "איך מכבים את האזהרה הפוסט־קוונטית עבור host אחד?", "acceptedAnswer": {"@type": "Answer", "text": "ב־~/.ssh/config הוסיפו WarnWeakCrypto no-pq-kex בתוך בלוק Host או Match host של אותו שרת, או העבירו -o WarnWeakCrypto=no-pq-kex בשורת הפקודה. שדרוג השרת ל־OpenSSH 9.0 ומעלה מסיר את הסיבה ולא רק את ההודעה."}}, {"@type": "Question", "name": "למה אני לא רואה את האזהרה ב־macOS?", "acceptedAnswer": {"@type": "Answer", "text": "macOS מגדירה KexAlgorithms ב־/etc/ssh/crypto.conf כך שיעדיף ecdh-sha2-nistp256, ו־OpenSSH מזהירה רק כש־KexAlgorithms לא הוגדר בהגדרות. ב־macOS 26.6 ה־ssh המקורי סיכם את השיטה הקלאסית הזאת בלי אזהרה, גם מול שרת שתומך ב־mlkem768x25519-sha256."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics פעיל בדפדפן הזה.", "analytics_off": "ביטלתם את ההסכמה: Google Analytics כבוי בדפדפן הזה.", "analytics_gpc": "הדפדפן שלכם שולח Global Privacy Control, ולכן Google Analytics כבוי.", "analytics_opt_out": "ביטול הסכמה ל־analytics", "analytics_opt_in": "הפעלת analytics מחדש"}</script>
 </head>
@@ -133,7 +133,7 @@
       <p data-i18n="fact">ניסינו את ההגדרה הזאת כאפשרות בשורת הפקודה (<code>-o</code>), והחיבור השתמש ב־<code>mlkem768x25519-sha256</code>. האזהרה נשארת כבויה, מהסיבה שלמעלה, ולכן בדקו עם <code>ssh -v</code> ולא חכו להודעה.</p>
 
       <h2 id="myxterm">מה <bdi dir="ltr">MyXterm</bdi> מציעה</h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא לקוח <bdi dir="ltr">SSH</bdi> חינמי ובקוד פתוח שאנחנו בונים; הגרסה היציבה האחרונה שלו היא <data class="rel" value="v0.1.5">v0.1.5</data>. יש לה שני מנועי <bdi dir="ltr">SSH</bdi>, והם נבדלים בעניין הזה.</p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא לקוח <bdi dir="ltr">SSH</bdi> חינמי ובקוד פתוח שאנחנו בונים; הגרסה היציבה האחרונה שלו היא <data class="rel" value="v1.0.0">v1.0.0</data>. יש לה שני מנועי <bdi dir="ltr">SSH</bdi>, והם נבדלים בעניין הזה.</p>
       <ul data-i18n="fact">
         <li><strong>המנוע המובנה</strong> (ברירת המחדל ב־<bdi dir="ltr">Windows</bdi>) מציע קודם <code>mlkem768x25519-sha256</code>, אחריו <code>curve25519-sha256</code>, עקומות ה־<bdi dir="ltr">ECDH</bdi> של <bdi dir="ltr">NIST</bdi> וקבוצות <bdi dir="ltr">Diffie-Hellman</bdi> מסוג <bdi dir="ltr">SHA-2</bdi>; בדיקת יחידה מקבעת את הסדר הזה <a class="src" href="#s-client">[6]</a>. הוא סיכם את ההיברידי עם <bdi dir="ltr">github.com</bdi> ו־<bdi dir="ltr">gitlab.com</bdi> בריצת התאימות שלנו מ־28 בנובמבר 2026 <a class="src" href="#s-interop">[7]</a>. הוא לא מציע את <code>sntrup761x25519-sha512</code>. הוא לא מדפיס אזהרה משלו כששרת תומך רק בהחלפת מפתחות קלאסית, והאפליקציה לא מציגה את האלגוריתם שסוכם. מגרסה 1.0.0, כשלשרת ול־<bdi dir="ltr">MyXterm</bdi> אין אלגוריתם משותף, הלשונית מציינת מה כל צד הציע.</li>
         <li><strong><bdi dir="ltr">OpenSSH</bdi> של המערכת</strong> (ברירת המחדל ב־<bdi dir="ltr">macOS</bdi> וב־<bdi dir="ltr">Linux</bdi>) הוא ה־<code>ssh</code> שלכם בתוך לשונית. אתם רואים בדיוק את האזהרות שמסוף היה מציג, שורות ה־<code>WarnWeakCrypto</code> שלכם חלות, וב־<bdi dir="ltr">Mac</bdi> חל גם הסדר של <bdi dir="ltr">Apple</bdi> שתואר למעלה. <bdi dir="ltr">MyXterm</bdi> לא עוקפת אותו <a class="src" href="#s-features">[8]</a>.</li>
@@ -166,7 +166,7 @@
         <li id="s-interop">ריצת התאימות הציבורית של <bdi dir="ltr">MyXterm</bdi>, 28 בנובמבר 2026: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/PUBLIC_INTEROP_2026-11-28.md"><bdi dir="ltr">docs/testing/PUBLIC_INTEROP_2026-11-28.md</bdi></a></li>
         <li id="s-features">רשימת היכולות של <bdi dir="ltr">MyXterm</bdi>, <bdi dir="ltr">SSH-106</bdi> ו־<bdi dir="ltr">SSH-002</bdi>: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml"><bdi dir="ltr">docs/features.toml</bdi></a></li>
       </ol>
-      <p class="updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -216,7 +216,7 @@
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא פרויקט עצמאי ואינו קשור ל־<bdi dir="ltr">Mobatek</bdi> או ל־<bdi dir="ltr">MobaXterm. MobaXterm</bdi> הוא סימן מסחרי של <bdi dir="ltr">Mobatek</bdi>. האתר משתמש ב־<bdi dir="ltr">Google Analytics</bdi>, ששומר <bdi dir="ltr">cookies</bdi>, כדי לספור ביקורים (<a href="/he/privacy#analytics">פרטיות ואי־הצטרפות</a>); דפי ההורדה וה־<bdi dir="ltr">releases</bdi> פונים גם ל־<bdi dir="ltr">GitHub API</bdi> הציבורי כדי לקבל את רשימת הגרסאות.</p>
       <p><bdi dir="ltr">OpenSSH</bdi> היא פרויקט של <bdi dir="ltr">OpenBSD Foundation. GitHub</bdi> ו־<bdi dir="ltr">GitLab</bdi> הם סימנים מסחריים של בעליהם. הם מוזכרים רק כדי לתאר תאימות.</p>
       <p><bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">macOS</bdi> הם סימנים מסחריים של <bdi dir="ltr">Apple Inc. Windows</bdi> הוא סימן מסחרי של <bdi dir="ltr">Microsoft Corporation. Linux</bdi> הוא סימן מסחרי רשום של <bdi dir="ltr">Linus Torvalds</bdi>. סמלי <bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">Linux</bdi> מתוך <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>; סמל <bdi dir="ltr">Windows</bdi> הוא חלון כללי שצויר עבור האתר.</p>
-      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

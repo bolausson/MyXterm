@@ -35,19 +35,19 @@
   <meta property="og:title" content="SSH 跳板机与 ProxyJump 详解 | MyXterm">
   <meta property="og:description" content="SSH 跳板机详解：ssh -J、~/.ssh/config 中的 ProxyJump、通过堡垒机使用 scp 和 rsync、常见错误，以及为什么应避免代理转发。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/articles/ssh-jump-host-proxyjump">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSH 跳板机与 ProxyJump 详解 | MyXterm">
   <meta name="twitter:description" content="SSH 跳板机详解：ssh -J、~/.ssh/config 中的 ProxyJump、通过堡垒机使用 scp 和 rsync、常见错误，以及为什么应避免代理转发。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm 文章" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://myxterm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://myxterm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH 跳板机", "item": "https://myxterm.org/zh-cn/articles/ssh-jump-host-proxyjump"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH 跳板机与 ProxyJump 详解：-J、~/.ssh/config 和你会遇到的错误", "description": "SSH 跳板机详解：ssh -J、~/.ssh/config 中的 ProxyJump、通过堡垒机使用 scp 和 rsync、常见错误，以及为什么应避免代理转发。", "datePublished": "2026-12-07", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH 跳板机与 ProxyJump 详解：-J、~/.ssh/config 和你会遇到的错误", "description": "SSH 跳板机详解：ssh -J、~/.ssh/config 中的 ProxyJump、通过堡垒机使用 scp 和 rsync、常见错误，以及为什么应避免代理转发。", "datePublished": "2026-12-07", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "ProxyJump 和 ProxyCommand 有什么区别？", "acceptedAnswer": {"@type": "Answer", "text": "两者都会让你的 SSH 连接经过另一台主机。ProxyJump 自 OpenSSH 7.3 起提供，接受一个跳板机列表并替你完成转发。ProxyCommand 会运行你给出的任何命令，例如 ssh -W %h:%p bastion，所以它也适用于更旧的版本，以及非 SSH 的代理。"}}, {"@type": "Question", "name": "我的私钥必须放在跳板机上吗？", "acceptedAnswer": {"@type": "Answer", "text": "不需要。使用 ProxyJump 时，你的计算机自己登录跳板机和目标，所以密钥始终留在你的计算机上。只有公钥需要放在你登录的每台机器的 authorized_keys 中。"}}, {"@type": "Question", "name": "跳板机能读取我的会话吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能。到目标的会话从你的计算机到目标全程加密，跳板机只负责转发字节。它能看到你连接过、连接的时间，以及连接到哪个地址。"}}, {"@type": "Question", "name": "如何通过跳板机复制文件？", "acceptedAnswer": {"@type": "Answer", "text": "scp 和 sftp 与 ssh 一样接受 -J，rsync 可以把 ssh -J 用作其远程 Shell。在 ~/.ssh/config 中写好 ProxyJump 行后，所有运行 ssh 的工具无需额外选项就会使用该跳板机。"}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "此浏览器中已开启 Google Analytics。", "analytics_off": "你已选择退出：此浏览器中的 Google Analytics 已关闭。", "analytics_gpc": "你的浏览器发送了 Global Privacy Control，因此 Google Analytics 已关闭。", "analytics_opt_out": "退出分析统计", "analytics_opt_in": "重新开启分析统计"}</script>
 </head>
@@ -145,7 +145,7 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
       <p>请保留堡垒机自己的 SSH 日志：使用 ProxyJump 时，日志会显示谁连接过，以及他们接着去了哪个内部地址。</p>
 
       <h2 id="myxterm">MyXterm 中的跳板机</h2>
-      <p data-i18n="fact">MyXterm 是适用于 macOS、Linux 和 Windows 的免费开源（Apache-2.0）连接管理器和终端。<strong><data class="rel" value="v0.1.5">v0.1.5</data> 是当前稳定版。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未代码签名。</strong></p>
+      <p data-i18n="fact">MyXterm 是适用于 macOS、Linux 和 Windows 的免费开源（Apache-2.0）连接管理器和终端。<strong><data class="rel" value="v1.0.0">v1.0.0</data> 是当前稳定版。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未代码签名。</strong></p>
       <p data-i18n="fact">跳板机是每个已保存 SSH 会话的一项设置 <a class="src" href="#s-mx">[6]</a>：</p>
       <ul data-i18n="fact">
         <li><strong>一个字段。</strong>会话编辑器的“网络”页面有一个<q>跳板机</q>字段，按顺序填写 ProxyJump 链，例如 <code>admin@bastion.example.com,netops@192.0.2.10:2222</code>。保存时会检查每一跳。</li>
@@ -204,7 +204,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
         <li id="s-sshd">OpenSSH，<code>sshd_config</code> 手册页（<code>AllowTcpForwarding</code>、<code>PermitOpen</code>、<code>Match</code>）：<a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
         <li id="s-mx">MyXterm：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> 中的 SSH-009 和 SSH-010，<a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a> 中的跳板机条目，以及 <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/connect.rs">apps/desktop/src/connect.rs</a></li>
       </ol>
-      <p class="updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -255,7 +255,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Rust 和 Cargo 是 Rust Foundation 的商标。Docker 是 Docker, Inc. 的商标。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

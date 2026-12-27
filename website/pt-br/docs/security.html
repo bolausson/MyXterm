@@ -35,14 +35,14 @@
   <meta property="og:title" content="Modelo de segurança do cliente SSH | Documentação do MyXterm">
   <meta property="og:description" content="Princípios de segurança do MyXterm, regras de segurança em produção e como relatar uma vulnerabilidade.">
   <meta property="og:url" content="https://myxterm.org/pt-br/docs/security">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm no Mac: a árvore de sessões, um terminal SSH e o painel Files (SFTP) em uma só janela.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Modelo de segurança do cliente SSH | Documentação do MyXterm">
   <meta name="twitter:description" content="Princípios de segurança do MyXterm, regras de segurança em produção e como relatar uma vulnerabilidade.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Documentação", "item": "https://myxterm.org/pt-br/docs/"}, {"@type": "ListItem", "position": 2, "name": "Modelo de segurança", "item": "https://myxterm.org/pt-br/docs/security"}]}</script>
@@ -83,7 +83,7 @@
       <h1>Modelo de segurança</h1>
       
       <p data-i18n="fact" class="doc-meta">Fontes: o guia de engenharia do projeto (seções 2, 3 e 5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> seções 3 e 5, o <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> e o <a href="/pt-br/docs/changelog">changelog</a>.</p>
-      <p data-i18n="fact" class="lede">O MyXterm guarda segredos somente no chaveiro do sistema, nunca aceita em silêncio uma chave de host alterada, usa loopback por padrão nos listeners e marca hosts de produção com palavras. O release estável atual é a <data class="rel" value="v0.1.5">v0.1.5</data>, e ele não passou por nenhuma auditoria de segurança humana ou de terceiros.</p>
+      <p data-i18n="fact" class="lede">O MyXterm guarda segredos somente no chaveiro do sistema, nunca aceita em silêncio uma chave de host alterada, usa loopback por padrão nos listeners e marca hosts de produção com palavras. O release estável atual é a <data class="rel" value="v1.0.0">v1.0.0</data>, e ele não passou por nenhuma auditoria de segurança humana ou de terceiros.</p>
       <p data-i18n="fact" class="callout" role="note">O MyXterm ainda não passou por auditoria de segurança (planejada para o marco M13); veja as <a href="/pt-br/docs/changelog#v1.0.0-limitations">limitações conhecidas</a> nas notas de versão. Esta página separa as <strong>regras</strong> que todo recurso precisa seguir do que está <strong>no aplicativo hoje</strong>. A segurança em produção é especificada como uma suíte de testes que condiciona o release; essa suíte ainda não foi construída, e a lista abaixo mostra o que está no aplicativo hoje.</p>
 
       <h2 id="priorities">Prioridades</h2>
@@ -152,7 +152,7 @@
         <li><strong>Alternativa:</strong> e-mail para <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a> com o assunto <code>SECURITY: &lt;short summary&gt;</code>.</li>
         <li>Por favor, não abra uma issue pública para problemas de segurança. Nunca envie credenciais reais, chaves privadas ou dados de clientes; use valores sintéticos.</li>
       </ul>
-      <p data-i18n="fact">Confirmação de recebimento em até <strong>3 dias úteis</strong>, uma avaliação inicial em até <strong>10 dias úteis</strong>, divulgação coordenada (normalmente ≤ 90 dias) com um GitHub Security Advisory e um teste de regressão permanente para cada correção. Versões suportadas: o release estável mais recente e o release menor anterior recebem correções de segurança. O release estável mais recente é a <data class="rel" value="v0.1.5">v0.1.5</data>.</p>
+      <p data-i18n="fact">Confirmação de recebimento em até <strong>3 dias úteis</strong>, uma avaliação inicial em até <strong>10 dias úteis</strong>, divulgação coordenada (normalmente ≤ 90 dias) com um GitHub Security Advisory e um teste de regressão permanente para cada correção. Versões suportadas: o release estável mais recente e o release menor anterior recebem correções de segurança. O release estável mais recente é a <data class="rel" value="v1.0.0">v1.0.0</data>.</p>
       </article>
       </div>
 
@@ -203,7 +203,7 @@
       <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
-      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated footer-updated">Última atualização: <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </footer>
 </body>

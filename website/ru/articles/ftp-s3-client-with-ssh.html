@@ -35,19 +35,19 @@
   <meta property="og:title" content="FTP-, FTPS- и S3-клиент рядом с SSH | MyXterm">
   <meta property="og:description" content="Какой протокол выбрать для копирования файлов, как проверить FTPS и S3 из командной строки и как открыть FTP и S3 во вкладке рядом с SSH.">
   <meta property="og:url" content="https://myxterm.org/ru/articles/ftp-s3-client-with-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сессий, SSH-терминал и панель Files (SFTP) в одном окне.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="FTP-, FTPS- и S3-клиент рядом с SSH | MyXterm">
   <meta name="twitter:description" content="Какой протокол выбрать для копирования файлов, как проверить FTPS и S3 из командной строки и как открыть FTP и S3 во вкладке рядом с SSH.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "FTP и S3 рядом с SSH", "item": "https://myxterm.org/ru/articles/ftp-s3-client-with-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS и хранилище S3 в одном окне с вашими SSH-сессиями", "description": "Какой протокол выбрать для копирования файлов, как проверить FTPS и S3 из командной строки и как открыть FTP и S3 во вкладке рядом с SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "FTP, FTPS и хранилище S3 в одном окне с вашими SSH-сессиями", "description": "Какой протокол выбрать для копирования файлов, как проверить FTPS и S3 из командной строки и как открыть FTP и S3 во вкладке рядом с SSH.", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/ftp-s3-client-with-ssh", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "SFTP и FTPS одно и то же?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. SFTP является файловым протоколом внутри SSH, на порту 22 с вашей учётной записью SSH. FTPS представляет собой старый FTP с TLS поверх, на порту 21 с сертификатом. Клиент для одного не понимает другой, если он не сделан для обоих."}}, {"@type": "Question", "name": "Можно ли просматривать бакет S3 как папку?", "acceptedAnswer": {"@type": "Answer", "text": "Да, с клиентом, который показывает общее начало имён объектов как папки. Переименовать такую папку значит скопировать каждый объект в ней, поэтому MyXterm переименовывает файлы, но не папки."}}, {"@type": "Question", "name": "Работает ли MyXterm с Amazon S3?", "acceptedAnswer": {"@type": "Answer", "text": "Такой вариант есть, но он не проверен. Проверка проводилась с четырьмя S3-совместимыми серверами. Для Amazon S3 пользуйтесь командной строкой AWS, Cyberduck или rclone, пока это не изменится."}}, {"@type": "Question", "name": "Стоит ли всё ещё держать FTP-сервер?", "acceptedAnswer": {"@type": "Answer", "text": "Только если устройство или партнёр не умеет ничего другого, и тогда с FTPS или в отдельной сети. Для людей с учётной записью на сервере SFTP не требует ни дополнительной службы, ни дополнительных портов."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
@@ -139,7 +139,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <ul data-i18n="fact">
       <li><strong>S3</strong> проверялся с RustFS, SeaweedFS, Garage и Versity S3 Gateway. Сам Amazon S3, MinIO, Ceph, Wasabi, R2 и B2 не проверены. Пробуйте на бакете, который не жалко потерять.</li>
       <li><strong>FTP</strong> проверялся с vsftpd и ProFTPD. IIS, FileZilla Server и сетевое оборудование не проверены.</li>
-      <li><strong>Вручную</strong> окна для записи файлов ещё никто не прошёл; эти тесты выполняли программы.</li>
+      <li><strong>Вручную,</strong> на маленьких тестовых файлах: на Mac мы загрузили файл по FTPS и удалили его; в Windows 11 переименовывали и удаляли файлы по FTP и в хранилище S3. Остальные тесты выполняли программы.</li>
       <li><strong>Нет:</strong> неявного FTPS (порт 990), активного режима, докачки передачи, нескольких частей одного файла S3 одновременно, профилей и SSO AWS, прав доступа, версий и тегов.</li>
       </ul>
 
@@ -187,7 +187,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
         <li id="s-cyberduck">Главная страница Cyberduck: <a href="https://cyberduck.io/">cyberduck.io</a></li>
         <li id="s-winscp">Введение в WinSCP: <a href="https://winscp.net/eng/docs/introduction">winscp.net/eng/docs/introduction</a></li>
       </ol>
-      <p class="updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -237,7 +237,7 @@ aws s3api list-multipart-uploads --bucket backup --profile nas --endpoint-url ht
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

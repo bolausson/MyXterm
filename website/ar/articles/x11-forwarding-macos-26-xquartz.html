@@ -35,19 +35,19 @@
   <meta property="og:title" content="تمرير X11 على macOS 26 Tahoe: إصلاحات XQuartz | MyXterm">
   <meta property="og:description" content="تمرير X11 على macOS 26 Tahoe: التحديثات التي أصلحت أخطاء XQuartz، وSSH مع -X أو -Y، وأخطاء DISPLAY وxauth، وإعداد خطوة بخطوة.">
   <meta property="og:url" content="https://myxterm.org/ar/articles/x11-forwarding-macos-26-xquartz">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm على Mac: شجرة الجلسات وطرفية SSH ولوحة Files (SFTP) في نافذة واحدة.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="تمرير X11 على macOS 26 Tahoe: إصلاحات XQuartz | MyXterm">
   <meta name="twitter:description" content="تمرير X11 على macOS 26 Tahoe: التحديثات التي أصلحت أخطاء XQuartz، وSSH مع -X أو -Y، وأخطاء DISPLAY وxauth، وإعداد خطوة بخطوة.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="مقالات MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://myxterm.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "المقالات", "item": "https://myxterm.org/ar/articles/"}, {"@type": "ListItem", "position": 3, "name": "تمرير X11 على macOS 26", "item": "https://myxterm.org/ar/articles/x11-forwarding-macos-26-xquartz"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "تمرير X11 على macOS 26 Tahoe: مشكلات XQuartz وكيفية إظهار النوافذ البعيدة", "description": "تمرير X11 على macOS 26 Tahoe: التحديثات التي أصلحت أخطاء XQuartz، وSSH مع -X أو -Y، وأخطاء DISPLAY وxauth، وإعداد خطوة بخطوة.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "تمرير X11 على macOS 26 Tahoe: مشكلات XQuartz وكيفية إظهار النوافذ البعيدة", "description": "تمرير X11 على macOS 26 Tahoe: التحديثات التي أصلحت أخطاء XQuartz، وSSH مع -X أو -Y، وأخطاء DISPLAY وxauth، وإعداد خطوة بخطوة.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/articles/x11-forwarding-macos-26-xquartz", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل ما زلت بحاجة إلى XQuartz على macOS 26؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم. لا يتضمن macOS خادم X خاصًا به، لذا تحتاج البرامج الممرَّرة عبر ssh -X أو ssh -Y إلى XQuartz لرسم نوافذها. صدر XQuartz 2.8.7 في 7 ديسمبر 2026. وبعد التثبيت الأول، سجّل الخروج ثم الدخول ليُضبط DISPLAY."}}, {"@type": "Question", "name": "لماذا تظهر نوافذ X11 سوداء على macOS Tahoe؟", "acceptedAnswer": {"@type": "Answer", "text": "كان في macOS من 26.0 إلى 26.4 خلل يترك نوافذ X11 سوداء أو قديمة المحتوى بعد تغيير الحجم. أصلحته Apple في macOS 26.5. وأُصلح في macOS 26.6 خطأ OpenGL منفصل صادر عن امتداد Apple-DRI. حدّث macOS أولًا؛ فإعداد SSH لن يفيد."}}, {"@type": "Question", "name": "هل أستخدم ssh -X أم ssh -Y؟", "acceptedAnswer": {"@type": "Answer", "text": "ابدأ بـ ssh -X، وهو تمرير غير موثوق: البرامج البعيدة مقيّدة وينتهي الوصول بعد 20 دقيقة ما لم تغيّر ForwardX11Timeout. استخدم ssh -Y، وهو التمرير الموثوق، فقط للبرامج التي تفشل تحت هذه القيود ومع الخوادم الموثوقة فقط."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics مفعّل في هذا المتصفح.", "analytics_off": "لقد انسحبت: Google Analytics متوقف في هذا المتصفح.", "analytics_gpc": "يرسل متصفحك إشارة Global Privacy Control، ولذلك فإن Google Analytics متوقف.", "analytics_opt_out": "إلغاء الاشتراك في التحليلات", "analytics_opt_in": "تفعيل التحليلات مجددًا"}</script>
 </head>
@@ -88,7 +88,7 @@
 echo $DISPLAY        # on the server: something like localhost:10.0
 xclock               # or xeyes: a window should open on the Mac</code></pre>
 
-      <nav class="on-this-page" aria-label="في هذه الصفحة"><strong>في هذه الصفحة</strong><ul><li><a href="#setup">التشغيل خطوة بخطوة</a></li><li><a href="#xy"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> أو <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi></a></li><li><a href="#problems">المشكلات الشائعة وحلولها</a></li><li><a href="#tahoe">ما الذي تعطل في <bdi dir="ltr">Tahoe</bdi> ومتى أُصلح</a></li><li><a href="#myxterm">تمرير <bdi dir="ltr">X11</bdi> في <bdi dir="ltr">MyXterm</bdi> على <bdi dir="ltr">macOS</bdi></a></li><li><a href="#faq">الأسئلة الشائعة</a></li><li><a href="#sources">المصادر</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="في هذه الصفحة"><strong>في هذه الصفحة</strong><ul><li><a href="#setup">التشغيل خطوة بخطوة</a></li><li><a href="#xy"><bdi dir="ltr">ssh -X</bdi> أو <bdi dir="ltr">ssh -Y</bdi></a></li><li><a href="#problems">المشكلات الشائعة وحلولها</a></li><li><a href="#tahoe">ما الذي تعطل في <bdi dir="ltr">Tahoe</bdi> ومتى أُصلح</a></li><li><a href="#myxterm">تمرير <bdi dir="ltr">X11</bdi> في <bdi dir="ltr">MyXterm</bdi> على <bdi dir="ltr">macOS</bdi></a></li><li><a href="#faq">الأسئلة الشائعة</a></li><li><a href="#sources">المصادر</a></li></ul></nav>
 
       <h2 id="setup">التشغيل خطوة بخطوة</h2>
       <ol data-i18n="fact">
@@ -100,7 +100,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
         <li><strong>اتصل باستخدام <code>ssh -X</code></strong> وشغّل برنامج <bdi dir="ltr">X</bdi> صغيرًا مثل <code>xclock</code>. إذا طبع <code>echo $DISPLAY</code> على الخادم لا شيء، فلم يُعدّ التمرير؛ راجع الجدول أدناه.</li>
       </ol>
 
-      <h2 id="xy"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> أو <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi></h2>
+      <h2 id="xy"><bdi dir="ltr">ssh -X</bdi> أو <bdi dir="ltr">ssh -Y</bdi></h2>
       <p data-i18n="fact">يطلب <code>ssh -X</code> تمريرًا <strong>غير موثوق</strong>. تُعامل البرامج البعيدة كعملاء <bdi dir="ltr">X</bdi> غير موثوقين وتُمنع من قراءة ما يخص نوافذك الأخرى أو العبث به، وتنتهي صلاحية رمز الوصول الخاص بها بعد 20 دقيقة؛ وبعد ذلك تُرفض النوافذ الجديدة إلى أن تعيد الاتصال <a class="src" href="#s-man">[4]</a>. أما <code>ssh -Y</code> فيطلب تمريرًا <strong>موثوقًا</strong>: تحصل البرامج البعيدة على وصول كامل إلى شاشتك، مثل البرامج المحلية تمامًا <a class="src" href="#s-man">[4]</a>.</p>
       <p>ابدأ باستخدام <code>-X</code>. بعض البرامج، وغالبًا تلك التي تستخدم <bdi dir="ltr">OpenGL</bdi> أو أطقم أدوات معينة، لا تعمل ضمن هذه القيود وتخرج بخطأ <bdi dir="ltr">X</bdi>؛ وللتعامل معها استخدم <code>-Y</code>، ومع الخوادم الموثوقة فقط، لأن البرنامج البعيد الموثوق قد يراقب المفاتيح التي تكتبها في نوافذ <bdi dir="ltr">X</bdi> الأخرى. وإذا كانت الدقائق العشرون تعيقك، فاضبط <code>ForwardX11Timeout</code> لذلك المضيف <a class="src" href="#s-man">[4]</a>:</p>
       <pre data-i18n="skip"><code>Host build-server.example.com
@@ -136,7 +136,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p>الدرس لإصدارات <bdi dir="ltr">macOS</bdi> القادمة: عندما يتعطل <bdi dir="ltr">X11</bdi> بعد ترقية النظام، راجع متتبع مشكلات <bdi dir="ltr">XQuartz</bdi> قبل أن تغيّر إعدادات <bdi dir="ltr">SSH</bdi>. لم يكن لأي من هذين الخللين علاقة بـ <bdi dir="ltr">SSH</bdi>.</p>
 
       <h2 id="myxterm">تمرير <bdi dir="ltr">X11</bdi> في <bdi dir="ltr">MyXterm</bdi> على <bdi dir="ltr">macOS</bdi></h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> هو عميل <bdi dir="ltr">SSH</bdi> المجاني ومفتوح المصدر الذي نبنيه؛ وآخر إصدار مستقر له هو <data class="rel" value="v0.1.5">v0.1.5</data>. وعلى <bdi dir="ltr">Mac</bdi> ليس فيه خادم <bdi dir="ltr">X</bdi> مدمج: يحتاج إلى <bdi dir="ltr">XQuartz</bdi>، كما يحتاج إليه <code>ssh</code> في <bdi dir="ltr">Terminal</bdi>. ويتولى <bdi dir="ltr">XQuartz</bdi> و<bdi dir="ltr">macOS</bdi> الرسم، لذلك بدا خللا <bdi dir="ltr">Tahoe</bdi> المذكوران أعلاه متماثلين في أي عميل <bdi dir="ltr">SSH</bdi>، ولا يصلحهما <bdi dir="ltr">MyXterm</bdi> ولا يتحايل عليهما. ويستطيع <bdi dir="ltr">MyXterm</bdi> لـ <bdi dir="ltr">Windows</bdi> تشغيل خادم <bdi dir="ltr">X</bdi> تجريبي خاص به؛ انظر <a href="/ar/articles/x-server-windows-x11-forwarding">تمرير <bdi dir="ltr">X11</bdi> على <bdi dir="ltr">Windows</bdi></a>.</p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> هو عميل <bdi dir="ltr">SSH</bdi> المجاني ومفتوح المصدر الذي نبنيه؛ وآخر إصدار مستقر له هو <data class="rel" value="v1.0.0">v1.0.0</data>. وعلى <bdi dir="ltr">Mac</bdi> ليس فيه خادم <bdi dir="ltr">X</bdi> مدمج: يحتاج إلى <bdi dir="ltr">XQuartz</bdi>، كما يحتاج إليه <code>ssh</code> في <bdi dir="ltr">Terminal</bdi>. ويتولى <bdi dir="ltr">XQuartz</bdi> و<bdi dir="ltr">macOS</bdi> الرسم، لذلك بدا خللا <bdi dir="ltr">Tahoe</bdi> المذكوران أعلاه متماثلين في أي عميل <bdi dir="ltr">SSH</bdi>، ولا يصلحهما <bdi dir="ltr">MyXterm</bdi> ولا يتحايل عليهما. ويستطيع <bdi dir="ltr">MyXterm</bdi> لـ <bdi dir="ltr">Windows</bdi> تشغيل خادم <bdi dir="ltr">X</bdi> تجريبي خاص به؛ انظر <a href="/ar/articles/x-server-windows-x11-forwarding">تمرير <bdi dir="ltr">X11</bdi> على <bdi dir="ltr">Windows</bdi></a>.</p>
       <p data-i18n="fact">ما يضيفه <a class="src" href="#s-mx-doc">[8]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>إعداد لكل جلسة.</strong> خيار <strong><bdi dir="ltr">X11 forwarding</bdi></strong> في الإعدادات المتقدمة للجلسة، وتحته <strong><bdi dir="ltr">Trusted X11</bdi></strong>. الوضع غير الموثوق هو الافتراضي، ولا يتحول إلى موثوق من وراء ظهرك: بدون <code>xauth</code> لا يُمرَّر <bdi dir="ltr">X11</bdi> ويذكر الجزء ذلك.</li>
@@ -149,15 +149,15 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <h2 id="faq">الأسئلة الشائعة</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-1">
         <h3 id="faq-x11-1">هل ما زلت بحاجة إلى <bdi dir="ltr">XQuartz</bdi> على <bdi dir="ltr">macOS 26</bdi>؟</h3>
-        <p>نعم. لا يتضمن <bdi dir="ltr">macOS</bdi> خادم <bdi dir="ltr">X</bdi> خاصًا به، لذا تحتاج البرامج الممرَّرة عبر <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> أو <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi> إلى <bdi dir="ltr">XQuartz</bdi> لرسم نوافذها. صدر <bdi dir="ltr">XQuartz 2.8.7</bdi> في 7 ديسمبر 2026. وبعد التثبيت الأول، سجّل الخروج ثم الدخول ليُضبط <bdi dir="ltr">DISPLAY</bdi>.</p>
+        <p>نعم. لا يتضمن <bdi dir="ltr">macOS</bdi> خادم <bdi dir="ltr">X</bdi> خاصًا به، لذا تحتاج البرامج الممرَّرة عبر <bdi dir="ltr">ssh -X</bdi> أو <bdi dir="ltr">ssh -Y</bdi> إلى <bdi dir="ltr">XQuartz</bdi> لرسم نوافذها. صدر <bdi dir="ltr">XQuartz 2.8.7</bdi> في 7 ديسمبر 2026. وبعد التثبيت الأول، سجّل الخروج ثم الدخول ليُضبط <bdi dir="ltr">DISPLAY</bdi>.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-2">
         <h3 id="faq-x11-2">لماذا تظهر نوافذ <bdi dir="ltr">X11</bdi> سوداء على <bdi dir="ltr">macOS Tahoe</bdi>؟</h3>
         <p>كان في <bdi dir="ltr">macOS</bdi> من 26.0 إلى 26.4 خلل يترك نوافذ <bdi dir="ltr">X11</bdi> سوداء أو قديمة المحتوى بعد تغيير الحجم. أصلحته <bdi dir="ltr">Apple</bdi> في <bdi dir="ltr">macOS 26.5</bdi>. وأُصلح في <bdi dir="ltr">macOS 26.6</bdi> خطأ <bdi dir="ltr">OpenGL</bdi> منفصل صادر عن امتداد <bdi dir="ltr">Apple-DRI</bdi>. حدّث <bdi dir="ltr">macOS</bdi> أولًا؛ فإعداد <bdi dir="ltr">SSH</bdi> لن يفيد.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-x11-3">
-        <h3 id="faq-x11-3">هل أستخدم <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi> أم <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi>؟</h3>
-        <p>ابدأ بـ <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">X</bdi>، وهو تمرير غير موثوق: البرامج البعيدة مقيّدة وينتهي الوصول بعد 20 دقيقة ما لم تغيّر <bdi dir="ltr">ForwardX11Timeout</bdi>. استخدم <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">Y</bdi>، وهو التمرير الموثوق، فقط للبرامج التي تفشل تحت هذه القيود ومع الخوادم الموثوقة فقط.</p>
+        <h3 id="faq-x11-3">هل أستخدم <bdi dir="ltr">ssh -X</bdi> أم <bdi dir="ltr">ssh -Y</bdi>؟</h3>
+        <p>ابدأ بـ <bdi dir="ltr">ssh -X</bdi>، وهو تمرير غير موثوق: البرامج البعيدة مقيّدة وينتهي الوصول بعد 20 دقيقة ما لم تغيّر <bdi dir="ltr">ForwardX11Timeout</bdi>. استخدم <bdi dir="ltr">ssh -Y</bdi>، وهو التمرير الموثوق، فقط للبرامج التي تفشل تحت هذه القيود ومع الخوادم الموثوقة فقط.</p>
       </section>
 
       <h2 id="sources">المصادر</h2>
@@ -174,7 +174,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
         <li id="s-mx-lab">سجل مختبر <bdi dir="ltr">MyXterm</bdi>، 30 نوفمبر 2026، القسم 3: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md"><bdi dir="ltr">docs/testing/LAB_2026-11-30.md</bdi></a></li>
         <li id="s-mx-changelog">سجل تغييرات <bdi dir="ltr">MyXterm</bdi>، <q><bdi dir="ltr">X11 right after installing XQuartz</bdi></q>: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md"><bdi dir="ltr">CHANGELOG.md</bdi></a></li>
       </ol>
-      <p class="updated">آخر تحديث <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated">آخر تحديث <time datetime="2026-12-27">27/12/2026</time></p>
       </article>
     </div>
   </main>
@@ -224,7 +224,7 @@ xclock               # or xeyes: a window should open on the Mac</code></pre>
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مشروع مستقل وليس تابعًا لـ <bdi dir="ltr">Mobatek</bdi> أو <bdi dir="ltr">MobaXterm. MobaXterm</bdi> علامة تجارية لشركة <bdi dir="ltr">Mobatek</bdi>. يستخدم هذا الموقع <bdi dir="ltr">Google Analytics</bdi>، الذي يضع ملفات تعريف الارتباط، لإحصاء الزيارات (<a href="/ar/privacy#analytics">الخصوصية وكيفية الانسحاب</a>)؛ كما تطلب صفحتا التنزيل والإصدارات قائمة الإصدارات من واجهة <bdi dir="ltr">GitHub API</bdi> العامة.</p>
       <p><bdi dir="ltr">XQuartz</bdi> مشروع من مجتمع <bdi dir="ltr">X.Org Foundation</bdi>. و<bdi dir="ltr">OpenSSH</bdi> مشروع من <bdi dir="ltr">OpenBSD Foundation</bdi>. تُذكر أسماؤهما فقط لوصف التوافق.</p>
       <p><bdi dir="ltr">Apple</bdi> و<bdi dir="ltr">macOS</bdi> علامتان تجاريتان لشركة <bdi dir="ltr">Apple Inc</bdi>. و<bdi dir="ltr">Windows</bdi> علامة تجارية لشركة <bdi dir="ltr">Microsoft Corporation</bdi>. و<bdi dir="ltr">Linux</bdi> علامة تجارية مسجلة لـ <bdi dir="ltr">Linus Torvalds</bdi>. أيقونتا <bdi dir="ltr">Apple</bdi> و<bdi dir="ltr">Linux</bdi> من <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>؛ أما أيقونة <bdi dir="ltr">Windows</bdi> فهي نافذة عامة رُسمت لهذا الموقع.</p>
-      <p class="updated footer-updated">آخر تحديث <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated footer-updated">آخر تحديث <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </footer>
 </body>

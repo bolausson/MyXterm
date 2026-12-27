@@ -35,19 +35,19 @@
   <meta property="og:title" content="העברת sessions של PuTTY ל־Mac או ל־Linux | MyXterm">
   <meta property="og:description" content="ייצוא sessions של PuTTY מה־Registry של Windows, המרתם ל־~/.ssh/config ומפתחות .ppk לפורמט OpenSSH, או ייבוא קובץ ה־.reg ל־MyXterm.">
   <meta property="og:url" content="https://myxterm.org/he/articles/move-putty-sessions-to-mac-linux">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm על Mac: עץ ה־sessions, מסוף SSH וחלונית Files (SFTP) בחלון אחד.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="העברת sessions של PuTTY ל־Mac או ל־Linux | MyXterm">
   <meta name="twitter:description" content="ייצוא sessions של PuTTY מה־Registry של Windows, המרתם ל־~/.ssh/config ומפתחות .ppk לפורמט OpenSSH, או ייבוא קובץ ה־.reg ל־MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="מאמרים על MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "דף הבית", "item": "https://myxterm.org/he/"}, {"@type": "ListItem", "position": 2, "name": "מאמרים", "item": "https://myxterm.org/he/articles/"}, {"@type": "ListItem", "position": 3, "name": "העברת sessions של PuTTY", "item": "https://myxterm.org/he/articles/move-putty-sessions-to-mac-linux"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "העברת ה־sessions של PuTTY ל־Mac או ל־Linux", "description": "ייצוא sessions של PuTTY מה־Registry של Windows, המרתם ל־~/.ssh/config ומפתחות .ppk לפורמט OpenSSH, או ייבוא קובץ ה־.reg ל־MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/move-putty-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "העברת ה־sessions של PuTTY ל־Mac או ל־Linux", "description": "ייצוא sessions של PuTTY מה־Registry של Windows, המרתם ל־~/.ssh/config ומפתחות .ppk לפורמט OpenSSH, או ייבוא קובץ ה־.reg ל־MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/move-putty-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "איפה PuTTY שומר sessions?", "acceptedAnswer": {"@type": "Answer", "text": "ב־Windows, ב־Registry תחת HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions. ב־Linux ובמערכות Unix אחרות, בתיקייה ~/.putty/sessions, קובץ אחד לכל session."}}, {"@type": "Question", "name": "איך מייצאים sessions של PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "הריצו reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty-sessions.reg ב־Command Prompt של Windows, או ייצאו את המפתח הזה מ־Registry Editor. התוצאה היא קובץ טקסט עם בלוק אחד לכל session."}}, {"@type": "Question", "name": "אפשר להשתמש ב־sessions של PuTTY ב־Mac?", "acceptedAnswer": {"@type": "Answer", "text": "לא ישירות: צוות PuTTY לא מפרסם גרסה ל־Mac, ול־macOS אין Registry. כתבו כל session מחדש כבלוק Host ב־~/.ssh/config עבור הפקודה המובנית ssh, או ייבאו את הקובץ המיוצא ללקוח שקורא אותו, כמו MyXterm."}}, {"@type": "Question", "name": "איך ממירים מפתח .ppk לפורמט OpenSSH?", "acceptedAnswer": {"@type": "Answer", "text": "ב־PuTTYgen ב־Windows טענו את המפתח ובחרו Conversions, Export OpenSSH key. ב־Linux או ב־Mac הריצו puttygen mykey.ppk -O private-openssh -o my-openssh-key."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics פעיל בדפדפן הזה.", "analytics_off": "ביטלתם את ההסכמה: Google Analytics כבוי בדפדפן הזה.", "analytics_gpc": "הדפדפן שלכם שולח Global Privacy Control, ולכן Google Analytics כבוי.", "analytics_opt_out": "ביטול הסכמה ל־analytics", "analytics_opt_in": "הפעלת analytics מחדש"}</script>
 </head>
@@ -144,7 +144,7 @@ chmod 600 ~/.ssh/core</code></pre>
       <p><strong><bdi dir="ltr">sessions</bdi> טוריים ו־<bdi dir="ltr">Telnet</bdi>.</strong> ב־<code>~/.ssh/config</code> אין להם מקום. רשמו את הפורט, המהירות והגדרות הקו וצרו אותם מחדש בכל מסוף שאתם משתמשים בו; <a href="/he/articles/cisco-console-mac-usb-serial">קונסולת <bdi dir="ltr">Cisco</bdi> מ־<bdi dir="ltr">Mac</bdi></a> מכסה את הצד הטורי. כלי הייבוא של <bdi dir="ltr">MyXterm</bdi> מעביר את שניהם, ראו בהמשך.</p>
 
       <h2 id="myxterm">ייבוא <bdi dir="ltr">sessions</bdi> של <bdi dir="ltr">PuTTY</bdi> אל <bdi dir="ltr">MyXterm</bdi></h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא מנהל חיבורים ומסוף חינמי בקוד פתוח <bdi dir="ltr">(Apache-2.0)</bdi> ל־<bdi dir="ltr">macOS</bdi>, ל־<bdi dir="ltr">Linux</bdi> ול־<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v0.1.5">v0.1.5</data> היא הגרסה היציבה הנוכחית. גרסאות <bdi dir="ltr">macOS</bdi> חתומות ומאושרות ב־<bdi dir="ltr">Apple</bdi>; גרסאות <bdi dir="ltr">Windows</bdi> ו־<bdi dir="ltr">Linux</bdi> עדיין לא חתומות דיגיטלית.</strong></p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא מנהל חיבורים ומסוף חינמי בקוד פתוח <bdi dir="ltr">(Apache-2.0)</bdi> ל־<bdi dir="ltr">macOS</bdi>, ל־<bdi dir="ltr">Linux</bdi> ול־<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v1.0.0">v1.0.0</data> היא הגרסה היציבה הנוכחית. גרסאות <bdi dir="ltr">macOS</bdi> חתומות ומאושרות ב־<bdi dir="ltr">Apple</bdi>; גרסאות <bdi dir="ltr">Windows</bdi> ו־<bdi dir="ltr">Linux</bdi> עדיין לא חתומות דיגיטלית.</strong></p>
       <p data-i18n="fact">אם אתם מעדיפים רשימת <bdi dir="ltr">sessions</bdi> עם תיקיות על פני קובץ <bdi dir="ltr">config</bdi>, <bdi dir="ltr">MyXterm</bdi> קורא את הייצוא ישירות. הריצו <q><bdi dir="ltr">Import from PuTTY</bdi>…</q> (בלוח הפקודות, או <bdi dir="ltr">Import</bdi> בדף <bdi dir="ltr">Hosts</bdi>) ובחרו את קובץ ה־<code>.reg</code> עם <q><bdi dir="ltr">Choose file</bdi>…</q>, או את התיקייה <code>~/.putty/sessions</code> עם <q><bdi dir="ltr">Choose folder</bdi>…</q> <a class="src" href="#s-mx-putty">[6]</a>.</p>
       <ul data-i18n="fact">
         <li><strong>מיובא:</strong> <bdi dir="ltr">sessions</bdi> של <bdi dir="ltr">SSH</bdi> עם <bdi dir="ltr">host</bdi>, פורט, משתמש, נתיב קובץ מפתח, דחיסה, הפניית <bdi dir="ltr">X11</bdi> ו־<bdi dir="ltr">agent</bdi>, <bdi dir="ltr">keepalive</bdi> ופקודה מרוחקת; <bdi dir="ltr">sessions</bdi> של <bdi dir="ltr">Telnet</bdi>; <bdi dir="ltr">sessions</bdi> טוריים עם הגדרות הקו שלהם. <bdi dir="ltr">session</bdi> בשם <code>Folder/Name</code> נכנס לתיקייה הזו. ייבוא חוזר של אותו קובץ לא יוצר כפילויות.</li>
@@ -170,7 +170,7 @@ chmod 600 ~/.ssh/core</code></pre>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-pm-4">
         <h3 id="faq-pm-4">איך ממירים מפתח <bdi dir="ltr">.ppk</bdi> לפורמט <bdi dir="ltr">OpenSSH</bdi>?</h3>
-        <p>ב־<bdi dir="ltr">PuTTYgen</bdi> ב־<bdi dir="ltr">Windows</bdi> טענו את המפתח ובחרו <bdi dir="ltr">Conversions</bdi>, <bdi dir="ltr">Export OpenSSH key</bdi>. ב־<bdi dir="ltr">Linux</bdi> או ב־<bdi dir="ltr">Mac</bdi> הריצו <bdi dir="ltr">puttygen mykey.ppk</bdi> -<bdi dir="ltr">O private-openssh</bdi> -<bdi dir="ltr">o my-openssh-key</bdi>.</p>
+        <p>ב־<bdi dir="ltr">PuTTYgen</bdi> ב־<bdi dir="ltr">Windows</bdi> טענו את המפתח ובחרו <bdi dir="ltr">Conversions</bdi>, <bdi dir="ltr">Export OpenSSH key</bdi>. ב־<bdi dir="ltr">Linux</bdi> או ב־<bdi dir="ltr">Mac</bdi> הריצו <bdi dir="ltr">puttygen mykey.ppk -O private-openssh -o my-openssh-key</bdi>.</p>
       </section>
 
       <h2 id="sources">מקורות</h2>
@@ -183,7 +183,7 @@ chmod 600 ~/.ssh/core</code></pre>
         <li id="s-puttygen">דף ה־<bdi dir="ltr">manual</bdi> של <code>puttygen</code>, כפי שהוא ארוז ב־<bdi dir="ltr">putty-tools</bdi> של <bdi dir="ltr">Debian</bdi>: <a href="https://manpages.debian.org/trixie/putty-tools/puttygen.1.en.html"><bdi dir="ltr">manpages.debian.org/trixie/putty-tools/puttygen.1.en.html</bdi></a></li>
         <li id="s-mx-putty">מייבא <bdi dir="ltr">PuTTY</bdi> של <bdi dir="ltr">MyXterm</bdi>: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/putty.rs"><bdi dir="ltr">crates/sessions/src/putty.rs</bdi></a> ו־<bdi dir="ltr">SESS-006</bdi> ב־<a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml"><bdi dir="ltr">features.toml</bdi></a></li>
       </ol>
-      <p class="updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -234,7 +234,7 @@ chmod 600 ~/.ssh/core</code></pre>
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא פרויקט עצמאי ואינו קשור ל־<bdi dir="ltr">Mobatek</bdi> או ל־<bdi dir="ltr">MobaXterm. MobaXterm</bdi> הוא סימן מסחרי של <bdi dir="ltr">Mobatek</bdi>. האתר משתמש ב־<bdi dir="ltr">Google Analytics</bdi>, ששומר <bdi dir="ltr">cookies</bdi>, כדי לספור ביקורים (<a href="/he/privacy#analytics">פרטיות ואי־הצטרפות</a>); דפי ההורדה וה־<bdi dir="ltr">releases</bdi> פונים גם ל־<bdi dir="ltr">GitHub API</bdi> הציבורי כדי לקבל את רשימת הגרסאות.</p>
       <p><bdi dir="ltr">Rust</bdi> ו־<bdi dir="ltr">Cargo</bdi> הם סימנים מסחריים של <bdi dir="ltr">Rust Foundation. Docker</bdi> הוא סימן מסחרי של <bdi dir="ltr">Docker</bdi>, <bdi dir="ltr">Inc</bdi>.</p>
       <p><bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">macOS</bdi> הם סימנים מסחריים של <bdi dir="ltr">Apple Inc. Windows</bdi> הוא סימן מסחרי של <bdi dir="ltr">Microsoft Corporation. Linux</bdi> הוא סימן מסחרי רשום של <bdi dir="ltr">Linus Torvalds</bdi>. סמלי <bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">Linux</bdi> מתוך <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>; סמל <bdi dir="ltr">Windows</bdi> הוא חלון כללי שצויר עבור האתר.</p>
-      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

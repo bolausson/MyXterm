@@ -35,14 +35,14 @@
   <meta property="og:title" content="Функции MyXterm: SSH, SFTP, RDP, VNC, туннели, serial">
   <meta property="og:description" content="Что делает MyXterm 1.0, по задачам: SSH с jump-хостами, файлы SFTP, FTP и S3, вкладки RDP и VNC, туннели, serial, монитор хоста, сниппеты. Всё бесплатно.">
   <meta property="og:url" content="https://myxterm.org/ru/features">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm на Mac: дерево сессий, SSH-терминал и панель Files (SFTP) в одном окне.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Функции MyXterm: SSH, SFTP, RDP, VNC, туннели, serial">
   <meta name="twitter:description" content="Что делает MyXterm 1.0, по задачам: SSH с jump-хостами, файлы SFTP, FTP и S3, вкладки RDP и VNC, туннели, serial, монитор хоста, сниппеты. Всё бесплатно.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Функции", "item": "https://myxterm.org/ru/features"}]}, {"@type": "WebPage", "name": "What MyXterm can do", "url": "https://myxterm.org/ru/features", "about": {"@id": "https://myxterm.org/ru/#app"}}]}</script>
@@ -78,7 +78,7 @@
       <h1>Что умеет MyXterm</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 представляет собой одну бесплатную программу с открытым исходным кодом для macOS, Windows и Linux. Она стабильна и полна для повседневной работы. Она открывает терминалы SSH, Telnet, mosh и serial, файлы SFTP, FTP и S3 и рабочие столы RDP и VNC, каждое во вкладке. В ней есть также туннели, контейнеры, tmux, монитор хоста, сниппеты, одноразовые коды и MCP-сервер для ИИ-агентов. Редакция одна, со всеми функциями, и без аккаунта.</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> является текущим стабильным релизом. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока без подписи кода.</strong></span> <span><a href="/ru/docs/changelog#v1.0.0-limitations">Известные ограничения</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> является текущим стабильным релизом, опубликованным 27 декабря 2026 года. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока без подписи кода.</strong></span> <span><a href="/ru/docs/changelog#v1.0.0-limitations">Известные ограничения</a></span></p>
 
       <h2 id="glance">Коротко</h2>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="MyXterm коротко" tabindex="0">
@@ -86,7 +86,11 @@
           <tbody>
             <tr><th scope="row">Терминалы</th><td>SSH, Telnet, mosh, serial, локальные оболочки, WSL</td></tr>
             <tr><th scope="row">Файлы</th><td>SFTP, SCP, FTP, FTPS, S3, ZMODEM</td></tr>
-            <tr><th scope="row">Рабочие столы</th><td>RDP и VNC во вкладке, проброс X11</td></tr>
+            <tr><th scope="row">Рабочие столы</th><td>RDP во вкладке, в том числе через шлюз удалённых рабочих столов и на нескольких мониторах (macOS и Windows), VNC во вкладке, проброс X11</td></tr>
+            <tr><th scope="row">Серверы</th><td>Монитор хоста для Linux, контейнеры docker и podman, сессии tmux, туннели, одна команда на многих хостах</td></tr>
+            <tr><th scope="row">Файловый сервер</th><td>Одна папка для сетевых устройств, по TFTP или HTTP</td></tr>
+            <tr><th scope="row">Kubernetes</th><td>Оболочки и логи подов, через kubectl на SSH-хосте или на вашем компьютере</td></tr>
+            <tr><th scope="row">Proxmox</th><td>Виртуальные машины и контейнеры сервера: состояние, запуск, выключение, открытие сессии</td></tr>
             <tr><th scope="row">Импорт из</th><td>MobaXterm, PuTTY, KiTTY, SuperPuTTY, SecureCRT, Xshell, WindTerm, mRemoteNG, Remmina, Tabby, electerm, Remote Desktop Connection Manager, файлы .rdp, таблицы CSV, <code>~/.ssh/config</code></td></tr>
             <tr><th scope="row">Системы</th><td>macOS (Apple silicon и Intel), Windows 10 и 11 (x64), Linux (x64 и 64-битный ARM)</td></tr>
           </tbody>
@@ -129,7 +133,7 @@
         <dt>Переподключение</dt><dd>R переподключает в той же панели и сохраняет вывод выше. Автоматическое переподключение по умолчанию выключено, требует встроенного SSH-движка и никогда не затрагивает сессии PROD. «Reconnect all dropped tabs» помогает после смены VPN.</dd>
         <dt>Старые устройства</dt><dd>Обмен ключами SHA-1, ключи хоста ssh-rsa и шифры CBC можно разрешить для одной сессии, по одному классу за раз. Для современных серверов встроенный движок первым предлагает постквантовый обмен ключами.</dd>
         <dt>Программы X11</dt><dd>Проброс X11 показывает здесь графические программы сервера как окна. Нужен X-сервер: XQuartz на Mac, собственный сервер вашего рабочего стола в Linux, VcXsrv или X410 в Windows.</dd>
-        <dt>X-сервер для Windows <span class="plate plate-warn">экспериментальный</span> <span class="plate plate-muted">по умолчанию выключен</span></dt><dd>Собственный X-сервер MyXterm, так что VcXsrv не нужен. Включайте его для каждой сессии в Advanced, X11 forwarding, и только для серверов, которым доверяете: программа там сможет видеть ваш экран. Он есть в .zip и .msi, в версии из Microsoft Store его нет, и он требует встроенного SSH-движка.</dd>
+        <dt>X-сервер для Windows <span class="plate plate-warn">экспериментальный</span> <span class="plate plate-muted">по умолчанию выключен</span></dt><dd>Собственный X-сервер MyXterm, так что VcXsrv не нужен. Включайте его для каждой сессии в Advanced, X11 forwarding, и только для серверов, которым доверяете: программа там сможет видеть ваш экран. Ему нужен встроенный SSH-движок.</dd>
         <dt>Ключи и известные хосты</dt><dd>Tools, SSH keys and known hosts: создавайте ключи Ed25519, ECDSA и RSA, смотрите, что держит агент, устанавливайте открытый ключ на сервер и удаляйте старые ключи хостов.</dd>
       </dl>
 
@@ -152,8 +156,11 @@
 
       <h2 id="desktop">Открыть удалённый рабочий стол</h2>
       <p data-i18n="fact">Сессии RDP и VNC открываются во вкладке MyXterm рядом с терминалами. Если вам удобнее программа вашей системы, выберите её в Settings, Remote desktop или для отдельной сессии.</p>
+      <p data-i18n="fact">Шлюз удалённых рабочих столов и один рабочий стол на нескольких мониторах: из найденных нами бесплатных программ с открытым исходным кодом только MyXterm умеет и то и другое сама, в собственных окнах, на macOS и на Windows, рядом с SSH, SFTP и VNC. Проверено 26 декабря 2026 года, <a href="/ru/articles/rd-gateway-client-mac-windows-linux#compare">таблица и источники</a>.</p>
       <dl data-i18n="fact" class="facts tour">
         <dt>RDP во вкладке</dt><dd>Network Level Authentication, проверка сертификата, копирование и вставка текста и файлов. Изображение чёткое на масштабированных дисплеях и следует за размером вкладки.</dd>
+        <dt>Remote Desktop Gateway</dt><dd>Попадите на рабочий стол в сети компании через её шлюз, по порту 443 и без VPN. Отметьте в сессии «Через шлюз удалённых рабочих столов»; шлюз получает тот же вход, что и компьютер, или свой. Полоса показывает «шлюз › компьютер» и что запрещает шлюз. <a href="/ru/articles/rd-gateway-client-mac-windows-linux">Как настроить</a></dd>
+        <dt>Несколько мониторов</dt><dd>Кнопка «На мониторы» над рабочим столом занимает все мониторы вашего Mac или ПК с Windows. Удалённая Windows видит настоящие мониторы, каждый со своим масштабом. Закрытие одного из окон никогда не разрывает соединение. <a href="/ru/articles/rdp-multiple-monitors-mac-windows">Как пользоваться</a></dd>
         <dt>Звук <span class="plate plate-muted">по умолчанию выключен</span></dt><dd>Включается для каждой сессии. Тогда вкладка показывает Sound on и Mute. Ваш микрофон никогда не предлагается.</dd>
         <dt>Общие папки <span class="plate plate-muted">по умолчанию выключены</span></dt><dd>Выберите папки этого компьютера, которые удалённый рабочий стол покажет как диски. Каждая доступна только для чтения, пока вы не разрешите изменения.</dd>
         <dt>Клавиша Windows <span class="plate plate-muted">только Windows</span></dt><dd>Клавиша Windows, Win+R и Win+E передаются удалённому рабочему столу, пока он принимает клавиатуру. Win+L по-прежнему блокирует ваш компьютер.</dd>
@@ -162,7 +169,8 @@
         <dt>Через SSH-сессию</dt><dd>Сессия RDP или VNC может идти через одну из сохранённых SSH-сессий, так что рабочему столу не нужен свой открытый порт. VNC остаётся во вкладке; RDP тогда открывается в программе вашей системы.</dd>
         <dt>Веб-страница устройства <span class="plate plate-muted">только macOS</span></dt><dd>Веб-сессия хранит страницу коммутатора, межсетевого экрана или iLO в списке сессий и открывает её во вкладке.</dd>
       </dl>
-      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows.png"><img src="/assets/remote/rdp-windows.png" width="1434" height="952" loading="lazy" decoding="async" alt="Рабочий стол Windows 11 по Remote Desktop во вкладке MyXterm на Mac."></a><figcaption>Remote Desktop к лабораторной машине с Windows 11 во вкладке на Mac. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows-1-0.png"><img src="/assets/remote/rdp-windows-1-0.png" width="1434" height="952" loading="lazy" decoding="async" alt="Рабочий стол Windows 11 по Remote Desktop во вкладке MyXterm на Mac."></a><figcaption>Remote Desktop к лабораторной машине с Windows 11 во вкладке на Mac. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-two-monitors-1-0.png"><picture><source type="image/webp" srcset="/assets/remote/rdp-two-monitors-1-0.webp"><img src="/assets/remote/rdp-two-monitors-1-0.png" width="2560" height="800" loading="lazy" decoding="async" alt="Один рабочий стол Windows Server 2022 на двух мониторах: слева «Блокнот», справа «Проводник», над каждым полоса MyXterm с названием шлюза и компьютера."></picture></a><figcaption>Windows Server 2022 через шлюз на двух мониторах ПК с Windows 11. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
 
       <h2 id="sessions">Держите сессии в порядке и берите их с собой</h2>
       <p data-i18n="fact">Список сессий находится слева; страница Hosts показывает те же сессии карточками или списком.</p>
@@ -176,6 +184,9 @@
         <dt>Рабочие пространства</dt><dd>Сохраните открытые вкладки под именем и откройте их позже. Одно рабочее пространство может открываться при запуске.</dd>
         <dt>Командная строка и ярлыки</dt><dd><code>myxterm --session</code>, <code>--workspace</code> и <code>--folder</code> открывают всё это из скрипта. «Desktop shortcut…» создаёт на рабочем столе файл, открывающий одну сессию.</dd>
         <dt>Внешние инструменты</dt><dd>Запускайте свои программы, например Wireshark или WinSCP, с подставленными хостом, портом и пользователем сессии.</dd>
+        <dt>Устройства Tailscale</dt><dd>«Устройства Tailscale…» в поле поиска показывает устройства вашей сети Tailscale, их систему и адрес и то, какие из них в сети. Подключитесь по SSH или сохраните устройство как сессию. MyXterm спрашивает программу Tailscale на вашем компьютере; ключ ему не нужен, и он ничего не меняет. <a href="/ru/articles/tailscale-devices-ssh-client">По шагам</a>.</dd>
+        <dt>Виртуальные машины Proxmox</dt><dd>«Машины Proxmox…» в поле поиска показывает машины и контейнеры сервера Proxmox VE с состоянием и адресом. Откройте сессию к машине, запустите её, выключите или остановите, каждый раз после вопроса. MyXterm использует токен API и хранит его секрет в вашей связке ключей. <a href="/ru/articles/proxmox-client-mac-windows-linux">По шагам</a>.</dd>
+        <dt>Консоль машины Proxmox</dt><dd>«Консоль» в списке машин показывает экран работающей виртуальной машины во вкладке, даже когда у неё нет сети. Токену нужно право <code>VM.Console</code>. У контейнеров такой кнопки нет: используйте SSH.</dd>
         <dt>Serial и Telnet</dt><dd>Serial-консоли с настройками линии, BREAK, DTR и RTS и пресетами для Cisco, Juniper, Arista и FortiGate; медленная вставка для устройств, теряющих текст. Вкладки Telnet помечены как нешифрованные и могут идти через SSH-сервер. Serial не проверялся с настоящим USB-адаптером.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-hosts-dark.png" aria-label="Открыть окно целиком: Страница Hosts в MyXterm: сохранённые сессии карточками, на каждой пользователь, адрес и окружение."><picture><source type="image/webp" srcset="/assets/shots1120/v1-hosts-dark.webp"><img src="/assets/shots1120/v1-hosts-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Страница Hosts в MyXterm: сохранённые сессии карточками, на каждой пользователь, адрес и окружение."></picture></a><figcaption>Страница Hosts. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
@@ -185,10 +196,13 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Монитор хоста <span class="plate plate-muted">встроенный SSH-движок</span></dt><dd>CPU, load, память, сеть, uptime, диски и самые загруженные процессы Linux-хоста в панели под списком сессий. Запускается сам, у каждой сессии есть для него галочка.</dd>
         <dt>Нагрузка сервера в строке состояния</dt><dd>CPU, память, самый заполненный диск и сеть хоста, открытого впереди, внизу окна сразу после входа. Щелчок открывает панель. Это можно отключить для одной сессии или для всех.</dd>
-        <dt>Контейнеры</dt><dd>«Containers of this host…» в поле поиска показывает контейнеры docker и podman на хосте. Откройте оболочку или журналы во вкладке, запустите, остановите или перезапустите контейнер. Kubernetes пока не поддерживается.</dd>
+        <dt>Контейнеры</dt><dd>«Containers of this host…» в поле поиска показывает контейнеры docker и podman на хосте. Откройте оболочку или журналы во вкладке, запустите, остановите или перезапустите контейнер.</dd>
+        <dt>Поды Kubernetes <span class="plate plate-muted">встроенный SSH-движок</span></dt><dd>«Поды Kubernetes…» показывает поды кластера через kubectl хоста, поэтому на вашем компьютере он не нужен; ваш собственный kubectl тоже подойдёт. Откройте оболочку или лог контейнера во вкладке, перезапустите или удалите под. В кластере с пометкой PROD перед удалением нужно ввести имя пода. <a href="/ru/articles/kubernetes-pod-shell-without-kubectl">По шагам</a>.</dd>
         <dt>Сессии tmux <span class="plate plate-muted">встроенный SSH-движок</span></dt><dd>«tmux sessions of this host…» показывает их список и открывает одну во вкладке. После обрыва связи вкладка может снова открыть ту же сессию.</dd>
+        <dt>Окна tmux во вкладках <span class="plate plate-muted">встроенный SSH-движок</span></dt><dd>Тот же список открывает каждое окно сессии tmux в своей вкладке, а его панели разделяют экран. Прокрутка, поиск и копирование работают как в любой вкладке, без клавиши-префикса. Новые окна, разделения и имена действуют в обе стороны. Закрытие вкладки ничего не завершает на хосте, а «Переподключиться» возвращает их все. На хосте нужен tmux 3.2 или новее. <a href="/ru/articles/tmux-windows-as-tabs">Шаг за шагом</a>.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-monitor-dark.png" aria-label="Открыть окно целиком: Монитор MyXterm рядом с терминалом: процессор, load, память, сеть и диски Linux-хоста."><picture><source type="image/webp" srcset="/assets/shots1120/v1-monitor-dark.webp"><img src="/assets/shots1120/v1-monitor-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Монитор MyXterm рядом с терминалом: процессор, load, память, сеть и диски Linux-хоста."></picture></a><figcaption>Монитор Linux-хоста. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-tmux-tabs-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-tmux-tabs-dark.webp"><img src="/assets/shots1120/v1-tmux-tabs-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Окна одной сессии tmux во вкладках MyXterm, панели переднего окна разделяют экран."></picture></a><figcaption>Окна tmux во вкладках. Демо-данные. <span class="view-hint">Открыть всё окно</span></figcaption></figure>
 
       <h2 id="network">Туннели и сетевые инструменты</h2>
       <p data-i18n="fact">В меню Tools.</p>
@@ -196,8 +210,12 @@
         <dt>Туннели</dt><dd>Локальные, удалённые и SOCKS-пробросы на отдельной странице, с карточкой входа для паролей и кодов. Они слушают только на этом компьютере, пока вы не разрешите доступ из сети.</dd>
         <dt>Пробросы сессии</dt><dd>Сохранённая SSH-сессия может нести свои пробросы. Меню вкладки показывает их список и позволяет остановить, запустить и скопировать каждый.</dd>
         <dt>Какая программа занимает порт</dt><dd>Network tools, Local ports перечисляет прослушиваемые порты этого компьютера и программу за каждым.</dd>
+        <dt>Файловый сервер <span class="plate plate-muted">по умолчанию выключен</span></dt><dd>«Сетевые инструменты», «Файловый сервер» отдаёт одну папку коммутаторам, маршрутизаторам и другим устройствам по TFTP или HTTP. Устройства могут и присылать файлы, если вы разрешите. Сервер сам выключается через час или через выбранное вами время. <a href="/ru/articles/tftp-server-router-switch-firmware">Как загрузить с его помощью прошивку</a>.</dd>
+        <dt>Сканер сети</dt><dd>Какие адреса вашей сети отвечают и на каких портах, с именем и аппаратным адресом. Щёлкните порт, чтобы открыть SSH, Telnet, RDP, VNC или веб-страницу, или сохраните список в CSV. MyXterm спрашивает, прежде чем сканировать больше 256 адресов или чужую сеть. <a href="/ru/articles/find-devices-open-ports-network">По шагам</a>.</dd>
+        <dt>Захват пакетов <span class="plate plate-muted">встроенный SSH-движок</span></dt><dd>Записывает трафик сетевой карты программой tcpdump или dumpcap, которая уже есть, на этом компьютере или на хосте через его SSH-вкладку. Запись всегда заканчивается по времени и размеру, которые вы выбрали, а файл открывается в Wireshark. <a href="/ru/articles/packet-capture-remote-server-wireshark">Шаг за шагом</a>.</dd>
         <dt>Ping, traceroute, DNS, проверка портов, Wake-on-LAN</dt><dd>Повседневные проверки во вкладке, не выходя из программы.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-packet-capture-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-packet-capture-dark.webp"><img src="/assets/shots1120/v1-packet-capture-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Захват пакетов в MyXterm перед запуском: хост, сетевая карта, фильтр и время или размер, при котором он закончится."></picture></a><figcaption>Захват пакетов. Демо-данные. <span class="view-hint">Открыть всё окно</span></figcaption></figure>
 
       <h2 id="many">Работа сразу со многими хостами</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -237,8 +255,10 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Резервные копии</dt><dd>MyXterm хранит 20 последних копий ваших сессий и настроек и ещё по одной в день за 30 дней. Восстановить копию можно в Settings, Backups. Удалённые сессии можно вернуть там же в течение 30 дней.</dd>
         <dt>Синхронизация через папку <span class="plate plate-muted">по умолчанию выключена</span></dt><dd>Держите сессии, папки, метки и сниппеты одинаковыми на своих компьютерах через выбранную вами папку, например iCloud Drive, OneDrive, Dropbox, Syncthing или сетевой ресурс. Файлы зашифрованы, аккаунта и нашего сервера нет. Проверено с обычными папками, с настоящими облачными программами пока нет.</dd>
+        <dt>Папки команды <span class="plate plate-muted">по умолчанию выключено</span></dt><dd>«Настройки», «Команды»: делитесь сессиями через папку, которая у команды уже есть. Нет ни учётной записи, ни сервера. Пароли, ключи и команды никогда не передаются, а новая или перенесённая сессия спрашивает перед первым подключением. <a href="/ru/articles/team-folders-shared-ssh-sessions">Шаг за шагом</a>.</dd>
         <dt>Экспорт</dt><dd>Один файл со всем или таблица CSV с вашими сессиями. Ни то ни другое не шифруется.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-team-folders-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-team-folders-dark.webp"><img src="/assets/shots1120/v1-team-folders-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="«Настройки», «Команды» в MyXterm: папка команды и сессии, которые из неё приходят."></picture></a><figcaption>Папка команды. Демо-данные. <span class="view-hint">Открыть всё окно</span></figcaption></figure>
 
       <h2 id="agents">Дайте ИИ-агенту выполнить команду</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -249,6 +269,7 @@
       <ul data-i18n="fact">
         <li><strong>Только на macOS:</strong> веб-страницы устройств во вкладке и перетаскивание файлов из панели Files в Finder.</li>
         <li><strong>Только в Windows:</strong> экспериментальный X-сервер, клавиша Windows в удалённом рабочем столе и оболочки администратора.</li>
+        <li><strong>Только на macOS и Windows:</strong> один удалённый рабочий стол на нескольких мониторах. На Linux он остаётся во вкладке.</li>
         <li><strong>Только на macOS и Linux:</strong> MCP-сервер для ИИ-агентов и ZMODEM в локальных вкладках.</li>
         <li><strong>SSH:</strong> в Windows по умолчанию встроенный движок, на macOS и Linux системный OpenSSH. Это можно изменить для каждой сессии.</li>
         <li><strong>Клавиши:</strong> <kbd>&#8984;</kbd> на Mac в Windows и Linux это чаще всего <kbd>Ctrl+Shift</kbd>.</li>
@@ -258,8 +279,6 @@
       <h2 id="not-yet">Чего пока нет</h2>
       <p data-i18n="fact">Этого сегодня в программе нет. Порядок ничего не говорит о сроках.</p>
       <ul data-i18n="fact" id="missing">
-        <li data-status-of="PROTO-105=planned">Несколько мониторов для одной сессии RDP</li>
-        <li data-status-of="PROTO-106=planned">Remote Desktop Gateway</li>
         <li data-status-of="PROTO-103=planned">Вход через Microsoft Entra и Azure Virtual Desktop</li>
         <li data-status-of="PROTO-004=in_progress">Буфер обмена и передача файлов в VNC</li>
         <li data-status-of="VAULT-102=partial">Пароли из 1Password, Bitwarden или KeePassXC при входе (их можно настроить и проверить, но не более)</li>
@@ -270,8 +289,7 @@
         <li data-status-of="EDIT-001=planned">Текстовый редактор внутри программы</li>
         <li data-status-of="REC-001=planned">Запись и воспроизведение сессий</li>
         <li data-status-of="APP-110=planned">Блокировка программы после простоя</li>
-        <li data-status-of="TEAM-001=planned">Общие сессии для команды</li>
-        <li data-status-of="SRV-001=planned">TFTP и другие встроенные серверы</li>
+        <li data-status-of="SRV-001=partial">Встроенные серверы FTP и NFS</li>
         <li data-status-of="MOB-001=planned">Приложения для iOS и Android</li>
       </ul>
       <p data-i18n="fact">Многие имеющиеся функции делают не всё, что мы для них планируем. Состояние каждой указано на странице <a href="/ru/docs/features">Состояние функций по ID</a>.</p>
@@ -295,7 +313,7 @@
       </ul>
       </div>
       </div>
-      <p data-i18n="fact" class="updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p data-i18n="fact" class="updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -344,7 +362,7 @@
       <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>MobaXterm и другие названные здесь продукты являются товарными знаками их владельцев; MyXterm не связан ни с кем из них, не одобрен и не спонсируется ими. Они названы только для описания совместимости.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
-      <p class="updated footer-updated">Обновлено <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Обновлено <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

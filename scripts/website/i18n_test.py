@@ -481,6 +481,7 @@ class Direction(unittest.TestCase):
     def test_latin_runs_are_isolated_in_rtl_text(self):
         self.assertEqual(i18n.isolate_ltr("נתחבר ל Windows 11."), 'נתחבר ל <bdi dir="ltr">Windows 11</bdi>.')
         self.assertEqual(i18n.isolate_ltr("גרסה v0.1.4, SHA-256:"), 'גרסה <bdi dir="ltr">v0.1.4</bdi>, <bdi dir="ltr">SHA-256</bdi>:')
+        self.assertEqual(i18n.isolate_ltr("מה עושה tmux -CC, ואיך"), 'מה עושה <bdi dir="ltr">tmux -CC</bdi>, ואיך')
         self.assertEqual(i18n.isolate_ltr("1.2 MB"), '<bdi dir="ltr">1.2 MB</bdi>')
         self.assertEqual(i18n.isolate_ltr("שלום 2026 עולם"), "שלום 2026 עולם", "a bare number needs no isolate")
         self.assertEqual(i18n.isolate_ltr("a < b"), '<bdi dir="ltr">a</bdi> &lt; <bdi dir="ltr">b</bdi>')

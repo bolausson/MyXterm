@@ -1,6 +1,6 @@
 """The notice on every page while the site already describes a release that isn't out yet.
 
-NEXT = None
+NEXT = (version, day) shows it; NEXT = None (the usual state) builds the pages without it. The pages are read
 without the notice and written with it, so it never reaches the translation catalogs. While NEXT is set,
 release.RELEASE stays the version people can download, and the news post of the coming release leads to its
 release notes. Standard library only.

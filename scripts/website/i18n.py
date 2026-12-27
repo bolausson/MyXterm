@@ -141,6 +141,16 @@ TEMPLATES = {
     "articles/vnc-client-mac-windows-linux": ("articles/vnc-client-mac-windows-linux", "articles/vnc-client-mac-windows-linux.html"),
     "articles/ai-coding-agent-ssh-access-mcp": ("articles/ai-coding-agent-ssh-access-mcp", "articles/ai-coding-agent-ssh-access-mcp.html"),
     "articles/ftp-s3-client-with-ssh": ("articles/ftp-s3-client-with-ssh", "articles/ftp-s3-client-with-ssh.html"),
+    "articles/tftp-server-router-switch-firmware": ("articles/tftp-server-router-switch-firmware", "articles/tftp-server-router-switch-firmware.html"),
+    "articles/find-devices-open-ports-network": ("articles/find-devices-open-ports-network", "articles/find-devices-open-ports-network.html"),
+    "articles/tailscale-devices-ssh-client": ("articles/tailscale-devices-ssh-client", "articles/tailscale-devices-ssh-client.html"),
+    "articles/kubernetes-pod-shell-without-kubectl": ("articles/kubernetes-pod-shell-without-kubectl", "articles/kubernetes-pod-shell-without-kubectl.html"),
+    "articles/proxmox-client-mac-windows-linux": ("articles/proxmox-client-mac-windows-linux", "articles/proxmox-client-mac-windows-linux.html"),
+    "articles/tmux-windows-as-tabs": ("articles/tmux-windows-as-tabs", "articles/tmux-windows-as-tabs.html"),
+    "articles/team-folders-shared-ssh-sessions": ("articles/team-folders-shared-ssh-sessions", "articles/team-folders-shared-ssh-sessions.html"),
+    "articles/packet-capture-remote-server-wireshark": ("articles/packet-capture-remote-server-wireshark", "articles/packet-capture-remote-server-wireshark.html"),
+    "articles/rd-gateway-client-mac-windows-linux": ("articles/rd-gateway-client-mac-windows-linux", "articles/rd-gateway-client-mac-windows-linux.html"),
+    "articles/rdp-multiple-monitors-mac-windows": ("articles/rdp-multiple-monitors-mac-windows", "articles/rdp-multiple-monitors-mac-windows.html"),
     "articles/free-rdp-client-mac": ("articles/free-rdp-client-mac", "articles/free-rdp-client-mac.html"),
     "articles/securecrt-alternatives-network-engineers": ("articles/securecrt-alternatives-network-engineers", "articles/securecrt-alternatives-network-engineers.html"),
     "articles/cisco-console-mac-usb-serial": ("articles/cisco-console-mac-usb-serial", "articles/cisco-console-mac-usb-serial.html"),
@@ -1006,7 +1016,9 @@ LTR_TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.+#/:@%&-]*"
 # A leading ".", "/" or "~/" glued to a token (".deb", "/dev/cu", "~/.ssh/config") belongs to the run, so the
 # isolate does not leave the dot of a file extension on the wrong side of the word in right-to-left text.
 LTR_ITEM = rf"(?:{LTR_TOKEN}|\([A-Za-z0-9][A-Za-z0-9 ._+#/:@%&,-]*\))"  # a token, or a Latin-only "(x64)" group
-LTR_RUN = re.compile(rf"(?:(?<![A-Za-z0-9_])[.~/]{{1,3}}(?=[A-Za-z0-9]))?(?=[A-Za-z0-9(])(?:{LTR_ITEM})(?: {LTR_ITEM})*")
+# An option after a command ("tmux -CC") stays in the run; on its own it would show as "CC- tmux".
+LTR_OPTION = r"--?[A-Za-z][A-Za-z0-9-]*"
+LTR_RUN = re.compile(rf"(?:(?<![A-Za-z0-9_])[.~/]{{1,3}}(?=[A-Za-z0-9]))?(?=[A-Za-z0-9(])(?:{LTR_ITEM})(?: (?:{LTR_ITEM}|{LTR_OPTION}))*")
 LTR_TRAIL = ".:,;/-+#@&"
 
 

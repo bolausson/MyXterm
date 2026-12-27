@@ -33,19 +33,19 @@
   <meta property="og:title" content="Export SecureCRT sessions to ssh config or MyXterm">
   <meta property="og:description" content="Export SecureCRT sessions to XML or copy the Config folder, turn them into ~/.ssh/config with a script, or import them into MyXterm. What stays behind.">
   <meta property="og:url" content="https://myxterm.org/articles/move-securecrt-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Export SecureCRT sessions to ssh config or MyXterm">
   <meta name="twitter:description" content="Export SecureCRT sessions to XML or copy the Config folder, turn them into ~/.ssh/config with a script, or import them into MyXterm. What stays behind.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Move SecureCRT sessions", "item": "https://myxterm.org/articles/move-securecrt-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to export SecureCRT sessions and move them to another SSH client", "description": "Export SecureCRT sessions to XML or copy the Config folder, turn them into ~/.ssh/config with a script, or import them into MyXterm. What stays behind.", "datePublished": "2026-12-23", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to export SecureCRT sessions and move them to another SSH client", "description": "Export SecureCRT sessions to XML or copy the Config folder, turn them into ~/.ssh/config with a script, or import them into MyXterm. What stays behind.", "datePublished": "2026-12-23", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/move-securecrt-sessions", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where does SecureCRT store its sessions?", "acceptedAnswer": {"@type": "Answer", "text": "In .ini files, one per session, in the Sessions subfolder of its configuration folder. Options, Global Options, Configuration Paths shows where that folder is on your computer."}}, {"@type": "Question", "name": "How do I export SecureCRT sessions?", "acceptedAnswer": {"@type": "Answer", "text": "In SecureCRT 7.3 or newer, choose Export Settings from the Tools menu and save the XML file. You can also close SecureCRT and copy the Config folder."}}, {"@type": "Question", "name": "Are my saved passwords exported?", "acceptedAnswer": {"@type": "Answer", "text": "They can be: VanDyke says a backup made with personal configuration data includes user names, passwords and logon information. MyXterm never reads them, so you enter each password once more."}}, {"@type": "Question", "name": "Can I turn SecureCRT sessions into an OpenSSH config file?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, for SSH2 sessions. Host name, port and user name map directly to HostName, Port and User. Keys and jump hosts need a manual check."}}]}</script>
 </head>
 <body>
@@ -127,7 +127,7 @@ done &gt; ../securecrt-hosts</code></pre>
       </ul>
 
       <h2 id="myxterm">Importing SecureCRT sessions into MyXterm</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
       <p data-i18n="fact">MyXterm reads both forms, the XML export and the <code>Config</code> folder. Run <q>Import from SecureCRT…</q> (command palette, or Import on the Hosts page), then <q>Choose file…</q> for the XML or <q>Choose folder…</q> for the folder <a class="src" href="#s-mx-crt">[4]</a>.</p>
       <ul data-i18n="fact">
         <li><strong>Imported:</strong> SSH2 and Telnet sessions with their folders, name, host, port and user. A summary comes first, with Import and Cancel, and importing the same sessions again creates no duplicates.</li>
@@ -173,7 +173,7 @@ done &gt; ../securecrt-hosts</code></pre>
         <li id="s-ssh-config">OpenSSH, <code>ssh_config</code> manual page: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-mx-crt">MyXterm SecureCRT importer: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/securecrt.rs">crates/sessions/src/securecrt.rs</a>, its dialog in <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/import_view.rs">import_view.rs</a>, and SESS-008 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
-      <p class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -223,7 +223,7 @@ done &gt; ../securecrt-hosts</code></pre>
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>PuTTY, KiTTY, Termius, SecureCRT, SecureFX, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden and KeePassXC are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

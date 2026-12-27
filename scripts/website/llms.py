@@ -17,6 +17,7 @@ the languages that are indexable.
 Standard library only.
 """
 import argparse
+import datetime
 import html.parser
 import pathlib
 import re
@@ -105,6 +106,16 @@ INDEX = [
         ("articles/mobaxterm-for-mac.html", "MobaXterm for Mac: no download exists, free alternatives"),
         ("articles/move-mobaxterm-sessions-to-mac-linux.html", "How to move your MobaXterm sessions to a Mac or Linux"),
         ("articles/termius-without-account-or-subscription.html", "Termius without an account or subscription: local-first SSH on Mac, Windows and Linux"),
+        ("articles/tftp-server-router-switch-firmware.html", "TFTP or HTTP server for router and switch firmware: commands, ports, firewall, checksum"),
+        ("articles/find-devices-open-ports-network.html", "Devices and open ports in your network: with Nmap, and as a list where a click opens a session"),
+        ("articles/tailscale-devices-ssh-client.html", "Tailscale devices as a list to connect to by SSH, without an API key"),
+        ("articles/kubernetes-pod-shell-without-kubectl.html", "A shell in a Kubernetes pod without kubectl on your computer: through a host over SSH"),
+        ("articles/proxmox-client-mac-windows-linux.html", "Proxmox client for Mac, Windows and Linux: API token with few rights, certificate, start, stop and connect"),
+        ("articles/tmux-windows-as-tabs.html", "tmux windows as tabs on Windows, macOS and Linux: tmux -CC, what each action does in tmux, closing, reconnecting, limits"),
+        ("articles/team-folders-shared-ssh-sessions.html", "Share SSH sessions with a team without passwords: an ssh config in git, MyXterm's team folders, what is shared, limits"),
+        ("articles/packet-capture-remote-server-wireshark.html", "Packet capture on a remote server for Wireshark: tcpdump over SSH, sshdump, the steps in MyXterm, rights, limits"),
+        ("articles/rd-gateway-client-mac-windows-linux.html", "RD Gateway on Mac, Windows and Linux with a free RDP client: steps, errors, which programs have it"),
+        ("articles/rdp-multiple-monitors-mac-windows.html", "One RDP session on two or more monitors, on a Mac or a Windows PC"),
         ("articles/free-rdp-client-mac.html", "Free RDP client for Mac next to your SSH sessions (Windows App alternative)"),
         ("articles/securecrt-alternatives-network-engineers.html", "Free SecureCRT alternatives for network engineers"),
         ("articles/is-mobaxterm-free-for-work.html", "Is MobaXterm free for work? Home vs Professional explained"),
@@ -141,6 +152,16 @@ FULL_PAGES = ["index.html", "features.html", "faq.html", "docs/features.html", "
               "articles/monitor-linux-server-over-ssh.html",
               "articles/x-server-windows-x11-forwarding.html",
               "articles/move-mremoteng-rdcman-remmina-sessions.html",
+              "articles/tftp-server-router-switch-firmware.html",
+              "articles/find-devices-open-ports-network.html",
+              "articles/tailscale-devices-ssh-client.html",
+              "articles/kubernetes-pod-shell-without-kubectl.html",
+              "articles/proxmox-client-mac-windows-linux.html",
+              "articles/tmux-windows-as-tabs.html",
+              "articles/team-folders-shared-ssh-sessions.html",
+              "articles/packet-capture-remote-server-wireshark.html",
+              "articles/rd-gateway-client-mac-windows-linux.html",
+              "articles/rdp-multiple-monitors-mac-windows.html",
               "articles/vnc-client-mac-windows-linux.html",
               "articles/ai-coding-agent-ssh-access-mcp.html",
               "articles/ftp-s3-client-with-ssh.html",
@@ -393,13 +414,18 @@ def build_llms():
     strip = text(find(wrap, lambda n: "hero-status" in n.attrs.get("class", "").split())).removeprefix(release.plate() + " ")
     candidate = release.plate().startswith("RC")
     out = ["# MyXterm", "", "> " + lede, "",
-           f"Status (as of {updated(t.root)}): {'release candidate' if candidate else 'stable release'} · {strip} "
+           f"Status (as of {updated(t.root)}): {'release candidate' if candidate else 'stable release'} "
+           f"{release.RELEASE.removeprefix('v')}, {release_day()}. {strip} "
            "Developer: Pavel Stegnii. "
            "Source code: https://github.com/adramelech/MyXterm. MyXterm is an independent project and is not "
            "affiliated with Mobatek or MobaXterm.", "",
            f"The full text of the main pages, as one Markdown file: {BASE}llms-full.txt", "",
            language_line(), ""]
-    out[4:4] = facts()
+    proof = find(wrap, lambda n: n.tag == "p" and find(n, lambda a: a.attrs.get("href") == "/alternatives#proof"))
+    if proof is None:
+        raise SystemExit("llms: index.html has no paragraph with a link to /alternatives#proof")
+    out[6:6] = facts() + [text(proof), ""]  # after the status line
+    out += questions()
     out += free_facts()
     for section, pages in INDEX:
         out.append(f"## {section}")
@@ -464,12 +490,13 @@ def facts():
     lacks = "; ".join(text(li).rstrip(".") for li in missing.children if isinstance(li, Node))
     out = ["## Facts", "",
            "- What it is: a free, open-source SSH client and connection manager, one native desktop program written in Rust",
-           f"- Version: {release.RELEASE.removeprefix('v')}. Release notes: {BASE}docs/changelog",
+           f"- Version: {release.RELEASE.removeprefix('v')}, {'release candidate' if release.plate().startswith('RC') else 'stable release'} "
+           f"of {release_day()}. Release notes: {BASE}docs/changelog",
            "- Price: free, one edition, no license keys, no account, no telemetry. License: Apache-2.0"]
     out += [f"- {head}: {cell}" for head, cell in rows]
     out += ["- Passwords: only in the macOS Keychain, Windows Credential Manager or the Linux Secret Service",
             "- Off until switched on: sync through a folder, RDP sound and shared folders, automatic reconnect",
-            "- Experimental and off by default: MyXterm's own X server for Windows (not in the Microsoft Store version)",
+            "- Experimental and off by default: MyXterm's own X server for Windows",
             f"- Not in this version: {lacks}",
             "- Signing: macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet. "
             "No outside security audit has been done",
@@ -480,6 +507,30 @@ def facts():
             "## Install", ""]
     out += [f"- {where}: " + (cmd if cmd.startswith("https://") else f"`{cmd}`") for where, cmd in INSTALL]
     out += [f"- Files for every system (.dmg, .msi, .zip, .deb, .rpm, AppImage, .tar.gz) with SHA-256 sums: {BASE}download", ""]
+    return out
+
+
+# The questions of faq.html that llms.txt answers itself, by their ids there, in this order.
+QUESTIONS = ["status", "free", "platforms", "mobaxterm", "mac-linux", "rd-gateway", "rdp-monitors",
+             "rdp-others", "background", "ftp-s3", "reconnect", "own-window", "tftp-server", "network-scan", "tailscale", "kubernetes", "tmux", "keep-ssh-session", "server-load", "containers", "x-server", "packet-capture", "team", "proxmox", "one-time-codes", "passwords"]
+
+
+def release_day():
+    d = datetime.date.fromisoformat(release.RELEASE_DATE)
+    return f"{d.day} {d:%B} {d.year}"
+
+
+def questions():
+    """A short question-and-answer part, word for word from faq.html, so both always say the same."""
+    t, wrap = load("faq.html")
+    out = ["## Questions and answers", "", f"All of them: {BASE}faq", ""]
+    for qid in QUESTIONS:
+        section = find(wrap, lambda n: n.tag == "section" and n.attrs.get("aria-labelledby") == qid)
+        if section is None:
+            raise SystemExit(f"llms: faq.html has no question #{qid}")
+        head = find(section, lambda n: n.tag == "h3")
+        answer = " ".join(text(c) for c in section.children if isinstance(c, Node) and c.tag != "h3")
+        out += [f"**{text(head)}** {answer}", ""]
     return out
 
 

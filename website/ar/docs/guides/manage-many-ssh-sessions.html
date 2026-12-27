@@ -35,18 +35,18 @@
   <meta property="og:title" content="كيف تدير مئات جلسات SSH وRDP | MyXterm">
   <meta property="og:description" content="الأسماء والمجلدات ووسوم البيئات وInclude في ssh_config والمضيفات الوسيطة ومفاتيح المضيف والأسرار: تخطيط لمخزون SSH وRDP يظل صالحًا عند 1,000 مضيف.">
   <meta property="og:url" content="https://myxterm.org/ar/docs/guides/manage-many-ssh-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm على Mac: شجرة الجلسات وطرفية SSH ولوحة Files (SFTP) في نافذة واحدة.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="كيف تدير مئات جلسات SSH وRDP | MyXterm">
   <meta name="twitter:description" content="الأسماء والمجلدات ووسوم البيئات وInclude في ssh_config والمضيفات الوسيطة ومفاتيح المضيف والأسرار: تخطيط لمخزون SSH وRDP يظل صالحًا عند 1,000 مضيف.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://myxterm.org/ar/"}, {"@type": "ListItem", "position": 2, "name": "الوثائق", "item": "https://myxterm.org/ar/docs/"}, {"@type": "ListItem", "position": 3, "name": "الأدلة", "item": "https://myxterm.org/ar/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "إدارة مئات جلسات SSH وRDP", "item": "https://myxterm.org/ar/docs/guides/manage-many-ssh-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "كيف تدير مئات جلسات SSH وRDP دون أن تفقد أثرها", "description": "الأسماء والمجلدات ووسوم البيئات وInclude في ssh_config والمضيفات الوسيطة ومفاتيح المضيف والأسرار: تخطيط لمخزون SSH وRDP يظل صالحًا عند 1,000 مضيف.", "datePublished": "2026-12-01", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "كيف تدير مئات جلسات SSH وRDP دون أن تفقد أثرها", "description": "الأسماء والمجلدات ووسوم البيئات وInclude في ssh_config والمضيفات الوسيطة ومفاتيح المضيف والأسرار: تخطيط لمخزون SSH وRDP يظل صالحًا عند 1,000 مضيف.", "datePublished": "2026-12-01", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ar/"}, "mainEntityOfPage": "https://myxterm.org/ar/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "كيف أنظّم مئات اتصالات SSH؟", "acceptedAnswer": {"@type": "Answer", "text": "اختر مخزونًا واحدًا كمصدر للحقيقة، وسمِّ المضيفات حسب الموقع والدور والبيئة والرقم، واستخدم المجلدات للموقع ووسمًا للبيئة، واحفظ المضيفات الوسيطة وبيانات الاعتماد كإعدادات لكل جلسة أو مجلد."}}, {"@type": "Question", "name": "هل أستخدم ~/.ssh/config أم مدير اتصالات رسوميًا؟", "acceptedAnswer": {"@type": "Answer", "text": "استخدم ~/.ssh/config إذا كانت مضيفاتك كلها SSH وكان فريقك يراجع التغييرات كنص. واستخدم مدير اتصالات عندما تتضمن القائمة RDP أو VNC أو الاتصال التسلسلي أو Telnet، أو عندما يحتاج الناس إلى البحث ووسم البيئة والاستيراد. تحتفظ فرق كثيرة بملف الإعداد كأصل وتستورد منه."}}, {"@type": "Question", "name": "كيف أتصل عبر مضيف وسيط؟", "acceptedAnswer": {"@type": "Answer", "text": "استخدم ProxyJump: الأمر ssh -J user@bastion user@target في سطر الأوامر، أو سطر ProxyJump في ~/.ssh/config. عندها يفحص حاسوبك المحمول مفتاحي المضيف كليهما، ولا يحتاج مفتاحك الخاص إلى النسخ إلى البوابة."}}, {"@type": "Question", "name": "ماذا أفعل عندما يقول SSH إن هوية المضيف البعيد قد تغيّرت؟", "acceptedAnswer": {"@type": "Answer", "text": "توقف وتحقق من البصمة الجديدة بطريقة أخرى، مثلًا على وحدة التحكم أو مع الشخص الذي أعاد بناء المضيف. وعندها فقط أزل الإدخال القديم بـ ssh-keygen -R ثم اتصل مجددًا."}}, {"@type": "Question", "name": "أين ينبغي تخزين كلمات مرور SSH؟", "acceptedAnswer": {"@type": "Answer", "text": "ليس في قائمة الجلسات. استخدم المفاتيح مع وكيل حيثما أمكن، واحفظ كلمات المرور في سلسلة مفاتيح نظام التشغيل أو مدير كلمات المرور، وأشِر إليها بالاسم من الجلسات التي تحتاجها."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics مفعّل في هذا المتصفح.", "analytics_off": "لقد انسحبت: Google Analytics متوقف في هذا المتصفح.", "analytics_gpc": "يرسل متصفحك إشارة Global Privacy Control، ولذلك فإن Google Analytics متوقف.", "analytics_opt_out": "إلغاء الاشتراك في التحليلات", "analytics_opt_in": "تفعيل التحليلات مجددًا"}</script>
 </head>
@@ -248,7 +248,7 @@ Host ams1-*
       <p data-i18n="fact">يستحق نمطان الانتباه. أدوات الفرق (<bdi dir="ltr">Royal TS</bdi> و<bdi dir="ltr">Remote Desktop Manager</bdi> و<bdi dir="ltr">Termius</bdi> في خططه المدفوعة) تحل مشكلة “مصدر واحد للحقيقة” بوضع المخزون على خادم أو ملف مشترك؛ أما أدوات المستخدم الواحد فتتركه لك. وتنقسم الأدوات بوضوح في شأن الأسرار: بعضها لا يخزن شيئًا <bdi dir="ltr">(PuTTY)</bdi>، وبعضها يحتفظ بمخزن مشفّر خاص به، وبعضها يوكل المهمة إلى مدير كلمات مرور. أيًا كانت أداتك، تحقق مما إذا كان المخزون المنقول يحمل كلمات مروره معه. عادةً لا ينبغي ذلك. <a href="/ar/alternatives">راجع المقارنة الكاملة</a> للمنصات والأسعار والتراخيص.</p>
 
       <h2 id="myxterm">كيف يتعامل <bdi dir="ltr">MyXterm</bdi> مع هذا</h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مدير اتصالات وطرفية مجاني ومفتوح المصدر <bdi dir="ltr">(Apache-2.0)</bdi> لأنظمة <bdi dir="ltr">macOS</bdi> و<bdi dir="ltr">Linux</bdi> و<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v0.1.5">v0.1.5</data> هو الإصدار المستقر الحالي. إصدارات <bdi dir="ltr">macOS</bdi> موقّعة وموثّقة من <bdi dir="ltr">Apple</bdi>؛ أما إصدارات <bdi dir="ltr">Windows</bdi> و<bdi dir="ltr">Linux</bdi> فغير موقّعة رقميًا بعد.</strong> وما يوجد من الأفكار أعلاه:</p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مدير اتصالات وطرفية مجاني ومفتوح المصدر <bdi dir="ltr">(Apache-2.0)</bdi> لأنظمة <bdi dir="ltr">macOS</bdi> و<bdi dir="ltr">Linux</bdi> و<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v1.0.0">v1.0.0</data> هو الإصدار المستقر الحالي. إصدارات <bdi dir="ltr">macOS</bdi> موقّعة وموثّقة من <bdi dir="ltr">Apple</bdi>؛ أما إصدارات <bdi dir="ltr">Windows</bdi> و<bdi dir="ltr">Linux</bdi> فغير موقّعة رقميًا بعد.</strong> وما يوجد من الأفكار أعلاه:</p>
       <ul data-i18n="fact">
         <li>شجرة جلسات بمجلدات ومفضلة وأيقونات ووسوم بيئة وعمليات بحث محفوظة؛ ويمكن ضبط الترتيب يدويًا. أما افتراضيات المجلدات فليست متاحة بعد.</li>
         <li>استيراد <code>~/.ssh/config</code>، مع تحليله لكل مضيف كما يفعل <bdi dir="ltr">ssh</bdi>؛ والمضيف الذي لا يمكن قراءة مساره بيقين يُترك ويُذكر اسمه، ولا يُستورد أبدًا دون مضيفه الوسيط. والاستيراد من <bdi dir="ltr">MobaXterm</bdi> و<bdi dir="ltr">PuTTY</bdi> و<bdi dir="ltr">SecureCRT</bdi> و<bdi dir="ltr">Xshell</bdi> و<bdi dir="ltr">WindTerm</bdi> و<bdi dir="ltr">mRemoteNG</bdi> و<bdi dir="ltr">Remmina</bdi> و<bdi dir="ltr">Tabby</bdi> و<bdi dir="ltr">electerm</bdi> وغيرها، ومن جداول <bdi dir="ltr">CSV</bdi>.</li>
@@ -271,11 +271,11 @@ Host ams1-*
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-3">
         <h3 id="faq-manage-3">كيف أتصل عبر مضيف وسيط؟</h3>
-        <p>استخدم <bdi dir="ltr">ProxyJump</bdi>: الأمر <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">J user@bastion user@target</bdi> في سطر الأوامر، أو سطر <bdi dir="ltr">ProxyJump</bdi> في <bdi dir="ltr">~/.ssh/config</bdi>. عندها يفحص حاسوبك المحمول مفتاحي المضيف كليهما، ولا يحتاج مفتاحك الخاص إلى النسخ إلى البوابة.</p>
+        <p>استخدم <bdi dir="ltr">ProxyJump</bdi>: الأمر <bdi dir="ltr">ssh -J user@bastion user@target</bdi> في سطر الأوامر، أو سطر <bdi dir="ltr">ProxyJump</bdi> في <bdi dir="ltr">~/.ssh/config</bdi>. عندها يفحص حاسوبك المحمول مفتاحي المضيف كليهما، ولا يحتاج مفتاحك الخاص إلى النسخ إلى البوابة.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-4">
         <h3 id="faq-manage-4">ماذا أفعل عندما يقول <bdi dir="ltr">SSH</bdi> إن هوية المضيف البعيد قد تغيّرت؟</h3>
-        <p>توقف وتحقق من البصمة الجديدة بطريقة أخرى، مثلًا على وحدة التحكم أو مع الشخص الذي أعاد بناء المضيف. وعندها فقط أزل الإدخال القديم بـ <bdi dir="ltr">ssh-keygen</bdi> -<bdi dir="ltr">R</bdi> ثم اتصل مجددًا.</p>
+        <p>توقف وتحقق من البصمة الجديدة بطريقة أخرى، مثلًا على وحدة التحكم أو مع الشخص الذي أعاد بناء المضيف. وعندها فقط أزل الإدخال القديم بـ <bdi dir="ltr">ssh-keygen -R</bdi> ثم اتصل مجددًا.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-manage-5">
         <h3 id="faq-manage-5">أين ينبغي تخزين كلمات مرور <bdi dir="ltr">SSH</bdi>؟</h3>
@@ -302,7 +302,7 @@ Host ams1-*
         <li id="s-electerm">مستودع <bdi dir="ltr">electerm</bdi> و<bdi dir="ltr">README</bdi>، قُرئا في 1 ديسمبر 2026: <a href="https://github.com/electerm/electerm"><bdi dir="ltr">github.com/electerm/electerm</bdi></a></li>
         <li id="s-remmina">مستودع <bdi dir="ltr">Remmina</bdi> و<bdi dir="ltr">README</bdi>، قُرئا في 1 ديسمبر 2026: <a href="https://gitlab.com/Remmina/Remmina"><bdi dir="ltr">gitlab.com/Remmina/Remmina</bdi></a></li>
       </ol>
-      <p class="updated">آخر تحديث <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated">آخر تحديث <time datetime="2026-12-27">27/12/2026</time></p>
       </article>
     </div>
   </main>
@@ -352,7 +352,7 @@ Host ams1-*
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> مشروع مستقل وليس تابعًا لـ <bdi dir="ltr">Mobatek</bdi> أو <bdi dir="ltr">MobaXterm. MobaXterm</bdi> علامة تجارية لشركة <bdi dir="ltr">Mobatek</bdi>. يستخدم هذا الموقع <bdi dir="ltr">Google Analytics</bdi>، الذي يضع ملفات تعريف الارتباط، لإحصاء الزيارات (<a href="/ar/privacy#analytics">الخصوصية وكيفية الانسحاب</a>)؛ كما تطلب صفحتا التنزيل والإصدارات قائمة الإصدارات من واجهة <bdi dir="ltr">GitHub API</bdi> العامة.</p>
       <p><bdi dir="ltr">PuTTY</bdi> و<bdi dir="ltr">Termius</bdi> و<bdi dir="ltr">Tabby</bdi> و<bdi dir="ltr">SecureCRT</bdi> و<bdi dir="ltr">Xshell</bdi> و<bdi dir="ltr">Royal TS</bdi> و<bdi dir="ltr">Remote Desktop Manager</bdi> و<bdi dir="ltr">mRemoteNG</bdi> و<bdi dir="ltr">Remmina</bdi> و<bdi dir="ltr">WindTerm</bdi> و<bdi dir="ltr">electerm</bdi> و<bdi dir="ltr">Windows Terminal</bdi> علامات تجارية لأصحابها؛ <bdi dir="ltr">MyXterm</bdi> غير تابع لأي منها ولا معتمد منها ولا برعايتها. تُذكر أسماؤها فقط لوصف التوافق والاختلافات.</p>
       <p><bdi dir="ltr">Apple</bdi> و<bdi dir="ltr">macOS</bdi> علامتان تجاريتان لشركة <bdi dir="ltr">Apple Inc</bdi>. و<bdi dir="ltr">Windows</bdi> علامة تجارية لشركة <bdi dir="ltr">Microsoft Corporation</bdi>. و<bdi dir="ltr">Linux</bdi> علامة تجارية مسجلة لـ <bdi dir="ltr">Linus Torvalds</bdi>. أيقونتا <bdi dir="ltr">Apple</bdi> و<bdi dir="ltr">Linux</bdi> من <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>؛ أما أيقونة <bdi dir="ltr">Windows</bdi> فهي نافذة عامة رُسمت لهذا الموقع.</p>
-      <p class="updated footer-updated">آخر تحديث <time datetime="2026-12-26">26/12/2026</time></p>
+      <p class="updated footer-updated">آخر تحديث <time datetime="2026-12-27">27/12/2026</time></p>
     </div>
   </footer>
 </body>

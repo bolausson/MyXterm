@@ -33,14 +33,14 @@
   <meta property="og:title" content="MyXterm features: SSH, SFTP, RDP, VNC, tunnels and serial">
   <meta property="og:description" content="What MyXterm 1.0 does, by task: SSH with jump hosts, SFTP, FTP and S3 files, RDP and VNC tabs, tunnels, serial consoles, host monitor, snippets. All free.">
   <meta property="og:url" content="https://myxterm.org/features">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm features: SSH, SFTP, RDP, VNC, tunnels and serial">
   <meta name="twitter:description" content="What MyXterm 1.0 does, by task: SSH with jump hosts, SFTP, FTP and S3 files, RDP and VNC tabs, tunnels, serial consoles, host monitor, snippets. All free.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Features", "item": "https://myxterm.org/features"}]}, {"@type": "WebPage", "name": "What MyXterm can do", "url": "https://myxterm.org/features", "about": {"@id": "https://myxterm.org/#app"}}]}</script>
@@ -74,7 +74,7 @@
       <h1>What MyXterm can do</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 is one free, open-source program for macOS, Windows and Linux. It is stable and complete for daily work. It opens SSH, Telnet, mosh and serial terminals, SFTP, FTP and S3 files, and RDP and VNC desktops, each in a tab. It also has tunnels, containers, tmux, a host monitor, snippets, one-time codes and an MCP server for AI agents. There is one edition, with everything in it, and no account.</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span><a href="/docs/changelog#v1.0.0-limitations">Known limitations</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release, published on 27 December 2026. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></span> <span><a href="/docs/changelog#v1.0.0-limitations">Known limitations</a></span></p>
 
       <h2 id="glance">At a glance</h2>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="MyXterm at a glance" tabindex="0">
@@ -82,7 +82,11 @@
           <tbody>
             <tr><th scope="row">Terminals</th><td>SSH, Telnet, mosh, serial, local shells, WSL</td></tr>
             <tr><th scope="row">Files</th><td>SFTP, SCP, FTP, FTPS, S3, ZMODEM</td></tr>
-            <tr><th scope="row">Desktops</th><td>RDP and VNC in a tab, X11 forwarding</td></tr>
+            <tr><th scope="row">Desktops</th><td>RDP in a tab, also through a Remote Desktop Gateway and on several monitors (macOS and Windows), VNC in a tab, X11 forwarding</td></tr>
+            <tr><th scope="row">Servers</th><td>Host monitor for Linux, docker and podman containers, tmux sessions, tunnels, one command on many hosts</td></tr>
+            <tr><th scope="row">File server</th><td>One folder for network devices, over TFTP or HTTP</td></tr>
+            <tr><th scope="row">Kubernetes</th><td>Shells and logs of pods, through kubectl on an SSH host or on your computer</td></tr>
+            <tr><th scope="row">Proxmox</th><td>Virtual machines and containers of a server: state, start, shut down, open a session</td></tr>
             <tr><th scope="row">Imports from</th><td>MobaXterm, PuTTY, KiTTY, SuperPuTTY, SecureCRT, Xshell, WindTerm, mRemoteNG, Remmina, Tabby, electerm, Remote Desktop Connection Manager, .rdp files, CSV tables, <code>~/.ssh/config</code></td></tr>
             <tr><th scope="row">Systems</th><td>macOS (Apple silicon and Intel), Windows 10 and 11 (x64), Linux (x64 and 64-bit ARM)</td></tr>
           </tbody>
@@ -125,7 +129,7 @@
         <dt>Reconnect</dt><dd>R reconnects in the same pane and keeps the output above. Automatic reconnect is off by default, needs the built-in SSH engine and never touches PROD sessions. “Reconnect all dropped tabs” helps after a VPN change.</dd>
         <dt>Old devices</dt><dd>SHA-1 key exchange, ssh-rsa host keys and CBC ciphers can be allowed for one session, one class at a time. For current servers the built-in engine offers post-quantum key exchange first.</dd>
         <dt>X11 programs</dt><dd>X11 forwarding shows graphical programs of a server as windows here. You need an X server: XQuartz on a Mac, your desktop's own on Linux, VcXsrv or X410 on Windows.</dd>
-        <dt>X server for Windows <span class="plate plate-warn">experimental</span> <span class="plate plate-muted">off by default</span></dt><dd>MyXterm's own X server, so VcXsrv is not needed. Switch it on per session under Advanced, X11 forwarding, and only for servers you trust: a program there can then see your screen. It is in the .zip and the .msi, not in the Microsoft Store version, and needs the built-in SSH engine.</dd>
+        <dt>X server for Windows <span class="plate plate-warn">experimental</span> <span class="plate plate-muted">off by default</span></dt><dd>MyXterm's own X server, so VcXsrv is not needed. Switch it on per session under Advanced, X11 forwarding, and only for servers you trust: a program there can then see your screen. It needs the built-in SSH engine.</dd>
         <dt>Keys and known hosts</dt><dd>Tools, SSH keys and known hosts: make Ed25519, ECDSA or RSA keys, see what the agent holds, put a public key on a server and remove old host keys.</dd>
       </dl>
 
@@ -148,8 +152,11 @@
 
       <h2 id="desktop">Open a remote desktop</h2>
       <p data-i18n="fact">RDP and VNC sessions open in a MyXterm tab beside your terminals. If you prefer the program of your system, choose it under Settings, Remote desktop, or per session.</p>
+      <p data-i18n="fact">A Remote Desktop Gateway and one desktop on several monitors: MyXterm is the only free, open-source program we found that does both itself, in its own windows, on macOS and on Windows, beside SSH, SFTP and VNC. Checked on 26 December 2026, <a href="/articles/rd-gateway-client-mac-windows-linux#compare">table and sources</a>.</p>
       <dl data-i18n="fact" class="facts tour">
         <dt>RDP in a tab</dt><dd>Network Level Authentication, a certificate check, and copy and paste of text and files. The picture is sharp on scaled displays and follows the size of the tab.</dd>
+        <dt>Remote Desktop Gateway</dt><dd>Reach a desktop in your company network through its gateway, on port 443 and without a VPN. Tick “Through a Remote Desktop Gateway” in the session; the gateway gets the same sign-in as the computer or its own. The strip shows gateway › computer and what the gateway forbids. <a href="/articles/rd-gateway-client-mac-windows-linux">How to set it up</a></dd>
+        <dt>Several monitors</dt><dd>“Use monitors” above the desktop fills every monitor of your Mac or Windows PC. The remote Windows sees real monitors, each with its own scale. Closing one of the windows never disconnects. <a href="/articles/rdp-multiple-monitors-mac-windows">How to use it</a></dd>
         <dt>Sound <span class="plate plate-muted">off by default</span></dt><dd>Switch it on per session. The tab then shows Sound on and Mute. Your microphone is never offered.</dd>
         <dt>Shared folders <span class="plate plate-muted">off by default</span></dt><dd>Choose folders of this computer that the remote desktop shows as drives. Each is read-only until you allow changes.</dd>
         <dt>Windows key <span class="plate plate-muted">Windows only</span></dt><dd>The Windows key, Win+R and Win+E go to the remote desktop while it has the keyboard. Win+L still locks your own computer.</dd>
@@ -158,7 +165,8 @@
         <dt>Through an SSH session</dt><dd>An RDP or VNC session can go through one of your saved SSH sessions, so the desktop needs no open port of its own. VNC stays in the tab; RDP then opens in the program of your system.</dd>
         <dt>A device's web page <span class="plate plate-muted">macOS only</span></dt><dd>A web session keeps the page of a switch, a firewall or an iLO in the session list and opens it in a tab.</dd>
       </dl>
-      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows.png"><img src="/assets/remote/rdp-windows.png" width="1434" height="952" loading="lazy" decoding="async" alt="A Windows 11 desktop over Remote Desktop in a MyXterm tab on a Mac."></a><figcaption>Remote Desktop to a Windows 11 lab machine, in a tab on a Mac. <span class="view-hint">View full window</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows-1-0.png"><img src="/assets/remote/rdp-windows-1-0.png" width="1434" height="952" loading="lazy" decoding="async" alt="A Windows 11 desktop over Remote Desktop in a MyXterm tab on a Mac."></a><figcaption>Remote Desktop to a Windows 11 lab machine, in a tab on a Mac. <span class="view-hint">View full window</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-two-monitors-1-0.png"><picture><source type="image/webp" srcset="/assets/remote/rdp-two-monitors-1-0.webp"><img src="/assets/remote/rdp-two-monitors-1-0.png" width="2560" height="800" loading="lazy" decoding="async" alt="One Windows Server 2022 desktop on two monitors: Notepad on the left one, File Explorer on the right one, each under a MyXterm strip that names the gateway and the computer."></picture></a><figcaption>Windows Server 2022 through a gateway, on two monitors of a Windows 11 PC. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="sessions">Keep your sessions in order and bring them along</h2>
       <p data-i18n="fact">The session list is on the left; the Hosts page shows the same sessions as cards or as a list.</p>
@@ -172,6 +180,9 @@
         <dt>Workspaces</dt><dd>Save the open tabs under a name and open them again later. One workspace can open at the start.</dd>
         <dt>Command line and shortcuts</dt><dd><code>myxterm --session</code>, <code>--workspace</code> and <code>--folder</code> open things from a script. “Desktop shortcut…” makes a file on your desktop that opens one session.</dd>
         <dt>External tools</dt><dd>Start your own programs, such as Wireshark or WinSCP, with the host, port and user of a session filled in.</dd>
+        <dt>Tailscale devices</dt><dd>“Tailscale devices…” in the search box lists the devices of your Tailscale network, their system and address, and which are online. Connect by SSH or save one as a session. MyXterm asks the Tailscale program on your computer; it needs no key and changes nothing. <a href="/articles/tailscale-devices-ssh-client">Step by step</a>.</dd>
+        <dt>Proxmox virtual machines</dt><dd>“Proxmox virtual machines…” in the search box lists the machines and containers of a Proxmox VE server with state and address. Open a session to one, start it, shut it down or stop it, each after a question. MyXterm uses an API token and keeps its secret in your keychain. <a href="/articles/proxmox-client-mac-windows-linux">Step by step</a>.</dd>
+        <dt>Console of a Proxmox machine</dt><dd>“Console” in the list of machines shows the screen of a running virtual machine in a tab, also when it has no network. The token needs the right <code>VM.Console</code>. Containers have no such button: use SSH.</dd>
         <dt>Serial and Telnet</dt><dd>Serial consoles with line settings, BREAK, DTR and RTS, and presets for Cisco, Juniper, Arista and FortiGate; a slow paste for devices that lose text. Telnet tabs are marked as unencrypted and can go through an SSH server. Serial was not tested with a real USB adapter.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-hosts-dark.png" aria-label="View full window: The Hosts page of MyXterm: saved sessions as cards, each with its user, address and environment."><picture><source type="image/webp" srcset="/assets/shots1120/v1-hosts-dark.webp"><img src="/assets/shots1120/v1-hosts-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="The Hosts page of MyXterm: saved sessions as cards, each with its user, address and environment."></picture></a><figcaption>The Hosts page. <span class="view-hint">View full window</span></figcaption></figure>
@@ -181,10 +192,13 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Host monitor <span class="plate plate-muted">built-in SSH engine</span></dt><dd>CPU, load, memory, network, uptime, disks and the busiest processes of a Linux host, in the panel under the session list. It starts by itself; each session has a switch for it.</dd>
         <dt>Server load in the status bar</dt><dd>CPU, memory, the fullest disk and network of the host in front, at the bottom of the window as soon as you are signed in. A click opens the panel. It can be switched off, for one session or for all.</dd>
-        <dt>Containers</dt><dd>“Containers of this host…” in the search box lists the docker and podman containers of the host. Open a shell or the logs in a tab, start, stop or restart one. Kubernetes is not supported yet.</dd>
+        <dt>Containers</dt><dd>“Containers of this host…” in the search box lists the docker and podman containers of the host. Open a shell or the logs in a tab, start, stop or restart one.</dd>
+        <dt>Kubernetes pods <span class="plate plate-muted">built-in SSH engine</span></dt><dd>“Kubernetes pods…” lists the pods of a cluster through the kubectl of the host, so you need none on your computer; your own kubectl works too. Open a shell or the log of a container in a tab, restart or delete a pod. In a cluster marked PROD you type the name of the pod before it is deleted. <a href="/articles/kubernetes-pod-shell-without-kubectl">Step by step</a>.</dd>
         <dt>tmux sessions <span class="plate plate-muted">built-in SSH engine</span></dt><dd>“tmux sessions of this host…” lists them and opens one in a tab. After a dropped connection the tab can open the same session again.</dd>
+        <dt>tmux windows as tabs <span class="plate plate-muted">built-in SSH engine</span></dt><dd>The same list opens every window of a tmux session in a tab of its own, with its panes as a split. You scroll, search and copy as in any tab, without the prefix key. New windows, splits and names go both ways. Closing a tab ends nothing on the host, and Reconnect brings all of them back. The host needs tmux 3.2 or later. <a href="/articles/tmux-windows-as-tabs">Step by step</a>.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-monitor-dark.png" aria-label="View full window: The monitor of MyXterm beside a terminal: processor, load, memory, network and disks of a Linux host."><picture><source type="image/webp" srcset="/assets/shots1120/v1-monitor-dark.webp"><img src="/assets/shots1120/v1-monitor-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="The monitor of MyXterm beside a terminal: processor, load, memory, network and disks of a Linux host."></picture></a><figcaption>The monitor of a Linux host. <span class="view-hint">View full window</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-tmux-tabs-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-tmux-tabs-dark.webp"><img src="/assets/shots1120/v1-tmux-tabs-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="The windows of one tmux session in MyXterm tabs, the panes of the front one as a split."></picture></a><figcaption>tmux windows as tabs. Demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="network">Tunnels and network tools</h2>
       <p data-i18n="fact">Under Tools.</p>
@@ -192,8 +206,12 @@
         <dt>Tunnels</dt><dd>Local, remote and SOCKS forwards on a page of their own, with a sign-in card for passwords and codes. They listen on this computer only unless you allow the network.</dd>
         <dt>Forwards of a session</dt><dd>A saved SSH session can carry its own forwards. The tab's menu lists them and can stop, start and copy each one.</dd>
         <dt>Which program holds a port</dt><dd>Network tools, Local ports lists the listening ports of this computer and the program behind each.</dd>
+        <dt>File server <span class="plate plate-muted">off by default</span></dt><dd>Network tools, File server offers one folder to switches, routers and other devices, over TFTP or HTTP. Devices can send files too, if you allow it. It ends by itself after an hour or a time you choose. <a href="/articles/tftp-server-router-switch-firmware">How to load firmware with it</a>.</dd>
+        <dt>Network scan</dt><dd>Which addresses of your network answer, on which ports, with name and hardware address. Click a port to open SSH, Telnet, RDP, VNC or a web page, or save the list as CSV. It asks before it scans more than 256 addresses or a network that isn't yours. <a href="/articles/find-devices-open-ports-network">Step by step</a>.</dd>
+        <dt>Packet capture <span class="plate plate-muted">built-in SSH engine</span></dt><dd>Records the traffic of a network card with the tcpdump or dumpcap that is already there, on this computer or on a host over its SSH tab. It always ends at a time and a size you choose, and the file opens in Wireshark. <a href="/articles/packet-capture-remote-server-wireshark">Step by step</a>.</dd>
         <dt>Ping, traceroute, DNS, port check, Wake-on-LAN</dt><dd>The everyday checks, in a tab, without leaving the program.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-packet-capture-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-packet-capture-dark.webp"><img src="/assets/shots1120/v1-packet-capture-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="The packet capture of MyXterm before the start: host, network card, filter, and the time or size at which it ends."></picture></a><figcaption>A packet capture. Demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="many">Work on many hosts at once</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -233,8 +251,10 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Backups</dt><dd>MyXterm keeps the 20 newest copies of your sessions and settings and one a day for 30 more days. Restore one under Settings, Backups. Deleted sessions can be brought back there for 30 days.</dd>
         <dt>Sync through a folder <span class="plate plate-muted">off by default</span></dt><dd>Keep sessions, folders, labels and snippets the same on your computers through a folder you choose, such as iCloud Drive, OneDrive, Dropbox, Syncthing or a network share. The files are encrypted, and there is no account and no server of ours. It was tried with ordinary folders, not yet with the real cloud programs.</dd>
+        <dt>Team folders <span class="plate plate-muted">off by default</span></dt><dd>Settings, Teams: share sessions through a folder the team already has. There is no account and no server. Passwords, keys and commands are never shared, and a new or moved session asks before its first connection. <a href="/articles/team-folders-shared-ssh-sessions">Step by step</a>.</dd>
         <dt>Export</dt><dd>One file with everything, or a CSV table of your sessions. Neither is encrypted.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-team-folders-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-team-folders-dark.webp"><img src="/assets/shots1120/v1-team-folders-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Settings, Teams in MyXterm: a team folder and the sessions that come from it."></picture></a><figcaption>A team folder. Demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="agents">Let an AI agent run a command</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -245,6 +265,7 @@
       <ul data-i18n="fact">
         <li><strong>Only on macOS:</strong> web pages of devices in a tab, and dragging files out of the Files panel to Finder.</li>
         <li><strong>Only on Windows:</strong> the experimental X server, the Windows key in a remote desktop, and administrator shells.</li>
+        <li><strong>Only on macOS and Windows:</strong> one remote desktop on several monitors. On Linux it stays in its tab.</li>
         <li><strong>Only on macOS and Linux:</strong> the MCP server for AI agents, and ZMODEM in local tabs.</li>
         <li><strong>SSH:</strong> Windows starts with the built-in engine, macOS and Linux with the OpenSSH of the system. You can change it per session.</li>
         <li><strong>Keys:</strong> <kbd>&#8984;</kbd> on a Mac is mostly <kbd>Ctrl+Shift</kbd> on Windows and Linux.</li>
@@ -254,8 +275,6 @@
       <h2 id="not-yet">What isn't there yet</h2>
       <p data-i18n="fact">These are not in the program today. The order says nothing about dates.</p>
       <ul data-i18n="fact" id="missing">
-        <li data-status-of="PROTO-105=planned">Several monitors for one RDP session</li>
-        <li data-status-of="PROTO-106=planned">Remote Desktop Gateway</li>
         <li data-status-of="PROTO-103=planned">Microsoft Entra sign-in and Azure Virtual Desktop</li>
         <li data-status-of="PROTO-004=in_progress">VNC clipboard and file transfer</li>
         <li data-status-of="VAULT-102=partial">Passwords from 1Password, Bitwarden or KeePassXC at sign-in (you can set them up and test them, no more)</li>
@@ -266,8 +285,7 @@
         <li data-status-of="EDIT-001=planned">A text editor inside the program</li>
         <li data-status-of="REC-001=planned">Session recording and replay</li>
         <li data-status-of="APP-110=planned">A lock for the program after some idle time</li>
-        <li data-status-of="TEAM-001=planned">Shared sessions for a team</li>
-        <li data-status-of="SRV-001=planned">TFTP and other built-in servers</li>
+        <li data-status-of="SRV-001=partial">Built-in FTP and NFS servers</li>
         <li data-status-of="MOB-001=planned">Apps for iOS and Android</li>
       </ul>
       <p data-i18n="fact">Many functions that are there do not do everything we plan for them. <a href="/docs/features">Feature status by ID</a> has the state of each one.</p>
@@ -291,7 +309,7 @@
       </ul>
       </div>
       </div>
-      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p data-i18n="fact" class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -339,7 +357,7 @@
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>MobaXterm and the other products named here are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

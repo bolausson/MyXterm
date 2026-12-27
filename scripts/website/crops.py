@@ -73,11 +73,11 @@ OWNER = {
 # Addresses that were published with a real login or a private address in the picture. Other sites link to them, so
 # they stay, with the picture of the invented hosts that shows the same thing.
 KEPT_ADDRESSES = {
-    'website/assets/shots1120/files-dark.png': 'v1-workstation-dark',
+    'website/assets/shots1120/files-dark-1-0.png': 'v1-workstation-dark',
     'website/assets/shots1120/commander-dark.png': 'v1-compare-dark',
-    'website/assets/shots1120/prod-strip-dark.png': 'v1-split-prod-dark',
-    'website/assets/remote/ssh-files.png': 'v1-workstation-dark',
-    'website/assets/remote/ssh-commander.png': 'v1-compare-dark',
+    'website/assets/shots1120/prod-strip-dark-1-0.png': 'v1-split-prod-dark',
+    'website/assets/remote/ssh-files-1-0.png': 'v1-workstation-dark',
+    'website/assets/remote/ssh-commander-1-0.png': 'v1-compare-dark',
     'docs/screenshots/files-dark.png': 'v1-workstation-dark',
     'docs/screenshots/commander-dark.png': 'v1-compare-dark',
     'docs/screenshots/prod-strip-dark.png': 'v1-split-prod-dark',
@@ -96,7 +96,7 @@ EXTRA = {
 
 # Open Graph card (the share image of every page): 588 rows of the workstation capture from the tab bar down at native scale, with a
 # plain margin up to 1200 x 630.
-OG = ('v1-workstation-dark', (0, 36, 1120, 588), 'website/assets/og-card.png')
+OG = ('v1-workstation-dark', (0, 36, 1120, 588), 'website/assets/og-card-1-0.png')
 
 # Detail crops of the macOS captures in shots1120: name: source, rectangle (left, top, width, height).
 CROPS = {

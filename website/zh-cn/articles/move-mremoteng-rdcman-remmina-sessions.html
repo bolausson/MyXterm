@@ -35,19 +35,19 @@
   <meta property="og:title" content="把 mRemoteNG 或 RDCMan 会话迁到 Mac、Linux | MyXterm">
   <meta property="og:description" content="把 mRemoteNG、RDCMan、Remmina 或 Tabby 的连接迁移到 Mac 或 Linux：各文件在哪、哪些会迁移、密码为何留下。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/articles/move-mremoteng-rdcman-remmina-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="把 mRemoteNG 或 RDCMan 会话迁到 Mac、Linux | MyXterm">
   <meta name="twitter:description" content="把 mRemoteNG、RDCMan、Remmina 或 Tabby 的连接迁移到 Mac 或 Linux：各文件在哪、哪些会迁移、密码为何留下。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm 文章" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://myxterm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://myxterm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "迁移 mRemoteNG、RDCMan、Remmina 或 Tabby 会话", "item": "https://myxterm.org/zh-cn/articles/move-mremoteng-rdcman-remmina-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把 mRemoteNG、RDCMan、Remmina 或 Tabby 的会话迁移到 Mac 或 Linux", "description": "把 mRemoteNG、RDCMan、Remmina 或 Tabby 的连接迁移到 Mac 或 Linux：各文件在哪、哪些会迁移、密码为何留下。", "datePublished": "2026-12-26", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/move-mremoteng-rdcman-remmina-sessions", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "把 mRemoteNG、RDCMan、Remmina 或 Tabby 的会话迁移到 Mac 或 Linux", "description": "把 mRemoteNG、RDCMan、Remmina 或 Tabby 的连接迁移到 Mac 或 Linux：各文件在哪、哪些会迁移、密码为何留下。", "datePublished": "2026-12-26", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/move-mremoteng-rdcman-remmina-sessions", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "有适用于 Mac 或 Linux 的 mRemoteNG 吗？", "acceptedAnswer": {"@type": "Answer", "text": "没有。该项目只发布 Windows 版。你可以把它的连接导出为 XML，导入到在你系统上运行的客户端中，或把其中的 SSH 连接转换为 ~/.ssh/config。"}}, {"@type": "Question", "name": "能在 Mac 上打开 .rdg 文件吗？", "acceptedAnswer": {"@type": "Answer", "text": "不能用 Remote Desktop Connection Manager，它是 Windows 程序。.rdg 文件是 XML，所以可以在文本编辑器中查看服务器名称，MyXterm 也能导入它的组和服务器。"}}, {"@type": "Question", "name": "已保存的密码能带走吗？", "acceptedAnswer": {"@type": "Answer", "text": "从这四个程序无法带到 MyXterm。导入器只对密码计数。RDCMan 密码与你的 Windows 账户或证书绑定，在另一台计算机上本来也打不开。"}}, {"@type": "Question", "name": "导入会改动我的旧程序吗？", "acceptedAnswer": {"@type": "Answer", "text": "不会。MyXterm 只读取你选择的文件。mRemoteNG、RDCMan、Remmina 和 Tabby 照常使用它。"}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "此浏览器中已开启 Google Analytics。", "analytics_off": "你已选择退出：此浏览器中的 Google Analytics 已关闭。", "analytics_gpc": "你的浏览器发送了 Global Privacy Control，因此 Google Analytics 已关闭。", "analytics_opt_out": "退出分析统计", "analytics_opt_in": "重新开启分析统计"}</script>
 </head>
@@ -140,9 +140,9 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
         <table>
           <thead><tr><th scope="col">来源</th><th scope="col">迁移过来</th><th scope="col">留在原处</th></tr></thead>
           <tbody>
-            <tr><th scope="row">mRemoteNG</th><td data-label="迁移过来">文件夹和继承的设置；SSH、Telnet、RDP、VNC、HTTP 和 HTTPS；主机、端口、用户、描述</td><td data-label="留在原处">Rlogin 和 RAW、SSH 隧道、RD Gateway、外部工具</td></tr>
-            <tr><th scope="row">RDCMan</th><td data-label="迁移过来">组作为文件夹；名称、计算机、端口、用户和域（包括由组设置的值）；注释</td><td data-label="留在原处">RD Gateway、启动程序、共享驱动器、Hyper-V 控制台、智能组</td></tr>
-            <tr><th scope="row">Remmina</th><td data-label="迁移过来">组；SSH、SFTP（作为 SSH）、RDP、VNC；服务器、端口、用户、域、密钥路径</td><td data-label="留在原处">SSH 隧道、网关、共享文件夹、命令</td></tr>
+            <tr><th scope="row">mRemoteNG</th><td data-label="迁移过来">文件夹和继承的设置；SSH、Telnet、RDP、VNC、HTTP 和 HTTPS；主机、端口、用户、描述；RDP 条目的 RD Gateway</td><td data-label="留在原处">Rlogin 和 RAW、SSH 隧道、外部工具</td></tr>
+            <tr><th scope="row">RDCMan</th><td data-label="迁移过来">组作为文件夹；名称、计算机、端口、用户和域（包括由组设置的值）；注释；RD Gateway</td><td data-label="留在原处">启动程序、共享驱动器、Hyper-V 控制台、智能组</td></tr>
+            <tr><th scope="row">Remmina</th><td data-label="迁移过来">组；SSH、SFTP（作为 SSH）、RDP、VNC；服务器、端口、用户、域、密钥路径；RDP 条目的 RD Gateway</td><td data-label="留在原处">SSH 隧道、共享文件夹、命令</td></tr>
             <tr><th scope="row">Tabby</th><td data-label="迁移过来">SSH 和 Telnet 配置文件、组、跳板机、密钥文件、代理和 X11 转发</td><td data-label="留在原处">串口和本地配置文件、代理服务器、端口转发；加密的配置文件</td></tr>
           </tbody>
         </table>
@@ -152,7 +152,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
 
       <h2 id="other">什么时候别的工具更合适</h2>
       <ul>
-      <li><strong>主要是经网关的 RDP：</strong>MyXterm 的 RDP 标签页不支持 RD Gateway。Mac 上的 Microsoft Windows App 支持 <a class="src" href="#s-winapp">[4]</a>，Linux 上的 Remmina 是成熟的 RDP 和 VNC 客户端。</li>
+      <li><strong>要求 Microsoft Entra ID 或智能卡的网关：</strong>MyXterm 只能用用户名和密码登录<a href="/zh-cn/articles/rd-gateway-client-mac-windows-linux">远程桌面网关</a>。Microsoft 的 Windows App 在 Mac 上也能通过网关连接 <a class="src" href="#s-winapp">[4]</a>。</li>
       <li><strong>继续用 Windows：</strong>保留 mRemoteNG 或 RDCMan。Microsoft 于2026年11月5日发布了 RDCMan 3.23 <a class="src" href="#s-rdc">[2]</a>。</li>
       <li><strong>只用 SSH、在你喜欢的终端里：</strong>上面的配置文件就够了。</li>
       </ul>
@@ -186,7 +186,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
         <li id="s-winapp">Apple App Store，Windows App（它通过远程桌面网关连接）：<a href="https://apps.apple.com/us/app/windows-app/id1295203466">apps.apple.com</a></li>
         <li id="s-mx">MyXterm 用户指南，导入会话（文件位置和可导入内容）：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/IMPORT.md">docs/user/IMPORT.md</a></li>
       </ol>
-      <p class="updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -236,7 +236,7 @@ walk(ET.parse(sys.argv[1]).getroot(), {})</code></pre>
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>PuTTY、KiTTY、Termius、SecureCRT、Xshell、Royal TS、Royal TSX、Remote Desktop Manager、Tabby、mRemoteNG、Remmina、WindTerm、electerm、Ásbrú Connection Manager、1Password、Bitwarden 和 KeePassXC 是其各自所有者的商标；MyXterm 与它们均无关联，也未获得其认可或赞助。文中提及它们，只是为了说明兼容性和差异。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

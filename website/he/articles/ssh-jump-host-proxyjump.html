@@ -35,19 +35,19 @@
   <meta property="og:title" content="SSH jump host ו־ProxyJump: הסבר | MyXterm">
   <meta property="og:description" content="הסבר על SSH jump hosts: ssh -J, ProxyJump ב־~/.ssh/config, scp ו־rsync דרך bastion, שגיאות נפוצות, ולמה כדאי להימנע מהפניית agent.">
   <meta property="og:url" content="https://myxterm.org/he/articles/ssh-jump-host-proxyjump">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm על Mac: עץ ה־sessions, מסוף SSH וחלונית Files (SFTP) בחלון אחד.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSH jump host ו־ProxyJump: הסבר | MyXterm">
   <meta name="twitter:description" content="הסבר על SSH jump hosts: ssh -J, ProxyJump ב־~/.ssh/config, scp ו־rsync דרך bastion, שגיאות נפוצות, ולמה כדאי להימנע מהפניית agent.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="מאמרים על MyXterm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "דף הבית", "item": "https://myxterm.org/he/"}, {"@type": "ListItem", "position": 2, "name": "מאמרים", "item": "https://myxterm.org/he/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH jump hosts", "item": "https://myxterm.org/he/articles/ssh-jump-host-proxyjump"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH jump hosts ו־ProxyJump: -J, ~/.ssh/config והשגיאות שתיתקלו בהן", "description": "הסבר על SSH jump hosts: ssh -J, ProxyJump ב־~/.ssh/config, scp ו־rsync דרך bastion, שגיאות נפוצות, ולמה כדאי להימנע מהפניית agent.", "datePublished": "2026-12-07", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH jump hosts ו־ProxyJump: -J, ~/.ssh/config והשגיאות שתיתקלו בהן", "description": "הסבר על SSH jump hosts: ssh -J, ProxyJump ב־~/.ssh/config, scp ו־rsync דרך bastion, שגיאות נפוצות, ולמה כדאי להימנע מהפניית agent.", "datePublished": "2026-12-07", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/he/"}, "mainEntityOfPage": "https://myxterm.org/he/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "מה ההבדל בין ProxyJump ל־ProxyCommand?", "acceptedAnswer": {"@type": "Answer", "text": "שניהם מעבירים את חיבור ה־SSH שלכם דרך host אחר. ProxyJump, מ־OpenSSH 7.3, מקבל רשימה של jump hosts ועושה את ההפניה עבורכם. ProxyCommand מריץ כל פקודה שתתנו לו, כמו ssh -W %h:%p bastion, ולכן הוא עובד גם עם גרסאות ישנות יותר ועם proxies שאינם SSH."}}, {"@type": "Question", "name": "האם המפתח הפרטי שלי חייב להיות על ה־jump host?", "acceptedAnswer": {"@type": "Answer", "text": "לא. עם ProxyJump המחשב שלכם מתחבר בעצמו ל־jump host וליעד, ולכן המפתח נשאר אצלכם. רק המפתח הציבורי צריך להיות ב־authorized_keys בכל מחשב שאליו אתם מתחברים."}}, {"@type": "Question", "name": "האם ה־jump host יכול לקרוא את ה־session שלי?", "acceptedAnswer": {"@type": "Answer", "text": "לא. ה־session אל היעד מוצפן מהמחשב שלכם עד היעד, וה־jump host רק מעביר את הבתים הלאה. הוא כן רואה שהתחברתם, מתי, ולאיזו כתובת."}}, {"@type": "Question", "name": "איך מעתיקים קבצים דרך jump host?", "acceptedAnswer": {"@type": "Answer", "text": "scp ו־sftp מקבלים -J כמו ssh, ו־rsync יכול להשתמש ב־ssh -J כ־remote shell שלו. עם שורת ProxyJump ב־~/.ssh/config, כל כלי שמריץ ssh משתמש ב־jump host בלי אפשרויות נוספות."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics פעיל בדפדפן הזה.", "analytics_off": "ביטלתם את ההסכמה: Google Analytics כבוי בדפדפן הזה.", "analytics_gpc": "הדפדפן שלכם שולח Global Privacy Control, ולכן Google Analytics כבוי.", "analytics_opt_out": "ביטול הסכמה ל־analytics", "analytics_opt_in": "הפעלת analytics מחדש"}</script>
 </head>
@@ -79,7 +79,7 @@
       <p class="i18n-note" role="note">הממשק של האפליקציה ומעקב ה־issues ב־GitHub הם באנגלית. אנחנו קוראים דיווחים באנגלית.</p>
       <p class="breadcrumbs"><a href="/he/">דף הבית</a> / <a href="/he/articles/">מאמרים</a> / <bdi dir="ltr">SSH jump hosts</bdi></p>
       <article class="doc guide">
-      <h1><bdi dir="ltr">SSH jump hosts</bdi> ו־<bdi dir="ltr">ProxyJump</bdi>: -<bdi dir="ltr">J</bdi>, <bdi dir="ltr">~/.ssh/config</bdi> והשגיאות שתיתקלו בהן</h1>
+      <h1><bdi dir="ltr">SSH jump hosts</bdi> ו־<bdi dir="ltr">ProxyJump: -J</bdi>, <bdi dir="ltr">~/.ssh/config</bdi> והשגיאות שתיתקלו בהן</h1>
       <p class="guide-meta">מאת <bdi dir="ltr">Pavel Stegnii</bdi> · פורסם ב־<time datetime="2026-12-07">07.12.2026</time> · <a href="/he/articles/">כל המאמרים</a></p>
       <div class="tldr">
         <p><strong>תשובה קצרה.</strong> כדי להגיע לשרת שנמצא מאחורי <bdi dir="ltr">bastion</bdi>, השתמשו ב־<code>ssh -J user@bastion user@target</code>, או הוסיפו <code>ProxyJump bastion</code> ל־<code>~/.ssh/config</code>. ה־<bdi dir="ltr">bastion</bdi> רק מעביר הלאה בתים מוצפנים: המחשב שלכם מתחבר לשני המחשבים ובודק את שני ה־<bdi dir="ltr">host keys</bdi>, והמפתח הפרטי שלכם לעולם לא עוזב את המחשב שלכם. אל תשתמשו בהפניית <bdi dir="ltr">agent</bdi> (<code>-A</code>) רק כדי לעבור דרך <bdi dir="ltr">bastion</bdi>.</p>
@@ -87,9 +87,9 @@
 
       <p><bdi dir="ltr">jump host</bdi>, שנקרא גם <bdi dir="ltr">bastion</bdi>, הוא שרת ה־<bdi dir="ltr">SSH</bdi> היחיד שמותר לכם להגיע אליו מחוץ לרשת פרטית. כל השאר נמצא מאחוריו. הדרך הישנה לעבור דרכו הייתה שתי התחברויות: <bdi dir="ltr">SSH</bdi> אל ה־<bdi dir="ltr">bastion</bdi>, ואז <bdi dir="ltr">SSH</bdi> נוסף מתוך ה־<bdi dir="ltr">shell</bdi> שלו. זה עובד, אבל דורש את המפתח או ה־<bdi dir="ltr">agent</bdi> שלכם על ה־<bdi dir="ltr">bastion</bdi>, וההקפצה השנייה סומכת על כל <code>known_hosts</code> שיש ל־<bdi dir="ltr">bastion</bdi>. המאמר מראה את הדרך המודרנית עם <code>ProxyJump</code> של <bdi dir="ltr">OpenSSH</bdi>, איך לשמור אותה, איך להעתיק קבצים דרכה, את הודעות השגיאה שאנשים מחפשים, ואיך <bdi dir="ltr">MyXterm</bdi> מטפל ב־<bdi dir="ltr">jump hosts</bdi>.</p>
 
-      <nav class="on-this-page" aria-label="בדף הזה"><strong>בדף הזה</strong><ul><li><a href="#j"><bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">J</bdi></a></li><li><a href="#config"><bdi dir="ltr">ProxyJump</bdi> ב־<bdi dir="ltr">~/.ssh/config</bdi></a></li><li><a href="#agent">למה לא הפניית <bdi dir="ltr">agent</bdi></a></li><li><a href="#files"><bdi dir="ltr">scp</bdi>, <bdi dir="ltr">sftp</bdi> ו־<bdi dir="ltr">rsync</bdi></a></li><li><a href="#errors">שגיאות ופתרונות</a></li><li><a href="#bastion">הצד של ה־<bdi dir="ltr">bastion</bdi></a></li><li><a href="#myxterm"><bdi dir="ltr">Jump hosts</bdi> ב־<bdi dir="ltr">MyXterm</bdi></a></li><li><a href="#limits">מגבלות</a></li><li><a href="#telnet"><bdi dir="ltr">Telnet</bdi> דרך <bdi dir="ltr">jump host</bdi></a></li><li><a href="#faq">שאלות נפוצות</a></li><li><a href="#sources">מקורות</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="בדף הזה"><strong>בדף הזה</strong><ul><li><a href="#j"><bdi dir="ltr">ssh -J</bdi></a></li><li><a href="#config"><bdi dir="ltr">ProxyJump</bdi> ב־<bdi dir="ltr">~/.ssh/config</bdi></a></li><li><a href="#agent">למה לא הפניית <bdi dir="ltr">agent</bdi></a></li><li><a href="#files"><bdi dir="ltr">scp</bdi>, <bdi dir="ltr">sftp</bdi> ו־<bdi dir="ltr">rsync</bdi></a></li><li><a href="#errors">שגיאות ופתרונות</a></li><li><a href="#bastion">הצד של ה־<bdi dir="ltr">bastion</bdi></a></li><li><a href="#myxterm"><bdi dir="ltr">Jump hosts</bdi> ב־<bdi dir="ltr">MyXterm</bdi></a></li><li><a href="#limits">מגבלות</a></li><li><a href="#telnet"><bdi dir="ltr">Telnet</bdi> דרך <bdi dir="ltr">jump host</bdi></a></li><li><a href="#faq">שאלות נפוצות</a></li><li><a href="#sources">מקורות</a></li></ul></nav>
 
-      <h2 id="j">פקודה אחת: <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">J</bdi></h2>
+      <h2 id="j">פקודה אחת: <bdi dir="ltr">ssh -J</bdi></h2>
       <p><bdi dir="ltr">OpenSSH 7.3</bdi> הוסיפה את האפשרות <code>-J</code> <a class="src" href="#s-73">[1]</a>. היא מתחברת תחילה ל־<bdi dir="ltr">jump host</bdi> ואז מבקשת ממנו לפתוח חיבור <bdi dir="ltr">TCP</bdi> אל היעד, אותו סוג הפניה כמו ב־<code>-W</code>. ה־<bdi dir="ltr">session</bdi> שלכם אל היעד רץ בתוך החיבור הזה, מקצה לקצה <a class="src" href="#s-ssh">[2]</a>:</p>
       <pre data-i18n="skip"><code>ssh -J admin@bastion.example.com ops@10.20.0.15</code></pre>
       <p>כמה <bdi dir="ltr">jump hosts</bdi> מופרדים בפסיקים ונעברים לפי הסדר. לכל אחד יכולים להיות משתמש ופורט משלו:</p>
@@ -145,7 +145,7 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
       <p>שמרו את לוגי ה־<bdi dir="ltr">SSH</bdi> של ה־<bdi dir="ltr">bastion</bdi> עצמו: עם <bdi dir="ltr">ProxyJump</bdi> הם מראים מי התחבר ולאיזו כתובת פנימית המשיך.</p>
 
       <h2 id="myxterm"><bdi dir="ltr">Jump hosts</bdi> ב־<bdi dir="ltr">MyXterm</bdi></h2>
-      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא מנהל חיבורים ומסוף חינמי בקוד פתוח <bdi dir="ltr">(Apache-2.0)</bdi> ל־<bdi dir="ltr">macOS</bdi>, ל־<bdi dir="ltr">Linux</bdi> ול־<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v0.1.5">v0.1.5</data> היא הגרסה היציבה הנוכחית. גרסאות <bdi dir="ltr">macOS</bdi> חתומות ומאושרות ב־<bdi dir="ltr">Apple</bdi>; גרסאות <bdi dir="ltr">Windows</bdi> ו־<bdi dir="ltr">Linux</bdi> עדיין לא חתומות דיגיטלית.</strong></p>
+      <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> היא מנהל חיבורים ומסוף חינמי בקוד פתוח <bdi dir="ltr">(Apache-2.0)</bdi> ל־<bdi dir="ltr">macOS</bdi>, ל־<bdi dir="ltr">Linux</bdi> ול־<bdi dir="ltr">Windows</bdi>. <strong><data class="rel" value="v1.0.0">v1.0.0</data> היא הגרסה היציבה הנוכחית. גרסאות <bdi dir="ltr">macOS</bdi> חתומות ומאושרות ב־<bdi dir="ltr">Apple</bdi>; גרסאות <bdi dir="ltr">Windows</bdi> ו־<bdi dir="ltr">Linux</bdi> עדיין לא חתומות דיגיטלית.</strong></p>
       <p data-i18n="fact"><bdi dir="ltr">Jump hosts</bdi> הם הגדרה של כל <bdi dir="ltr">session</bdi> שמור של <bdi dir="ltr">SSH</bdi> <a class="src" href="#s-mx">[6]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>שדה אחד.</strong> בדף <bdi dir="ltr">Network</bdi> של עורך ה־<bdi dir="ltr">session</bdi> יש שדה <q><bdi dir="ltr">Jump hosts</bdi></q> שמקבל שרשרת <bdi dir="ltr">ProxyJump</bdi> לפי הסדר, למשל <code>admin@bastion.example.com,netops@192.0.2.10:2222</code>. כל <bdi dir="ltr">hop</bdi> נבדק בעת השמירה.</li>
@@ -179,7 +179,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
       <h2 id="faq">שאלות נפוצות</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-jh-1">
         <h3 id="faq-jh-1">מה ההבדל בין <bdi dir="ltr">ProxyJump</bdi> ל־<bdi dir="ltr">ProxyCommand</bdi>?</h3>
-        <p>שניהם מעבירים את חיבור ה־<bdi dir="ltr">SSH</bdi> שלכם דרך <bdi dir="ltr">host</bdi> אחר. <bdi dir="ltr">ProxyJump</bdi>, מ־<bdi dir="ltr">OpenSSH 7.3</bdi>, מקבל רשימה של <bdi dir="ltr">jump hosts</bdi> ועושה את ההפניה עבורכם. <bdi dir="ltr">ProxyCommand</bdi> מריץ כל פקודה שתתנו לו, כמו <bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">W</bdi> %<bdi dir="ltr">h:%p bastion</bdi>, ולכן הוא עובד גם עם גרסאות ישנות יותר ועם <bdi dir="ltr">proxies</bdi> שאינם <bdi dir="ltr">SSH</bdi>.</p>
+        <p>שניהם מעבירים את חיבור ה־<bdi dir="ltr">SSH</bdi> שלכם דרך <bdi dir="ltr">host</bdi> אחר. <bdi dir="ltr">ProxyJump</bdi>, מ־<bdi dir="ltr">OpenSSH 7.3</bdi>, מקבל רשימה של <bdi dir="ltr">jump hosts</bdi> ועושה את ההפניה עבורכם. <bdi dir="ltr">ProxyCommand</bdi> מריץ כל פקודה שתתנו לו, כמו <bdi dir="ltr">ssh -W</bdi> %<bdi dir="ltr">h:%p bastion</bdi>, ולכן הוא עובד גם עם גרסאות ישנות יותר ועם <bdi dir="ltr">proxies</bdi> שאינם <bdi dir="ltr">SSH</bdi>.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-jh-2">
         <h3 id="faq-jh-2">האם המפתח הפרטי שלי חייב להיות על ה־<bdi dir="ltr">jump host</bdi>?</h3>
@@ -191,7 +191,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-jh-4">
         <h3 id="faq-jh-4">איך מעתיקים קבצים דרך <bdi dir="ltr">jump host</bdi>?</h3>
-        <p><bdi dir="ltr">scp</bdi> ו־<bdi dir="ltr">sftp</bdi> מקבלים -<bdi dir="ltr">J</bdi> כמו <bdi dir="ltr">ssh</bdi>, ו־<bdi dir="ltr">rsync</bdi> יכול להשתמש ב־<bdi dir="ltr">ssh</bdi> -<bdi dir="ltr">J</bdi> כ־<bdi dir="ltr">remote shell</bdi> שלו. עם שורת <bdi dir="ltr">ProxyJump</bdi> ב־<bdi dir="ltr">~/.ssh/config</bdi>, כל כלי שמריץ <bdi dir="ltr">ssh</bdi> משתמש ב־<bdi dir="ltr">jump host</bdi> בלי אפשרויות נוספות.</p>
+        <p><bdi dir="ltr">scp</bdi> ו־<bdi dir="ltr">sftp</bdi> מקבלים -<bdi dir="ltr">J</bdi> כמו <bdi dir="ltr">ssh</bdi>, ו־<bdi dir="ltr">rsync</bdi> יכול להשתמש ב־<bdi dir="ltr">ssh -J</bdi> כ־<bdi dir="ltr">remote shell</bdi> שלו. עם שורת <bdi dir="ltr">ProxyJump</bdi> ב־<bdi dir="ltr">~/.ssh/config</bdi>, כל כלי שמריץ <bdi dir="ltr">ssh</bdi> משתמש ב־<bdi dir="ltr">jump host</bdi> בלי אפשרויות נוספות.</p>
       </section>
 
       <h2 id="sources">מקורות</h2>
@@ -204,7 +204,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
         <li id="s-sshd"><bdi dir="ltr">OpenSSH</bdi>, דף ה־<bdi dir="ltr">manual</bdi> של <code>sshd_config</code> (<code>AllowTcpForwarding</code>, <code>PermitOpen</code>, <code>Match</code>): <a href="https://man.openbsd.org/sshd_config"><bdi dir="ltr">man.openbsd.org/sshd_config</bdi></a></li>
         <li id="s-mx"><bdi dir="ltr">MyXterm: SSH-009</bdi> ו־<bdi dir="ltr">SSH-010</bdi> ב־<a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml"><bdi dir="ltr">features.toml</bdi></a>, רשומות ה־<bdi dir="ltr">jump host</bdi> ב־<a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md"><bdi dir="ltr">CHANGELOG.md</bdi></a>, ו־<a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/connect.rs"><bdi dir="ltr">apps/desktop/src/connect.rs</bdi></a></li>
       </ol>
-      <p class="updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
       </article>
     </div>
   </main>
@@ -255,7 +255,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
       <p data-i18n="fact"><bdi dir="ltr">MyXterm</bdi> הוא פרויקט עצמאי ואינו קשור ל־<bdi dir="ltr">Mobatek</bdi> או ל־<bdi dir="ltr">MobaXterm. MobaXterm</bdi> הוא סימן מסחרי של <bdi dir="ltr">Mobatek</bdi>. האתר משתמש ב־<bdi dir="ltr">Google Analytics</bdi>, ששומר <bdi dir="ltr">cookies</bdi>, כדי לספור ביקורים (<a href="/he/privacy#analytics">פרטיות ואי־הצטרפות</a>); דפי ההורדה וה־<bdi dir="ltr">releases</bdi> פונים גם ל־<bdi dir="ltr">GitHub API</bdi> הציבורי כדי לקבל את רשימת הגרסאות.</p>
       <p><bdi dir="ltr">Rust</bdi> ו־<bdi dir="ltr">Cargo</bdi> הם סימנים מסחריים של <bdi dir="ltr">Rust Foundation. Docker</bdi> הוא סימן מסחרי של <bdi dir="ltr">Docker</bdi>, <bdi dir="ltr">Inc</bdi>.</p>
       <p><bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">macOS</bdi> הם סימנים מסחריים של <bdi dir="ltr">Apple Inc. Windows</bdi> הוא סימן מסחרי של <bdi dir="ltr">Microsoft Corporation. Linux</bdi> הוא סימן מסחרי רשום של <bdi dir="ltr">Linus Torvalds</bdi>. סמלי <bdi dir="ltr">Apple</bdi> ו־<bdi dir="ltr">Linux</bdi> מתוך <a href="https://simpleicons.org/"><bdi dir="ltr">Simple Icons</bdi></a> <bdi dir="ltr">(CC0)</bdi>; סמל <bdi dir="ltr">Windows</bdi> הוא חלון כללי שצויר עבור האתר.</p>
-      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">עודכן לאחרונה <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

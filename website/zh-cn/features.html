@@ -35,14 +35,14 @@
   <meta property="og:title" content="MyXterm 功能：SSH、SFTP、RDP、VNC、隧道和串口">
   <meta property="og:description" content="MyXterm 1.0 按任务能做什么：带跳板机的 SSH、SFTP、FTP 和 S3 文件、RDP 和 VNC 标签页、隧道、串口控制台、主机监视器、片段。全部免费。">
   <meta property="og:url" content="https://myxterm.org/zh-cn/features">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Mac 上的 MyXterm：会话树、SSH 终端和“文件”面板（SFTP）在同一个窗口中。">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm 功能：SSH、SFTP、RDP、VNC、隧道和串口">
   <meta name="twitter:description" content="MyXterm 1.0 按任务能做什么：带跳板机的 SSH、SFTP、FTP 和 S3 文件、RDP 和 VNC 标签页、隧道、串口控制台、主机监视器、片段。全部免费。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://myxterm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "功能", "item": "https://myxterm.org/zh-cn/features"}]}, {"@type": "WebPage", "name": "What MyXterm can do", "url": "https://myxterm.org/zh-cn/features", "about": {"@id": "https://myxterm.org/zh-cn/#app"}}]}</script>
@@ -78,7 +78,7 @@
       <h1>MyXterm 能做什么</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 是一个面向 macOS、Windows 和 Linux 的免费开源程序。它稳定，可满足日常工作所需。它可以打开 SSH、Telnet、mosh 和串口终端，SFTP、FTP 和 S3 文件，以及 RDP 和 VNC 桌面，各占一个标签页。它还有隧道、容器、tmux、主机监视器、片段、一次性验证码和面向 AI 代理的 MCP 服务器。只有一个版本，功能全在其中，无需账户。</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> 是当前的稳定版。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未做代码签名。</strong></span> <span><a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> 是当前的稳定版，发布于 2026 年 12 月 27 日。macOS 版本已签名并经 Apple 公证；Windows 和 Linux 版本尚未做代码签名。</strong></span> <span><a href="/zh-cn/docs/changelog#v1.0.0-limitations">已知限制</a></span></p>
 
       <h2 id="glance">概览</h2>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="MyXterm 概览" tabindex="0">
@@ -86,7 +86,11 @@
           <tbody>
             <tr><th scope="row">终端</th><td>SSH、Telnet、mosh、串口、本地 Shell、WSL</td></tr>
             <tr><th scope="row">文件</th><td>SFTP、SCP、FTP、FTPS、S3、ZMODEM</td></tr>
-            <tr><th scope="row">桌面</th><td>标签页中的 RDP 和 VNC、X11 转发</td></tr>
+            <tr><th scope="row">桌面</th><td>标签页中的 RDP（也可经远程桌面网关，并支持多显示器，限 macOS 和 Windows）、标签页中的 VNC、X11 转发</td></tr>
+            <tr><th scope="row">服务器</th><td>Linux 主机监视器、docker 和 podman 容器、tmux 会话、隧道、一条命令在多台主机上运行</td></tr>
+            <tr><th scope="row">文件服务器</th><td>通过 TFTP 或 HTTP 向网络设备提供一个文件夹</td></tr>
+            <tr><th scope="row">Kubernetes</th><td>Pod 的 Shell 和日志，使用 SSH 主机或你的电脑上的 kubectl</td></tr>
+            <tr><th scope="row">Proxmox</th><td>一台服务器上的虚拟机和容器：状态、启动、关机、打开会话</td></tr>
             <tr><th scope="row">可从以下导入</th><td>MobaXterm、PuTTY、KiTTY、SuperPuTTY、SecureCRT、Xshell、WindTerm、mRemoteNG、Remmina、Tabby、electerm、Remote Desktop Connection Manager、.rdp 文件、CSV 表格、<code>~/.ssh/config</code></td></tr>
             <tr><th scope="row">系统</th><td>macOS（Apple 芯片和 Intel）、Windows 10 和 11（x64）、Linux（x64 和 64 位 ARM）</td></tr>
           </tbody>
@@ -129,7 +133,7 @@
         <dt>重连</dt><dd>按 R 在同一窗格中重新连接，并保留上方的输出。自动重连默认关闭，需要内置 SSH 引擎，且绝不作用于 PROD 会话。“Reconnect all dropped tabs” 在 VPN 切换后很有用。</dd>
         <dt>老旧设备</dt><dd>可为单个会话允许 SHA-1 密钥交换、ssh-rsa 主机密钥和 CBC 加密算法，每次只开一类。对于现代服务器，内置引擎优先提供后量子密钥交换。</dd>
         <dt>X11 程序</dt><dd>X11 转发把服务器上的图形程序以窗口形式显示在本机。你需要一个 X 服务器：Mac 上用 XQuartz，Linux 上用桌面自带的，Windows 上用 VcXsrv 或 X410。</dd>
-        <dt>Windows 版 X 服务器 <span class="plate plate-warn">实验性</span> <span class="plate plate-muted">默认关闭</span></dt><dd>MyXterm 自带的 X 服务器，因此不需要 VcXsrv。在“高级”的 X11 转发中按会话打开，只应用于你信任的服务器：那里的程序随后能看到你的屏幕。它包含在 .zip 和 .msi 中，Microsoft Store 版中没有，并且需要内置 SSH 引擎。</dd>
+        <dt>Windows 版 X 服务器 <span class="plate plate-warn">实验性</span> <span class="plate plate-muted">默认关闭</span></dt><dd>MyXterm 自带的 X 服务器，因此不需要 VcXsrv。在“高级”的 X11 转发中按会话打开，只应用于你信任的服务器：那里的程序随后能看到你的屏幕。它需要内置 SSH 引擎。</dd>
         <dt>密钥与 known_hosts</dt><dd>“工具”、“SSH 密钥和 known_hosts”：生成 Ed25519、ECDSA 或 RSA 密钥，查看代理持有的内容，把公钥放到服务器上，删除旧的主机密钥。</dd>
       </dl>
 
@@ -152,8 +156,11 @@
 
       <h2 id="desktop">打开远程桌面</h2>
       <p data-i18n="fact">RDP 和 VNC 会话在终端旁的 MyXterm 标签页中打开。如果更喜欢系统的程序，可在“设置”、“远程桌面”中或按会话选择。</p>
+      <p data-i18n="fact">远程桌面网关和一个桌面铺在多台显示器上：MyXterm 是我们找到的唯一一个免费开源、在 macOS 和 Windows 上都能在自己的窗口中自行实现这两项功能，并同时支持 SSH、SFTP 和 VNC 的程序。核对日期为 2026 年 12 月 26 日，<a href="/zh-cn/articles/rd-gateway-client-mac-windows-linux#compare">对照表和来源</a>。</p>
       <dl data-i18n="fact" class="facts tour">
         <dt>标签页中的 RDP</dt><dd>网络级别身份验证、证书检查，以及文本和文件的复制粘贴。在缩放显示屏上画面清晰，并随标签页大小调整。</dd>
+        <dt>Remote Desktop Gateway</dt><dd>通过公司网关访问内网中的桌面，走 443 端口，无需 VPN。在会话中勾选“通过远程桌面网关”；网关可与计算机共用登录，也可用单独的登录。身份栏显示网关 › 计算机，以及网关禁止的内容。<a href="/zh-cn/articles/rd-gateway-client-mac-windows-linux">设置方法</a></dd>
+        <dt>多显示器</dt><dd>桌面上方的“使用多显示器”会铺满 Mac 或 Windows 电脑的每台显示器。远程 Windows 看到的是真实的显示器，每台有自己的缩放比例。关闭某个窗口绝不会断开连接。<a href="/zh-cn/articles/rdp-multiple-monitors-mac-windows">使用方法</a></dd>
         <dt>声音 <span class="plate plate-muted">默认关闭</span></dt><dd>按会话打开。标签页随后显示“声音开启”和“静音”。麦克风从不提供。</dd>
         <dt>共享文件夹 <span class="plate plate-muted">默认关闭</span></dt><dd>选择本机的文件夹，远程桌面将它们显示为驱动器。在你允许修改之前，每个都是只读的。</dd>
         <dt>Windows 键 <span class="plate plate-muted">仅限 Windows</span></dt><dd>远程桌面获得键盘焦点时，Windows 键、Win+R 和 Win+E 会传给远程桌面。Win+L 仍然锁定你自己的电脑。</dd>
@@ -162,7 +169,8 @@
         <dt>经由 SSH 会话</dt><dd>RDP 或 VNC 会话可以经你保存的某个 SSH 会话连接，因此桌面无需自己开放端口。VNC 仍在标签页中；RDP 则在系统的程序中打开。</dd>
         <dt>设备的网页 <span class="plate plate-muted">仅限 macOS</span></dt><dd>网页会话把交换机、防火墙或 iLO 的页面保存在会话列表中，并在标签页中打开。</dd>
       </dl>
-      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows.png"><img src="/assets/remote/rdp-windows.png" width="1434" height="952" loading="lazy" decoding="async" alt="在 Mac 上的 MyXterm 标签页中经远程桌面访问 Windows 11。"></a><figcaption>远程桌面连接到一台 Windows 11 实验机，位于 Mac 的标签页中。<span class="view-hint">查看完整窗口</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows-1-0.png"><img src="/assets/remote/rdp-windows-1-0.png" width="1434" height="952" loading="lazy" decoding="async" alt="在 Mac 上的 MyXterm 标签页中经远程桌面访问 Windows 11。"></a><figcaption>远程桌面连接到一台 Windows 11 实验机，位于 Mac 的标签页中。<span class="view-hint">查看完整窗口</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-two-monitors-1-0.png"><picture><source type="image/webp" srcset="/assets/remote/rdp-two-monitors-1-0.webp"><img src="/assets/remote/rdp-two-monitors-1-0.png" width="2560" height="800" loading="lazy" decoding="async" alt="两台显示器上的同一个 Windows Server 2022 桌面：左边是记事本，右边是文件资源管理器，每台顶部都有 MyXterm 身份栏标明网关和计算机。"></picture></a><figcaption>经网关连接的 Windows Server 2022，显示在一台 Windows 11 电脑的两台显示器上。<span class="view-hint">查看完整窗口</span></figcaption></figure>
 
       <h2 id="sessions">保持会话井然有序并随身带走</h2>
       <p data-i18n="fact">会话列表在左侧；“主机”页面以卡片或列表形式显示同一批会话。</p>
@@ -176,6 +184,9 @@
         <dt>工作区</dt><dd>把打开的标签页以一个名称保存，以后再次打开。启动时可打开一个工作区。</dd>
         <dt>命令行与快捷方式</dt><dd><code>myxterm --session</code>、<code>--workspace</code> 和 <code>--folder</code> 可从脚本中打开内容。“桌面快捷方式…”会在桌面上生成一个打开某个会话的文件。</dd>
         <dt>外部工具</dt><dd>启动你自己的程序，例如 Wireshark 或 WinSCP，并填入会话的主机、端口和用户。</dd>
+        <dt>Tailscale 设备</dt><dd>搜索框中的“Tailscale 设备…”会列出 Tailscale 网络中的设备、它们的系统和地址，以及哪些在线。你可以通过 SSH 连接，或把设备保存为会话。MyXterm 向你电脑上的 Tailscale 程序查询；它不需要密钥，也不做任何更改。<a href="/zh-cn/articles/tailscale-devices-ssh-client">分步说明</a>。</dd>
+        <dt>Proxmox 虚拟机</dt><dd>搜索框中的“Proxmox 虚拟机…”会列出一台 Proxmox VE 服务器上的虚拟机和容器及其状态和地址。你可以打开到某台机器的会话，或者启动、关机、停止它，每次都会先询问。MyXterm 使用 API 令牌，并把令牌的密钥保存在你的钥匙串里。<a href="/zh-cn/articles/proxmox-client-mac-windows-linux">分步说明</a>。</dd>
+        <dt>Proxmox 虚拟机的控制台</dt><dd>虚拟机列表中的“控制台”会在标签页里显示运行中虚拟机的屏幕，即使它没有网络。令牌需要 <code>VM.Console</code> 权限。容器没有这个按钮：请使用 SSH。</dd>
         <dt>串口和 Telnet</dt><dd>串口控制台支持线路设置、BREAK、DTR 和 RTS，带 Cisco、Juniper、Arista 和 FortiGate 预设；为会丢字的设备提供慢速粘贴。Telnet 标签页标明为未加密，并可经 SSH 服务器连接。串口未用真实的 USB 适配器测试过。</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-hosts-dark.png" aria-label="查看完整窗口：MyXterm 的“主机”页面：以卡片显示已保存的会话，每张卡片带用户名、地址和环境。"><picture><source type="image/webp" srcset="/assets/shots1120/v1-hosts-dark.webp"><img src="/assets/shots1120/v1-hosts-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="MyXterm 的“主机”页面：以卡片显示已保存的会话，每张卡片带用户名、地址和环境。"></picture></a><figcaption>“主机”页面。<span class="view-hint">查看完整窗口</span></figcaption></figure>
@@ -185,10 +196,13 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>主机监视器 <span class="plate plate-muted">内置 SSH 引擎</span></dt><dd>Linux 主机的 CPU、负载、内存、网络、运行时间、磁盘和最繁忙的进程，显示在会话列表下方的面板中。它会自动开始；每个会话都有对应的开关。</dd>
         <dt>状态栏中的服务器负载</dt><dd>登录后，窗口底部即显示最前面主机的 CPU、内存、最满的磁盘和网络。点击可打开面板。可以为单个会话或所有会话关闭。</dd>
-        <dt>容器</dt><dd>搜索框中的“此主机的容器…”列出主机上的 docker 和 podman 容器。可在标签页中打开 Shell 或日志，启动、停止或重启某个容器。暂不支持 Kubernetes。</dd>
+        <dt>容器</dt><dd>搜索框中的“此主机的容器…”列出主机上的 docker 和 podman 容器。可在标签页中打开 Shell 或日志，启动、停止或重启某个容器。</dd>
+        <dt>Kubernetes Pod <span class="plate plate-muted">内置 SSH 引擎</span></dt><dd>“Kubernetes Pod…”通过主机上的 kubectl 列出集群中的 Pod，所以你的电脑上不需要 kubectl；用你自己的 kubectl 也可以。你可以在标签页里打开容器的 Shell 或日志，重启或删除 Pod。在标记为 PROD 的集群里，删除 Pod 前需要输入它的名称。<a href="/zh-cn/articles/kubernetes-pod-shell-without-kubectl">分步说明</a>。</dd>
         <dt>tmux 会话 <span class="plate plate-muted">内置 SSH 引擎</span></dt><dd>“此主机的 tmux 会话…”列出它们并在标签页中打开一个。连接断开后，标签页可以再次打开同一个会话。</dd>
+        <dt>tmux 窗口作为标签页 <span class="plate plate-muted">内置 SSH 引擎</span></dt><dd>同一个列表可以把一个 tmux 会话的每个窗口打开为单独的标签页，窗格显示为分屏。滚动、搜索和复制与任何标签页一样，不需要前缀键。新窗口、拆分和名称双向同步。关闭标签页不会结束主机上的任何东西，“重新连接”会把它们全部恢复。主机需要 tmux 3.2 或更高版本。<a href="/zh-cn/articles/tmux-windows-as-tabs">分步说明</a>。</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-monitor-dark.png" aria-label="查看完整窗口：终端旁的 MyXterm 监视器：一台 Linux 主机的处理器、负载、内存、网络和磁盘。"><picture><source type="image/webp" srcset="/assets/shots1120/v1-monitor-dark.webp"><img src="/assets/shots1120/v1-monitor-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="终端旁的 MyXterm 监视器：一台 Linux 主机的处理器、负载、内存、网络和磁盘。"></picture></a><figcaption>Linux 主机的监视器。<span class="view-hint">查看完整窗口</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-tmux-tabs-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-tmux-tabs-dark.webp"><img src="/assets/shots1120/v1-tmux-tabs-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="一个 tmux 会话的各个窗口显示在 MyXterm 的标签页中，当前窗口的窗格显示为分屏。"></picture></a><figcaption>tmux 窗口作为标签页。演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
 
       <h2 id="network">隧道与网络工具</h2>
       <p data-i18n="fact">在“工具”下。</p>
@@ -196,8 +210,12 @@
         <dt>隧道</dt><dd>本地、远程和 SOCKS 转发，有单独的页面，并带用于密码和验证码的登录卡片。除非你允许网络访问，否则它们只监听本机。</dd>
         <dt>会话的转发</dt><dd>已保存的 SSH 会话可以带自己的转发。标签页菜单会列出它们，并可分别停止、启动和复制。</dd>
         <dt>哪个程序占用了端口</dt><dd>“网络工具”中的“本机端口”列出本机的监听端口及其对应的程序。</dd>
+        <dt>文件服务器 <span class="plate plate-muted">默认关闭</span></dt><dd>网络工具中的“文件服务器”通过 TFTP 或 HTTP 向交换机、路由器和其他设备提供一个文件夹。如果你允许，设备也可以发送文件。它会在一小时后或你选择的时间后自动停止。<a href="/zh-cn/articles/tftp-server-router-switch-firmware">如何用它加载固件</a>。</dd>
+        <dt>网络扫描</dt><dd>显示网络中哪些地址在哪些端口上有响应，以及名称和硬件地址。点击端口可以打开 SSH、Telnet、RDP、VNC 或网页，也可以把列表保存为 CSV。扫描超过 256 个地址或不属于你的网络之前，它会先询问。<a href="/zh-cn/articles/find-devices-open-ports-network">分步说明</a>。</dd>
+        <dt>抓包 <span class="plate plate-muted">内置 SSH 引擎</span></dt><dd>用已有的 tcpdump 或 dumpcap 记录一块网卡的流量，可以在这台电脑上，也可以通过 SSH 标签页在主机上进行。抓包总会在你选择的时间和大小处结束，文件可以用 Wireshark 打开。<a href="/zh-cn/articles/packet-capture-remote-server-wireshark">分步说明</a>。</dd>
         <dt>Ping、traceroute、DNS、端口检查、Wake-on-LAN</dt><dd>日常检查在标签页中完成，无需离开程序。</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-packet-capture-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-packet-capture-dark.webp"><img src="/assets/shots1120/v1-packet-capture-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="MyXterm 的抓包页面，启动之前：主机、网卡、过滤器，以及结束的时间或大小。"></picture></a><figcaption>抓包。演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
 
       <h2 id="many">同时处理多台主机</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -237,8 +255,10 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>备份</dt><dd>MyXterm 保留会话和设置的最新 20 份副本，以及此后 30 天内每天一份。在“设置”、“备份”中恢复。已删除的会话 30 天内可在那里找回。</dd>
         <dt>经文件夹同步 <span class="plate plate-muted">默认关闭</span></dt><dd>通过你选择的文件夹（如 iCloud Drive、OneDrive、Dropbox、Syncthing 或网络共享）让各台电脑上的会话、文件夹、标签和片段保持一致。文件经过加密，没有账户，也没有我们的服务器。已用普通文件夹试过，尚未用真实的云程序试过。</dd>
+        <dt>团队文件夹 <span class="plate plate-muted">默认关闭</span></dt><dd>“设置”中的“团队”：通过团队已有的文件夹共享会话。不需要账号，也没有服务器。密码、密钥和命令从不共享，新的或被移动的会话在第一次连接前会询问。<a href="/zh-cn/articles/team-folders-shared-ssh-sessions">分步说明</a>。</dd>
         <dt>导出</dt><dd>一个包含全部内容的文件，或会话的 CSV 表格。两者都不加密。</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-team-folders-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-team-folders-dark.webp"><img src="/assets/shots1120/v1-team-folders-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="MyXterm 的“设置”&gt;“团队”：一个团队文件夹，以及来自它的会话。"></picture></a><figcaption>团队文件夹。演示数据。<span class="view-hint">查看完整窗口</span></figcaption></figure>
 
       <h2 id="agents">让 AI 代理执行命令</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -249,6 +269,7 @@
       <ul data-i18n="fact">
         <li><strong>仅限 macOS：</strong>在标签页中打开设备网页，以及把文件从“文件”面板拖到 Finder。</li>
         <li><strong>仅限 Windows：</strong>实验性 X 服务器、远程桌面中的 Windows 键，以及管理员 Shell。</li>
+        <li><strong>仅限 macOS 和 Windows：</strong>一个远程桌面铺在多台显示器上。在 Linux 上它留在自己的标签页中。</li>
         <li><strong>仅限 macOS 和 Linux：</strong>面向 AI 代理的 MCP 服务器，以及本地标签页中的 ZMODEM。</li>
         <li><strong>SSH：</strong>Windows 默认用内置引擎，macOS 和 Linux 默认用系统的 OpenSSH。可按会话更改。</li>
         <li><strong>按键：</strong>Mac 上的 <kbd>&#8984;</kbd> 在 Windows 和 Linux 上大多是 <kbd>Ctrl+Shift</kbd>。</li>
@@ -258,8 +279,6 @@
       <h2 id="not-yet">还没有的功能</h2>
       <p data-i18n="fact">程序目前还没有这些功能。排列顺序与时间无关。</p>
       <ul data-i18n="fact" id="missing">
-        <li data-status-of="PROTO-105=planned">单个 RDP 会话使用多显示器</li>
-        <li data-status-of="PROTO-106=planned">Remote Desktop Gateway</li>
         <li data-status-of="PROTO-103=planned">Microsoft Entra 登录和 Azure Virtual Desktop</li>
         <li data-status-of="PROTO-004=in_progress">VNC 剪贴板和文件传输</li>
         <li data-status-of="VAULT-102=partial">登录时使用 1Password、Bitwarden 或 KeePassXC 中的密码（目前只能设置和测试）</li>
@@ -270,8 +289,7 @@
         <li data-status-of="EDIT-001=planned">程序内置的文本编辑器</li>
         <li data-status-of="REC-001=planned">会话录制和回放</li>
         <li data-status-of="APP-110=planned">闲置一段时间后锁定程序</li>
-        <li data-status-of="TEAM-001=planned">团队共享会话</li>
-        <li data-status-of="SRV-001=planned">TFTP 和其他内置服务器</li>
+        <li data-status-of="SRV-001=partial">内置 FTP 和 NFS 服务器</li>
         <li data-status-of="MOB-001=planned">iOS 和 Android 应用</li>
       </ul>
       <p data-i18n="fact">已有的许多功能还没有实现我们计划的全部内容。<a href="/zh-cn/docs/features">按 ID 查看功能状态</a>列出了每项功能的状态。</p>
@@ -295,7 +313,7 @@
       </ul>
       </div>
       </div>
-      <p data-i18n="fact" class="updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p data-i18n="fact" class="updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -344,7 +362,7 @@
       <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>MobaXterm 及本页提到的其他产品是其各自所有者的商标；MyXterm 与它们没有任何关联，也未获得其认可或赞助。提及它们只是为了说明兼容性。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
-      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">最后更新于 <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>

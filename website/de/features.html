@@ -35,14 +35,14 @@
   <meta property="og:title" content="MyXterm Funktionen: SSH, SFTP, RDP, VNC, Tunnel und seriell">
   <meta property="og:description" content="Was MyXterm 1.0 kann, nach Aufgaben: SSH mit Jump-Hosts, SFTP, FTP und S3, RDP und VNC, Tunnel, serielle Konsolen, Host-Monitor, Snippets. Kostenlos.">
   <meta property="og:url" content="https://myxterm.org/de/features">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm auf dem Mac: der Session-Baum, ein SSH-Terminal und das Files-Panel (SFTP) in einem Fenster.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="MyXterm Funktionen: SSH, SFTP, RDP, VNC, Tunnel und seriell">
   <meta name="twitter:description" content="Was MyXterm 1.0 kann, nach Aufgaben: SSH mit Jump-Hosts, SFTP, FTP und S3, RDP und VNC, Tunnel, serielle Konsolen, Host-Monitor, Snippets. Kostenlos.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@graph": [{"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Start", "item": "https://myxterm.org/de/"}, {"@type": "ListItem", "position": 2, "name": "Funktionen", "item": "https://myxterm.org/de/features"}]}, {"@type": "WebPage", "name": "What MyXterm can do", "url": "https://myxterm.org/de/features", "about": {"@id": "https://myxterm.org/de/#app"}}]}</script>
@@ -78,7 +78,7 @@
       <h1>Was MyXterm kann</h1>
 
       <p data-i18n="fact" class="lede">MyXterm 1.0 ist ein kostenloses Open-Source-Programm für macOS, Windows und Linux. Es ist stabil und vollständig für die tägliche Arbeit. Es öffnet SSH-, Telnet-, mosh- und serielle Terminals, SFTP-, FTP- und S3-Dateien sowie RDP- und VNC-Desktops, jeweils in einem Tab. Dazu kommen Tunnel, Container, tmux, ein Host-Monitor, Snippets, Einmalcodes und ein MCP-Server für KI-Agenten. Es gibt eine Edition mit allem darin und kein Konto.</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.5">0.1.5</data> <span><strong><data class="rel" value="v0.1.5">v0.1.5</data> ist das aktuelle stabile Release. Die macOS-Builds sind signiert und notarisiert; die Builds für Windows und Linux sind noch nicht codesigniert.</strong></span> <span><a href="/de/docs/changelog#v1.0.0-limitations">Bekannte Einschränkungen</a></span></p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v1.0.0">1.0.0</data> <span><strong><data class="rel" value="v1.0.0">v1.0.0</data> ist das aktuelle stabile Release, veröffentlicht am 27. Dezember 2026. Die macOS-Builds sind signiert und notarisiert; die Builds für Windows und Linux sind noch nicht codesigniert.</strong></span> <span><a href="/de/docs/changelog#v1.0.0-limitations">Bekannte Einschränkungen</a></span></p>
 
       <h2 id="glance">Auf einen Blick</h2>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="MyXterm auf einen Blick" tabindex="0">
@@ -86,7 +86,11 @@
           <tbody>
             <tr><th scope="row">Terminals</th><td>SSH, Telnet, mosh, seriell, lokale Shells, WSL</td></tr>
             <tr><th scope="row">Dateien</th><td>SFTP, SCP, FTP, FTPS, S3, ZMODEM</td></tr>
-            <tr><th scope="row">Desktops</th><td>RDP und VNC in einem Tab, X11-Weiterleitung</td></tr>
+            <tr><th scope="row">Desktops</th><td>RDP in einem Tab, auch über ein Remotedesktopgateway und auf mehreren Monitoren (macOS und Windows), VNC in einem Tab, X11-Weiterleitung</td></tr>
+            <tr><th scope="row">Server</th><td>Host-Monitor für Linux, docker- und podman-Container, tmux-Sessions, Tunnel, ein Befehl auf vielen Hosts</td></tr>
+            <tr><th scope="row">Dateiserver</th><td>Ein Ordner für Netzwerkgeräte, per TFTP oder HTTP</td></tr>
+            <tr><th scope="row">Kubernetes</th><td>Shells und Logs von Pods, über kubectl auf einem SSH-Host oder auf Ihrem Computer</td></tr>
+            <tr><th scope="row">Proxmox</th><td>Virtuelle Maschinen und Container eines Servers: Zustand, starten, herunterfahren, eine Session öffnen</td></tr>
             <tr><th scope="row">Importiert aus</th><td>MobaXterm, PuTTY, KiTTY, SuperPuTTY, SecureCRT, Xshell, WindTerm, mRemoteNG, Remmina, Tabby, electerm, Remote Desktop Connection Manager, .rdp-Dateien, CSV-Tabellen, <code>~/.ssh/config</code></td></tr>
             <tr><th scope="row">Systeme</th><td>macOS (Apple Silicon und Intel), Windows 10 und 11 (x64), Linux (x64 und 64-Bit-ARM)</td></tr>
           </tbody>
@@ -129,7 +133,7 @@
         <dt>Neu verbinden</dt><dd>R verbindet im selben Bereich neu und behält die Ausgabe darüber. Automatisches Neuverbinden ist standardmäßig aus, braucht die eingebaute SSH-Engine und berührt nie PROD-Sessions. „Reconnect all dropped tabs“ hilft nach einem VPN-Wechsel.</dd>
         <dt>Alte Geräte</dt><dd>SHA-1-Schlüsselaustausch, ssh-rsa-Host-Keys und CBC-Chiffren lassen sich für eine Session erlauben, jeweils nur eine Klasse auf einmal. Für aktuelle Server bietet die eingebaute Engine zuerst einen Post-Quanten-Schlüsselaustausch an.</dd>
         <dt>X11-Programme</dt><dd>X11-Weiterleitung zeigt grafische Programme eines Servers hier als Fenster. Sie brauchen einen X-Server: XQuartz auf einem Mac, den eigenen Ihres Desktops unter Linux, VcXsrv oder X410 unter Windows.</dd>
-        <dt>X-Server für Windows <span class="plate plate-warn">experimentell</span> <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Der eigene X-Server von MyXterm, sodass VcXsrv nicht nötig ist. Schalten Sie ihn pro Session unter Advanced, X11 forwarding ein, und nur für Server, denen Sie vertrauen: Ein Programm dort kann dann Ihren Bildschirm sehen. Er ist in der .zip und der .msi enthalten, nicht in der Microsoft-Store-Version, und braucht die eingebaute SSH-Engine.</dd>
+        <dt>X-Server für Windows <span class="plate plate-warn">experimentell</span> <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Der eigene X-Server von MyXterm, VcXsrv ist also nicht nötig. Schalten Sie ihn pro Session unter Advanced, X11 forwarding ein, und nur für Server, denen Sie vertrauen: Ein Programm dort kann dann Ihren Bildschirm sehen. Er braucht die eingebaute SSH-Engine.</dd>
         <dt>Schlüssel und bekannte Hosts</dt><dd>Tools, SSH keys and known hosts: Ed25519-, ECDSA- oder RSA-Schlüssel erzeugen, sehen, was der Agent hält, einen öffentlichen Schlüssel auf einen Server legen und alte Host-Keys entfernen.</dd>
       </dl>
 
@@ -152,8 +156,11 @@
 
       <h2 id="desktop">Einen Remotedesktop öffnen</h2>
       <p data-i18n="fact">RDP- und VNC-Sessions öffnen sich in einem MyXterm-Tab neben Ihren Terminals. Wenn Sie das Programm Ihres Systems vorziehen, wählen Sie es unter Settings, Remote desktop, oder pro Session.</p>
+      <p data-i18n="fact">Ein Remotedesktopgateway und ein Desktop auf mehreren Monitoren: MyXterm ist das einzige kostenlose Open-Source-Programm, das wir gefunden haben, das beides selbst kann, in eigenen Fenstern, unter macOS und unter Windows, neben SSH, SFTP und VNC. Geprüft am 26. Dezember 2026, <a href="/de/articles/rd-gateway-client-mac-windows-linux#compare">Tabelle und Quellen</a>.</p>
       <dl data-i18n="fact" class="facts tour">
         <dt>RDP in einem Tab</dt><dd>Network Level Authentication, eine Zertifikatsprüfung sowie Kopieren und Einfügen von Text und Dateien. Das Bild ist auf skalierten Displays scharf und folgt der Größe des Tabs.</dd>
+        <dt>Remote Desktop Gateway</dt><dd>Erreichen Sie einen Desktop in Ihrem Firmennetz über dessen Gateway, auf Port 443 und ohne VPN. Haken Sie in der Session „Über ein Remotedesktopgateway“ an; das Gateway bekommt dieselbe Anmeldung wie der Computer oder eine eigene. Der Streifen zeigt Gateway › Computer und was das Gateway verbietet. <a href="/de/articles/rd-gateway-client-mac-windows-linux">So richten Sie es ein</a></dd>
+        <dt>Mehrere Monitore</dt><dd>„Auf Monitore“ über dem Desktop füllt alle Monitore Ihres Mac oder Windows-PCs. Das entfernte Windows sieht echte Monitore, jeden mit eigener Skalierung. Das Schließen eines Fensters trennt nie die Verbindung. <a href="/de/articles/rdp-multiple-monitors-mac-windows">So nutzen Sie es</a></dd>
         <dt>Ton <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Schalten Sie ihn pro Session ein. Der Tab zeigt dann Sound on und Mute. Ihr Mikrofon wird nie angeboten.</dd>
         <dt>Freigegebene Ordner <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Wählen Sie Ordner dieses Computers, die der Remotedesktop als Laufwerke anzeigt. Jeder ist schreibgeschützt, bis Sie Änderungen erlauben.</dd>
         <dt>Windows-Taste <span class="plate plate-muted">nur Windows</span></dt><dd>Die Windows-Taste, Win+R und Win+E gehen an den Remotedesktop, solange er die Tastatur hat. Win+L sperrt weiterhin Ihren eigenen Computer.</dd>
@@ -162,7 +169,8 @@
         <dt>Durch eine SSH-Session</dt><dd>Eine RDP- oder VNC-Session kann durch eine Ihrer gespeicherten SSH-Sessions laufen, sodass der Desktop keinen eigenen offenen Port braucht. VNC bleibt im Tab; RDP öffnet sich dann im Programm Ihres Systems.</dd>
         <dt>Die Webseite eines Geräts <span class="plate plate-muted">nur macOS</span></dt><dd>Eine Web-Session hält die Seite eines Switches, einer Firewall oder eines iLO in der Session-Liste und öffnet sie in einem Tab.</dd>
       </dl>
-      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows.png"><img src="/assets/remote/rdp-windows.png" width="1434" height="952" loading="lazy" decoding="async" alt="Ein Windows-11-Desktop über Remote Desktop in einem MyXterm-Tab auf einem Mac."></a><figcaption>Remote Desktop zu einer Windows-11-Labormaschine, in einem Tab auf einem Mac. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-windows-1-0.png"><img src="/assets/remote/rdp-windows-1-0.png" width="1434" height="952" loading="lazy" decoding="async" alt="Ein Windows-11-Desktop über Remote Desktop in einem MyXterm-Tab auf einem Mac."></a><figcaption>Remote Desktop zu einer Windows-11-Labormaschine, in einem Tab auf einem Mac. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/remote/rdp-two-monitors-1-0.png"><picture><source type="image/webp" srcset="/assets/remote/rdp-two-monitors-1-0.webp"><img src="/assets/remote/rdp-two-monitors-1-0.png" width="2560" height="800" loading="lazy" decoding="async" alt="Ein Windows-Server-2022-Desktop auf zwei Monitoren: links der Editor, rechts der Datei-Explorer, jeweils unter einem MyXterm-Streifen, der Gateway und Computer nennt."></picture></a><figcaption>Windows Server 2022 über ein Gateway, auf zwei Monitoren eines Windows-11-PCs. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
 
       <h2 id="sessions">Sessions ordnen und mitnehmen</h2>
       <p data-i18n="fact">Die Session-Liste steht links; die Seite Hosts zeigt dieselben Sessions als Karten oder als Liste.</p>
@@ -176,6 +184,9 @@
         <dt>Workspaces</dt><dd>Speichern Sie die offenen Tabs unter einem Namen und öffnen Sie sie später wieder. Ein Arbeitsbereich kann beim Start geöffnet werden.</dd>
         <dt>Befehlszeile und Verknüpfungen</dt><dd><code>myxterm --session</code>, <code>--workspace</code> und <code>--folder</code> öffnen etwas aus einem Skript. „Desktop shortcut…“ legt eine Datei auf Ihrem Desktop an, die eine Session öffnet.</dd>
         <dt>Externe Werkzeuge</dt><dd>Starten Sie eigene Programme, etwa Wireshark oder WinSCP, mit ausgefülltem Host, Port und Benutzer einer Session.</dd>
+        <dt>Tailscale-Geräte</dt><dd>„Tailscale-Geräte…“ im Suchfeld listet die Geräte Ihres Tailscale-Netzes mit System und Adresse auf und zeigt, welche online sind. Verbinden Sie sich per SSH oder speichern Sie eines als Session. MyXterm fragt das Tailscale-Programm auf Ihrem Computer; es braucht keinen Schlüssel und ändert nichts. <a href="/de/articles/tailscale-devices-ssh-client">Schritt für Schritt</a>.</dd>
+        <dt>Virtuelle Maschinen von Proxmox</dt><dd>„Virtuelle Maschinen (Proxmox)…“ im Suchfeld listet die Maschinen und Container eines Proxmox-VE-Servers mit Zustand und Adresse auf. Öffnen Sie eine Session zu einer Maschine, starten Sie sie, fahren Sie sie herunter oder stoppen Sie sie, jeweils nach einer Rückfrage. MyXterm nutzt ein API-Token und legt dessen Geheimnis in Ihren Schlüsselbund. <a href="/de/articles/proxmox-client-mac-windows-linux">Schritt für Schritt</a>.</dd>
+        <dt>Konsole einer Proxmox-Maschine</dt><dd>„Konsole“ in der Liste der Maschinen zeigt den Bildschirm einer laufenden virtuellen Maschine in einem Tab, auch wenn sie kein Netzwerk hat. Das Token braucht das Recht <code>VM.Console</code>. Container haben diese Schaltfläche nicht: Nehmen Sie SSH.</dd>
         <dt>Seriell und Telnet</dt><dd>Serielle Konsolen mit Leitungseinstellungen, BREAK, DTR und RTS sowie Presets für Cisco, Juniper, Arista und FortiGate; ein langsames Einfügen für Geräte, die Text verlieren. Telnet-Tabs sind als unverschlüsselt markiert und können über einen SSH-Server laufen. Seriell wurde nicht mit einem echten USB-Adapter getestet.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-hosts-dark.png" aria-label="Ganzes Fenster ansehen: Die Seite Hosts von MyXterm: gespeicherte Sessions als Karten, jede mit Benutzer, Adresse und Umgebung."><picture><source type="image/webp" srcset="/assets/shots1120/v1-hosts-dark.webp"><img src="/assets/shots1120/v1-hosts-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Die Seite Hosts von MyXterm: gespeicherte Sessions als Karten, jede mit Benutzer, Adresse und Umgebung."></picture></a><figcaption>Die Seite Hosts. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
@@ -185,10 +196,13 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Host-Monitor <span class="plate plate-muted">eingebaute SSH-Engine</span></dt><dd>CPU, Last, Speicher, Netzwerk, Laufzeit, Datenträger und die aktivsten Prozesse eines Linux-Hosts, im Panel unter der Session-Liste. Er startet von selbst; jede Sitzung hat dafür einen Schalter.</dd>
         <dt>Serverlast in der Statusleiste</dt><dd>CPU, Speicher, der vollste Datenträger und das Netzwerk des vorderen Hosts am unteren Fensterrand, sobald Sie angemeldet sind. Ein Klick öffnet das Panel. Es lässt sich für eine Sitzung oder für alle abschalten.</dd>
-        <dt>Container</dt><dd>„Containers of this host…“ im Suchfeld listet die docker- und podman-Container des Hosts auf. Öffnen Sie eine Shell oder die Logs in einem Tab, starten, stoppen oder starten Sie einen neu. Kubernetes wird noch nicht unterstützt.</dd>
+        <dt>Container</dt><dd>„Containers of this host…“ im Suchfeld listet die docker- und podman-Container des Hosts auf. Öffnen Sie eine Shell oder die Logs in einem Tab, starten, stoppen oder starten Sie einen neu.</dd>
+        <dt>Kubernetes-Pods <span class="plate plate-muted">eingebaute SSH-Engine</span></dt><dd>„Kubernetes-Pods…“ listet die Pods eines Clusters über das kubectl des Hosts auf, Sie brauchen also keines auf Ihrem Computer; Ihr eigenes kubectl geht auch. Öffnen Sie eine Shell oder das Log eines Containers in einem Tab, starten Sie einen Pod neu oder löschen Sie ihn. In einem als PROD markierten Cluster tippen Sie den Namen des Pods ein, bevor er gelöscht wird. <a href="/de/articles/kubernetes-pod-shell-without-kubectl">Schritt für Schritt</a>.</dd>
         <dt>tmux-Sitzungen <span class="plate plate-muted">eingebaute SSH-Engine</span></dt><dd>„tmux sessions of this host…“ listet sie auf und öffnet eine in einem Tab. Nach einer abgebrochenen Verbindung kann der Tab dieselbe Sitzung wieder öffnen.</dd>
+        <dt>tmux-Fenster als Tabs <span class="plate plate-muted">eingebaute SSH-Engine</span></dt><dd>Dieselbe Liste öffnet jedes Fenster einer tmux-Session in einem eigenen Tab, mit seinen Bereichen als geteilte Ansicht. Sie scrollen, suchen und kopieren wie in jedem Tab, ohne Präfix-Taste. Neue Fenster, Teilungen und Namen wirken in beide Richtungen. Das Schließen eines Tabs beendet auf dem Host nichts, und Neu verbinden bringt alle zurück. Der Host braucht tmux 3.2 oder neuer. <a href="/de/articles/tmux-windows-as-tabs">Schritt für Schritt</a>.</dd>
       </dl>
       <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-monitor-dark.png" aria-label="Ganzes Fenster ansehen: Der Monitor von MyXterm neben einem Terminal: Prozessor, Last, Speicher, Netzwerk und Datenträger eines Linux-Hosts."><picture><source type="image/webp" srcset="/assets/shots1120/v1-monitor-dark.webp"><img src="/assets/shots1120/v1-monitor-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Der Monitor von MyXterm neben einem Terminal: Prozessor, Last, Speicher, Netzwerk und Datenträger eines Linux-Hosts."></picture></a><figcaption>Der Monitor eines Linux-Hosts. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-tmux-tabs-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-tmux-tabs-dark.webp"><img src="/assets/shots1120/v1-tmux-tabs-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Die Fenster einer tmux-Session in Tabs von MyXterm, die Bereiche des vordersten als geteilte Ansicht."></picture></a><figcaption>tmux-Fenster als Tabs. Demodaten. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
 
       <h2 id="network">Tunnel und Netzwerkwerkzeuge</h2>
       <p data-i18n="fact">Unter Tools.</p>
@@ -196,8 +210,12 @@
         <dt>Tunnel</dt><dd>Lokale, entfernte und SOCKS-Weiterleitungen auf einer eigenen Seite, mit einer Anmeldekarte für Passwörter und Codes. Sie lauschen nur auf diesem Computer, sofern Sie nicht das Netzwerk erlauben.</dd>
         <dt>Weiterleitungen einer Session</dt><dd>Eine gespeicherte SSH-Session kann eigene Weiterleitungen mitbringen. Das Menü des Tabs listet sie auf und kann jede stoppen, starten und kopieren.</dd>
         <dt>Welches Programm belegt einen Port</dt><dd>Network tools, Local ports listet die lauschenden Ports dieses Computers und das Programm hinter jedem auf.</dd>
+        <dt>Dateiserver <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Netzwerktools, Dateiserver bietet Switches, Routern und anderen Geräten einen Ordner per TFTP oder HTTP an. Geräte können auch Dateien senden, wenn Sie es erlauben. Er endet von selbst nach einer Stunde oder nach einer Zeit, die Sie wählen. <a href="/de/articles/tftp-server-router-switch-firmware">So laden Sie damit Firmware</a>.</dd>
+        <dt>Netzwerkscan</dt><dd>Welche Adressen Ihres Netzes auf welchen Ports antworten, mit Name und Hardwareadresse. Klicken Sie auf einen Port, um SSH, Telnet, RDP, VNC oder eine Webseite zu öffnen, oder speichern Sie die Liste als CSV. MyXterm fragt nach, bevor es mehr als 256 Adressen oder ein fremdes Netz scannt. <a href="/de/articles/find-devices-open-ports-network">Schritt für Schritt</a>.</dd>
+        <dt>Paketmitschnitt <span class="plate plate-muted">eingebaute SSH-Engine</span></dt><dd>Zeichnet den Verkehr einer Netzwerkkarte mit dem tcpdump oder dumpcap auf, das schon da ist, auf diesem Computer oder auf einem Host über dessen SSH-Tab. Er endet immer nach einer Zeit und bei einer Größe, die Sie wählen, und die Datei öffnet sich in Wireshark. <a href="/de/articles/packet-capture-remote-server-wireshark">Schritt für Schritt</a>.</dd>
         <dt>Ping, Traceroute, DNS, Portprüfung, Wake-on-LAN</dt><dd>Die täglichen Prüfungen in einem Tab, ohne das Programm zu verlassen.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-packet-capture-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-packet-capture-dark.webp"><img src="/assets/shots1120/v1-packet-capture-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Der Paketmitschnitt von MyXterm vor dem Start: Host, Netzwerkkarte, Filter und die Zeit oder Größe, bei der er endet."></picture></a><figcaption>Ein Paketmitschnitt. Demodaten. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
 
       <h2 id="many">Mit vielen Hosts gleichzeitig arbeiten</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -237,8 +255,10 @@
       <dl data-i18n="fact" class="facts tour">
         <dt>Backups</dt><dd>MyXterm behält die 20 neuesten Kopien Ihrer Sessions und Einstellungen und für weitere 30 Tage eine pro Tag. Stellen Sie eine unter Settings, Backups wieder her. Gelöschte Sessions lassen sich dort 30 Tage lang zurückholen.</dd>
         <dt>Synchronisierung über einen Ordner <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Halten Sie Sessions, Ordner, Markierungen und Snippets auf Ihren Computern über einen Ordner Ihrer Wahl gleich, etwa iCloud Drive, OneDrive, Dropbox, Syncthing oder eine Netzwerkfreigabe. Die Dateien sind verschlüsselt, und es gibt kein Konto und keinen Server von uns. Ausprobiert wurde es mit gewöhnlichen Ordnern, noch nicht mit den echten Cloud-Programmen.</dd>
+        <dt>Team-Ordner <span class="plate plate-muted">standardmäßig aus</span></dt><dd>Einstellungen, Teams: Teilen Sie Sessions über einen Ordner, den das Team schon hat. Es gibt kein Konto und keinen Server. Passwörter, Schlüssel und Befehle werden nie geteilt, und eine neue oder verschobene Session fragt vor der ersten Verbindung nach. <a href="/de/articles/team-folders-shared-ssh-sessions">Schritt für Schritt</a>.</dd>
         <dt>Export</dt><dd>Eine Datei mit allem oder eine CSV-Tabelle Ihrer Sessions. Keine von beiden ist verschlüsselt.</dd>
       </dl>
+      <figure class="detail-figure post-figure post-shot"><a class="zoom detail-frame" href="/assets/shots1120/v1-team-folders-dark.png"><picture><source type="image/webp" srcset="/assets/shots1120/v1-team-folders-dark.webp"><img src="/assets/shots1120/v1-team-folders-dark.png" width="1120" height="700" loading="lazy" decoding="async" alt="Einstellungen, Teams in MyXterm: ein Team-Ordner und die Sessions, die aus ihm kommen."></picture></a><figcaption>Ein Team-Ordner. Demodaten. <span class="view-hint">Ganzes Fenster ansehen</span></figcaption></figure>
 
       <h2 id="agents">Einen KI-Agenten einen Befehl ausführen lassen</h2>
       <dl data-i18n="fact" class="facts tour">
@@ -249,6 +269,7 @@
       <ul data-i18n="fact">
         <li><strong>Nur unter macOS:</strong> Webseiten von Geräten in einem Tab und das Hinausziehen von Dateien aus dem Files-Panel in den Finder.</li>
         <li><strong>Nur unter Windows:</strong> der experimentelle X-Server, die Windows-Taste in einem Remotedesktop und Administrator-Shells.</li>
+        <li><strong>Nur unter macOS und Windows:</strong> ein Remotedesktop auf mehreren Monitoren. Unter Linux bleibt er in seinem Tab.</li>
         <li><strong>Nur unter macOS und Linux:</strong> der MCP-Server für KI-Agenten und ZMODEM in lokalen Tabs.</li>
         <li><strong>SSH:</strong> Windows beginnt mit der eingebauten Engine, macOS und Linux mit dem OpenSSH des Systems. Sie können das pro Session ändern.</li>
         <li><strong>Tasten:</strong> <kbd>&#8984;</kbd> auf einem Mac ist unter Windows und Linux meist <kbd>Ctrl+Shift</kbd>.</li>
@@ -258,8 +279,6 @@
       <h2 id="not-yet">Was noch fehlt</h2>
       <p data-i18n="fact">Diese Dinge sind heute nicht im Programm. Die Reihenfolge sagt nichts über Termine aus.</p>
       <ul data-i18n="fact" id="missing">
-        <li data-status-of="PROTO-105=planned">Mehrere Monitore für eine RDP-Session</li>
-        <li data-status-of="PROTO-106=planned">Remote Desktop Gateway</li>
         <li data-status-of="PROTO-103=planned">Anmeldung mit Microsoft Entra und Azure Virtual Desktop</li>
         <li data-status-of="PROTO-004=in_progress">VNC-Zwischenablage und -Dateiübertragung</li>
         <li data-status-of="VAULT-102=partial">Passwörter aus 1Password, Bitwarden oder KeePassXC bei der Anmeldung (Sie können sie einrichten und testen, mehr nicht)</li>
@@ -270,8 +289,7 @@
         <li data-status-of="EDIT-001=planned">Ein Texteditor im Programm</li>
         <li data-status-of="REC-001=planned">Aufzeichnung und Wiedergabe von Sessions</li>
         <li data-status-of="APP-110=planned">Eine Sperre für das Programm nach einiger Leerlaufzeit</li>
-        <li data-status-of="TEAM-001=planned">Gemeinsame Sessions für ein Team</li>
-        <li data-status-of="SRV-001=planned">TFTP und andere eingebaute Server</li>
+        <li data-status-of="SRV-001=partial">Eingebaute FTP- und NFS-Server</li>
         <li data-status-of="MOB-001=planned">Apps für iOS und Android</li>
       </ul>
       <p data-i18n="fact">Viele vorhandene Funktionen tun noch nicht alles, was wir für sie planen. <a href="/de/docs/features">Funktionsstand nach ID</a> zeigt den Stand jeder einzelnen.</p>
@@ -295,7 +313,7 @@
       </ul>
       </div>
       </div>
-      <p data-i18n="fact" class="updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p data-i18n="fact" class="updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </main>
   <footer class="site-footer">
@@ -344,7 +362,7 @@
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>MobaXterm und die anderen hier genannten Produkte sind Marken ihrer Inhaber; MyXterm ist mit keinem von ihnen verbunden, von keinem empfohlen oder gesponsert. Sie werden nur genannt, um die Kompatibilität zu beschreiben.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-26">26.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-27">27.12.2026</time></p>
     </div>
   </footer>
 </body>

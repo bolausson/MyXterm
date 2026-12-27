@@ -33,19 +33,19 @@
   <meta property="og:title" content="SSH jump host and ProxyJump explained | MyXterm">
   <meta property="og:description" content="SSH jump hosts explained: ssh -J, ProxyJump in ~/.ssh/config, scp and rsync through a bastion, common errors, and why to avoid agent forwarding.">
   <meta property="og:url" content="https://myxterm.org/articles/ssh-jump-host-proxyjump">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MyXterm on a Mac: the session tree, an SSH terminal and the Files panel (SFTP) in one window.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSH jump host and ProxyJump explained | MyXterm">
   <meta name="twitter:description" content="SSH jump hosts explained: ssh -J, ProxyJump in ~/.ssh/config, scp and rsync through a bastion, common errors, and why to avoid agent forwarding.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://myxterm.org/assets/og-card-1-0.png">
   <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH jump hosts", "item": "https://myxterm.org/articles/ssh-jump-host-proxyjump"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH jump hosts and ProxyJump explained: -J, ~/.ssh/config and the errors you meet", "description": "SSH jump hosts explained: ssh -J, ProxyJump in ~/.ssh/config, scp and rsync through a bastion, common errors, and why to avoid agent forwarding.", "datePublished": "2026-12-07", "dateModified": "2026-12-26", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH jump hosts and ProxyJump explained: -J, ~/.ssh/config and the errors you meet", "description": "SSH jump hosts explained: ssh -J, ProxyJump in ~/.ssh/config, scp and rsync through a bastion, common errors, and why to avoid agent forwarding.", "datePublished": "2026-12-07", "dateModified": "2026-12-27", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card-1-0.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is the difference between ProxyJump and ProxyCommand?", "acceptedAnswer": {"@type": "Answer", "text": "Both send your SSH connection through another host. ProxyJump, from OpenSSH 7.3, takes a list of jump hosts and does the forwarding for you. ProxyCommand runs any command you give it, such as ssh -W %h:%p bastion, so it also works with older versions and with proxies that are not SSH."}}, {"@type": "Question", "name": "Does my private key have to be on the jump host?", "acceptedAnswer": {"@type": "Answer", "text": "No. With ProxyJump your computer signs in to the jump host and to the target itself, so the key stays on your computer. Only the public key has to be in authorized_keys on each machine you sign in to."}}, {"@type": "Question", "name": "Can the jump host read my session?", "acceptedAnswer": {"@type": "Answer", "text": "No. The session to the target is encrypted from your computer to the target, and the jump host only passes the bytes along. It does see that you connected, when, and to which address."}}, {"@type": "Question", "name": "How do I copy files through a jump host?", "acceptedAnswer": {"@type": "Answer", "text": "scp and sftp accept -J like ssh, and rsync can use ssh -J as its remote shell. With a ProxyJump line in ~/.ssh/config, every tool that runs ssh uses the jump host without extra options."}}]}</script>
 </head>
 <body>
@@ -141,7 +141,7 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
       <p>Keep the bastion's own SSH logs: with ProxyJump they show who connected and which internal address they went on to.</p>
 
       <h2 id="myxterm">Jump hosts in MyXterm</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.5">v0.1.5</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v1.0.0">v1.0.0</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
       <p data-i18n="fact">Jump hosts are a setting of each saved SSH session <a class="src" href="#s-mx">[6]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>One field.</strong> The session editor's Network page has a <q>Jump hosts</q> field that takes a ProxyJump chain in order, such as <code>admin@bastion.example.com,netops@192.0.2.10:2222</code>. Each hop is checked when you save.</li>
@@ -200,7 +200,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
         <li id="s-sshd">OpenSSH, <code>sshd_config</code> manual page (<code>AllowTcpForwarding</code>, <code>PermitOpen</code>, <code>Match</code>): <a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
         <li id="s-mx">MyXterm: SSH-009 and SSH-010 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>, the jump host entries in <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, and <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/connect.rs">apps/desktop/src/connect.rs</a></li>
       </ol>
-      <p class="updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
       </article>
     </div>
   </main>
@@ -250,7 +250,7 @@ ssh -t admin@jump.example.com telnet sw-old.example.com</code></pre>
       <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Rust and Cargo are trademarks of the Rust Foundation. Docker is a trademark of Docker, Inc.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
-      <p class="updated footer-updated">Last updated <time datetime="2026-12-26">2026-12-26</time></p>
+      <p class="updated footer-updated">Last updated <time datetime="2026-12-27">2026-12-27</time></p>
     </div>
   </footer>
 </body>
