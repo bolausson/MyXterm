@@ -5702,6 +5702,11 @@ src = "{name} (read only)"
 tgt = "{name}（只读）"
 draft = "machine"
 
+[msg.26f64849ac1e8d81]
+src = "A password or setup key is still being stored. Wait for that, or save again to go on."
+tgt = "密码或设置密钥仍在保存中。请等待完成，或再次保存以继续。"
+draft = "machine"
+
 [msg.26f8c70ffa966241]
 src = "Also a shell on this computer"
 tgt = "同时提供此计算机上的 shell"
@@ -9067,6 +9072,11 @@ draft = "machine"
 [msg.3eec831c7defc252]
 src = "Save output with colours…"
 tgt = "保存带颜色的输出…"
+draft = "machine"
+
+[msg.3ef13761dff6f724]
+src = "A password or setup key was typed that this session doesn't use any more. Save again to go on without it."
+tgt = "输入了此会话已不再使用的密码或设置密钥。请再次保存，以在没有它的情况下继续。"
 draft = "machine"
 
 [msg.3f001bc5fbf27d60]
@@ -20239,6 +20249,11 @@ src = 'the address of "{via}" could not be found'
 tgt = "找不到“{via}”的地址"
 draft = "machine"
 
+[msg.8b00cd9470e91095]
+src = "The host or the user name was changed, too. Press “{cancel}” beside the setup key and save the session. Then set the code up again."
+tgt = "主机或用户名也已更改。请按设置密钥旁边的“{cancel}”并保存会话，然后重新设置验证码。"
+draft = "machine"
+
 [msg.8b13abe1fef4851a]
 ctx = "no remote command"
 src = "No"
@@ -28801,6 +28816,11 @@ src_other = "{n} items differ or need a look. They stay as they are here and wai
 tgt_other = "有 {n} 项不同或需要查看。它们在此处保持原样，等待您的决定。"
 draft = "machine"
 
+[msg.c504048b050a67ca]
+src = "The address, user name, type or route was changed, too. Press “{cancel}” beside the new password and save the session. Then change its password."
+tgt = "地址、用户名、类型或路由也已更改。请按新密码旁边的“{cancel}”并保存会话，然后再更改其密码。"
+draft = "machine"
+
 [msg.c5105273bf74f5a0]
 src = "App setting (on)"
 tgt = "应用设置（开）"
@@ -33882,6 +33902,11 @@ src = "There's no private control-socket directory, so Files can't share the ter
 tgt = "没有私有的控制套接字目录，因此文件功能无法共享终端的登录。终端照常工作。"
 draft = "machine"
 
+[msg.e64797e6def84511]
+src = "The setup key of the one-time code isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "一次性验证码的设置密钥尚未保存。请先按“{save}”，或按旁边的“{cancel}”。"
+draft = "machine"
+
 [msg.e653b6ffdbb40afe]
 src = "Runs on connect: {cmd}"
 tgt = "连接时运行：{cmd}"
@@ -35149,6 +35174,11 @@ draft = "machine"
 [msg.ee3b934b9111b50b]
 src = "PROD: “{name}” would accept connections from the network into a PROD host. Press Start again to allow network listeners for this app run and start it; Esc cancels."
 tgt = "PROD：“{name}”将接受来自网络、通往 PROD 主机的连接。再次按“启动”以在本次运行中允许网络监听并启动它；按 Esc 取消。"
+draft = "machine"
+
+[msg.ee3fd2ad03b2dd3d]
+src = "The new password isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "新密码尚未保存。请先按“{save}”，或按旁边的“{cancel}”。"
 draft = "machine"
 
 [msg.ee57854df27dc078]

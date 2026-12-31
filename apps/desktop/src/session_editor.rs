@@ -48,6 +48,14 @@ pub enum EditorEvent {
     CredentialsChanged,
 }
 
+fn pw_save_label() -> &'static str {
+    tr!(button, ctx = "password sheet", "Save new password")
+}
+
+fn pw_cancel_label() -> &'static str {
+    tr!(button, ctx = "session editor question", "Cancel")
+}
+
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
 /// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
 type PasswordChange = crate::password_change::PasswordFields;
@@ -3346,6 +3354,118 @@ impl SessionEditor {
         true
     }
 
+    /// The session can have got a login since this form was opened with it ("Remember this password"): the saved one, `now`,
+    /// keeps it in `new`, what the form saves, if nobody chose another login here and it still leads to the same place. The
+    /// same for "Never for this session", said about its folder's sign-in.
+    pub fn keep_late_logins(&self, new: &mut Entry, now: &Entry) {
+        let was = &self.base;
+        // The gateway's belongs to the gateway, wherever the computer is.
+        if let (Some(new), Some(now)) = (&mut new.desktop.gateway, &now.desktop.gateway) {
+            let was = was.desktop.gateway.as_ref();
+            let was = was.and_then(|g| g.credential.as_ref());
+            let same = new.address() == now.address() && new.user == now.user;
+            if same && !new.same_user && new.credential.as_ref() == was {
+                new.credential = now.credential.clone();
+            }
+        }
+        let same_kind = new.kind == now.kind;
+        let chosen = new.own.sign_in != was.own.sign_in;
+        if !chosen && same_kind {
+            new.own.sign_in = now.own.sign_in;
+        }
+        if new.own.root == was.own.root && same_kind {
+            new.own.root = now.own.root;
+        }
+        if chosen || crate::place::of(new) != crate::place::of(now) {
+            return;
+        }
+        let ticked = new.desktop.blank_password && !was.desktop.blank_password;
+        if new.credential == was.credential && !ticked {
+            new.credential = now.credential.clone();
+            new.desktop.blank_password &= now.credential.is_none();
+        }
+    }
+
+    /// Save wasn't possible: the form stays, and says why.
+    pub fn failed(&mut self, why: String, cx: &mut Context<Self>) {
+        self.error = Some(why);
+        cx.notify();
+    }
+
+    /// Something is typed under "Change password\u2026".
+    fn password_typed(&self, cx: &App) -> bool {
+        let typed = |f: &Entity<SecureInput>| !f.read(cx).is_empty();
+        (self.pw_change.as_ref()).is_some_and(|p| typed(&p.secret) || typed(&p.again))
+    }
+
+    /// The buttons are named as they are labelled.
+    fn password_unsaved() -> String {
+        tr!(
+            "The new password isn't saved yet. Press \u{201c}{save}\u{201d} first, or \u{201c}{cancel}\u{201d} beside it.",
+            save = pw_save_label(),
+            cancel = pw_cancel_label()
+        )
+    }
+
+    fn being_stored() -> &'static str {
+        tr!("A password or setup key is still being stored. Wait for that, or save again to go on.")
+    }
+
+    fn not_used() -> &'static str {
+        tr!(
+            "A password or setup key was typed that this session doesn't use any more. Save again to go on without it."
+        )
+    }
+
+    /// The store has answered.
+    fn stored(&mut self) {
+        self.error.take_if(|e| e == Self::being_stored());
+    }
+
+    /// Why Save would lose a password or a setup key: it is typed and not stored by its own button, or that isn't done yet.
+    fn typed_unsaved(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        let said = |ed: &Self, text: &str| ed.error.as_deref() == Some(text);
+        // A store that never answers doesn't stop Save for good.
+        if (self.pw_busy.is_some() || self.code.busy.is_some()) && !said(self, Self::being_stored())
+        {
+            return Some(Self::being_stored().into());
+        }
+        let (pw, code) = (self.password_typed(cx), self.code_typed(cx));
+        if !pw && !code {
+            return None;
+        }
+        // What is wrong with the form comes first.
+        let entry = self.build(cx).ok()?;
+        let shape = self.shape(cx);
+        let pw_shown = shape.pw_fields && signs_in(self.kind, self.ftp_anonymous);
+        let code_shown = self.code_shown(cx);
+        if pw && !pw_shown || code && !code_shown {
+            // The type or the way to sign in was changed: their buttons aren't there any more.
+            if !said(self, Self::not_used()) {
+                return Some(Self::not_used().into());
+            }
+            if let Some(p) = self.pw_change.take_if(|_| !pw_shown) {
+                p.clear(cx);
+            }
+            if let Some(s) = self.code.setup.take_if(|_| !code_shown) {
+                s.key.update(cx, |k, cx| k.clear(cx));
+            }
+        }
+        if pw && pw_shown {
+            // Changed as well: that button would send the user back to Save.
+            let moved = !self.is_new && crate::place::of(&entry) != crate::place::of(&self.base);
+            return Some(if moved {
+                tr!(
+                    "The address, user name, type or route was changed, too. Press \u{201c}{cancel}\u{201d} beside the new password and save the session. Then change its password.",
+                    cancel = pw_cancel_label()
+                )
+            } else {
+                Self::password_unsaved()
+            });
+        }
+        (code && code_shown).then(|| self.code_unsaved(cx))
+    }
+
     fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
         if self.split_host(cx) {
             // Once the fields have told of their change: that takes away an error or a question that is shown.
@@ -3354,6 +3474,9 @@ impl SessionEditor {
                 this.update(cx, |this, cx| this.save(connect, cx)).ok();
             });
             return;
+        }
+        if let Some(why) = self.typed_unsaved(cx) {
+            return self.failed(why, cx);
         }
         match self.build(cx) {
             Ok(entry) => {
@@ -3366,6 +3489,7 @@ impl SessionEditor {
                     cx.notify();
                     return;
                 }
+                self.error = None;
                 cx.emit(EditorEvent::Save {
                     entry: Box::new(entry),
                     connect,
@@ -5289,6 +5413,10 @@ impl SessionEditor {
             cx.notify();
             return;
         }
+        if self.code_typed(cx) && self.code_shown(cx) {
+            self.pw_notice = Some((self.code_unsaved(cx), true));
+            return cx.notify();
+        }
         self.close_code_setup(window, cx);
         let change = PasswordChange::new(cx);
         window.focus(&change.secret.focus_handle(cx), cx);
@@ -5302,6 +5430,8 @@ impl SessionEditor {
     fn close_password_change(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(p) = self.pw_change.take() {
             p.clear(cx);
+            self.error = None; // see `typed_unsaved`
+            self.code.notice = None;
             // Back to Change password (it shows again), else the sign-in choice: never to the sheet itself, where
             // the next Tab would start over at the top (S14.01).
             let back: Stop = if self.shape(cx).pw_listed {
@@ -5455,6 +5585,7 @@ impl SessionEditor {
             move |v, result, window, cx| {
                 v.pw_busy = None;
                 v._pw_task = None;
+                v.stored();
                 done(v, result, window, cx);
                 cx.emit(EditorEvent::CredentialsChanged);
                 cx.notify();
@@ -5542,7 +5673,7 @@ impl SessionEditor {
                                     if busy {
                                         tr!(button, ctx = "password sheet", "Saving\u{2026}")
                                     } else {
-                                        tr!(button, ctx = "password sheet", "Save new password")
+                                        pw_save_label()
                                     },
                                     true,
                                 ),
@@ -5556,12 +5687,7 @@ impl SessionEditor {
                         .child(
                             self.stop(
                                 Button::PwCancel.into(),
-                                Workspace::button(
-                                    "pw-cancel",
-                                    "close",
-                                    tr!(button, ctx = "session editor question", "Cancel"),
-                                    false,
-                                ),
+                                Workspace::button("pw-cancel", "close", pw_cancel_label(), false),
                                 cx,
                             )
                             .h(px(26.0))
@@ -7864,6 +7990,10 @@ impl SessionEditor {
 
 #[cfg(test)]
 impl SessionEditor {
+    pub(crate) fn error_for_test(&self) -> Option<String> {
+        self.error.clone()
+    }
+
     pub(crate) fn save_new_for_test(&mut self, host: &str, cx: &mut Context<Self>) {
         self.host.update(cx, |t, cx| t.set_text(host, cx));
         self.save(false, cx);
@@ -8068,11 +8198,18 @@ impl Render for SessionEditor {
                 .gap_2()
                 .text_size(px(size::UI_TEXT))
                 .text_color(c(color::ERROR))
-                .child(crate::select_text::select_text(
-                    "editor-error",
-                    0,
-                    e.clone(),
-                )),
+                .child(
+                    // Wraps rather than cuts, as above.
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .debug_selector(|| "editor-error".into())
+                        .child(crate::select_text::select_text(
+                            "editor-error",
+                            0,
+                            e.clone(),
+                        )),
+                ),
             (None, Some(p)) => {
                 let p2 = p.clone();
                 div()
@@ -8277,7 +8414,14 @@ impl Render for SessionEditor {
                             .flex()
                             .flex_col()
                             .gap_2()
-                            .child(div().h(px(22.0)).flex().items_center().child(footer_left))
+                            .child(
+                                div()
+                                    .min_h(px(22.0))
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .child(footer_left),
+                            )
                             .child(
                                 div()
                                     .flex()
@@ -10994,6 +11138,148 @@ mod env_custom_ui_tests {
         ed.read_with(cx, |e, _| {
             assert!(e.pw_change.is_some() && e.pw_busy.is_none() && e.pw_notice.is_some())
         });
+    }
+
+    /// Typed under "Change password…", but not stored by its own button: Save would close the form, and the old password
+    /// would stay without a word.
+    #[gpui::test]
+    fn save_never_drops_a_typed_new_password(cx: &mut TestAppContext) {
+        cx.update(crate::text_input::bind_keys);
+        let mut e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
+        e.credential = Some("c1".into());
+        let creds = vec![("c1".to_string(), "Lab".to_string())];
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), creds, window, cx)
+        });
+        let saved = std::rc::Rc::new(std::cell::Cell::new(0));
+        let seen = saved.clone();
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() + usize::from(matches!(ev, EditorEvent::Save { .. })));
+            })
+            .detach();
+        });
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        let error = |cx: &mut VisualTestContext| ed.read_with(cx, |e, _| e.error.clone());
+        ed.update_in(cx, |e, window, cx| e.open_password_change(window, cx));
+        cx.run_until_parked();
+        cx.simulate_input("typed");
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0);
+        assert!(error(cx).is_some_and(|e| e.contains("Save new password")));
+        assert!(
+            ed.read_with(cx, |e, _| e.pw_change.is_some()),
+            "still there"
+        );
+        cx.simulate_keystrokes(crate::platform::key("cmd-shift-enter", "ctrl-shift-enter"));
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0, "Save & connect");
+        // The address was changed as well: "Save new password" would only send the user back to Save.
+        let host = |to: &str, cx: &mut VisualTestContext| {
+            let field = ed.read_with(cx, |e, _| e.host.clone());
+            cx.update(|_, cx| field.update(cx, |f, cx| f.set_text(to, cx)));
+            cx.run_until_parked();
+        };
+        host("192.0.2.66", cx);
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0);
+        let said = error(cx).expect("why");
+        assert!(
+            !said.contains("Save new password") && said.contains("address"),
+            "{said}"
+        );
+        host("192.0.2.10", cx);
+        // The store is still at work.
+        ed.update(cx, |e, _| e.pw_busy = Some("Saving".into()));
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0, "being stored");
+        assert!(error(cx).is_some_and(|e| e.contains("being stored")));
+        ed.update(cx, |e, cx| {
+            assert!(
+                e.typed_unsaved(cx)
+                    .is_none_or(|w| !w.contains("being stored")),
+                "a store that never answers"
+            );
+            e.pw_busy = None;
+            e.stored();
+            assert_eq!(e.error, None, "it has answered");
+            // Its fields aren't there any more: nothing on screen could be pressed.
+            e.kind = Kind::Vnc;
+            let why = e.typed_unsaved(cx).expect("said first");
+            assert!(why.contains("without it") && e.password_typed(cx), "{why}");
+            e.failed(why, cx);
+            assert!(e.typed_unsaved(cx).is_none() && e.pw_change.is_none());
+            e.kind = Kind::Ssh;
+        });
+        ed.update_in(cx, |e, window, cx| {
+            e.close_password_change(window, cx);
+            e.open_password_change(window, cx);
+        });
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!((saved.get(), error(cx)), (1, None));
+    }
+
+    /// The longest message there is, in German, in a small window: it wraps, and the buttons stay in sight.
+    #[gpui::test]
+    fn a_long_message_is_whole(cx: &mut TestAppContext) {
+        let e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        let german = myxterm_l10n::Lang::from_code("de").expect("German");
+        let text = myxterm_l10n::with_lang(german, || {
+            tr!(
+                "The address, user name, type or route was changed, too. Press \u{201c}{cancel}\u{201d} beside the new password and save the session. Then change its password.",
+                cancel = pw_cancel_label()
+            )
+        });
+        ed.update(cx, |e, cx| e.failed("Kurz".into(), cx));
+        for w in [1000.0, 640.0] {
+            cx.simulate_resize(gpui::size(px(w), px(560.0)));
+            let at = |text: &str, cx: &mut VisualTestContext| {
+                ed.update(cx, |e, cx| e.failed(text.into(), cx));
+                cx.run_until_parked();
+                let save =
+                    ed.read_with(cx, |e, _| e.stop_bounds.borrow()[&Stop::from(Button::Save)]);
+                (cx.debug_bounds("editor-error").expect("drawn"), save)
+            };
+            let (short, _) = at("Kurz", cx);
+            let (long, save) = at(&text, cx);
+            assert!(
+                long.size.height > short.size.height * 1.5,
+                "{w}: it wraps: {long:?}"
+            );
+            assert!(
+                long.right() <= px(w) && long.bottom() <= save.top(),
+                "{w}: {long:?} {save:?}"
+            );
+            assert!(save.bottom() <= px(560.0), "{w}: {save:?}");
+        }
+    }
+
+    /// The buttons stay English until a native reader has read the catalog, the messages don't: a message names a button as it
+    /// is labelled, and never the form's own Cancel, which would close it.
+    #[test]
+    fn the_messages_name_the_buttons_as_they_are_labelled() {
+        let mut differ = 0;
+        for lang in ["de", "es", "fr", "pt-BR", "ru", "uk", "zh-CN"] {
+            let lang = myxterm_l10n::Lang::from_code(lang).expect("a language");
+            myxterm_l10n::with_lang(lang, || {
+                let said = SessionEditor::password_unsaved();
+                for label in [pw_save_label(), pw_cancel_label()] {
+                    assert!(said.contains(label), "{said}");
+                }
+                let form = tr!(ctx = "session editor", "Cancel");
+                differ += usize::from(form != pw_cancel_label());
+                assert!(form == pw_cancel_label() || !said.contains(form), "{said}");
+            });
+        }
+        assert!(differ > 0, "else this test shows nothing");
     }
 
     /// GHSA-46cm-f6wh-mw2h: with the system's ssh a session without a port takes it from ~/.ssh/config, so a written 22

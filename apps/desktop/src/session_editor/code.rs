@@ -70,8 +70,8 @@ pub(super) struct CodeRow {
     pub(super) setup: Option<Setup>,
     /// The code whose Remove was pressed once; another host or user in the form isn't armed by it.
     armed: Option<String>,
-    busy: Option<String>,
-    notice: Option<(String, bool)>,
+    pub(super) busy: Option<String>,
+    pub(super) notice: Option<(String, bool)>,
     _task: Option<Task<()>>,
     /// A picture being read.
     _read: Option<Task<()>>,
@@ -119,6 +119,14 @@ impl CodeRow {
 /// What the Tab order needs: (the row's button shows, Remove shows, the fields are open, the clipboard can be emptied).
 pub(super) type CodeShape = (bool, bool, bool, bool);
 
+fn save_label() -> &'static str {
+    tr!(button, "Save setup key")
+}
+
+fn cancel_label() -> &'static str {
+    tr!(button, ctx = "one-time code", "Cancel")
+}
+
 impl SessionEditor {
     /// Whom this session signs in as, as the connection would: Username, else the credential's name, else this
     /// computer's user. `None` without a host or with a port that isn't one.
@@ -158,6 +166,33 @@ impl SessionEditor {
         (to.is_some() && !open, set && !open, open, copied)
     }
 
+    /// Something is typed in the field for the setup key.
+    pub(super) fn code_typed(&self, cx: &App) -> bool {
+        (self.code.setup.as_ref()).is_some_and(|s| !s.key.read(cx).is_empty())
+    }
+
+    /// Whether the row with the field is on screen ([`Self::code_row`]).
+    pub(super) fn code_shown(&self, cx: &App) -> bool {
+        self.code_shape(cx).2 && self.code_to(cx).is_some()
+    }
+
+    /// The buttons are named as they are labelled.
+    pub(super) fn code_unsaved(&self, cx: &App) -> String {
+        let to = self.code.setup.as_ref().map(|s| &s.to);
+        if self.code_to(cx).as_ref() != to {
+            // "Save setup key" would only start over.
+            return tr!(
+                "The host or the user name was changed, too. Press \u{201c}{cancel}\u{201d} beside the setup key and save the session. Then set the code up again.",
+                cancel = cancel_label()
+            );
+        }
+        tr!(
+            "The setup key of the one-time code isn't saved yet. Press \u{201c}{save}\u{201d} first, or \u{201c}{cancel}\u{201d} beside it.",
+            save = save_label(),
+            cancel = cancel_label()
+        )
+    }
+
     fn open_code_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.code.armed = None;
         self.code.notice = None;
@@ -174,6 +209,10 @@ impl SessionEditor {
             ));
             return cx.notify();
         }
+        if self.password_typed(cx) {
+            self.code.notice = Some((Self::password_unsaved(), true));
+            return cx.notify();
+        }
         self.close_password_change(window, cx);
         let key = cx.new(|cx| SecureInput::new(tr!("setup key or otpauth:// link"), cx));
         window.focus(&key.focus_handle(cx), cx);
@@ -185,6 +224,8 @@ impl SessionEditor {
         self.code._read = None;
         if let Some(s) = self.code.setup.take() {
             s.key.update(cx, |k, cx| k.clear(cx));
+            self.error = None; // see `typed_unsaved`
+            self.pw_notice = None;
             if let Some(h) = self.stop_handle(Button::CodeSet.into(), cx) {
                 window.focus(&h, cx);
             }
@@ -421,6 +462,7 @@ impl SessionEditor {
             move |v, result, window, cx| {
                 v.code.busy = None;
                 v.code._task = None;
+                v.stored();
                 v.code.rows = codes::rows();
                 done(v, result, window, cx);
                 cx.emit(EditorEvent::CredentialsChanged);
@@ -530,7 +572,7 @@ impl SessionEditor {
                                 Workspace::button(
                                     "code-save",
                                     "lock",
-                                    tr!(button, "Save setup key"),
+                                    save_label(),
                                     true,
                                 ),
                                 cx,
@@ -544,7 +586,7 @@ impl SessionEditor {
                                 Workspace::button(
                                     "code-cancel",
                                     "close",
-                                    tr!(button, ctx = "one-time code", "Cancel"),
+                                    cancel_label(),
                                     false,
                                 ),
                                 cx,
@@ -671,6 +713,95 @@ impl SessionEditor {
 mod tests {
     use super::*;
     use gpui::{Modifiers, TestAppContext, VisualTestContext};
+
+    #[test]
+    fn save_never_drops_a_typed_setup_key() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::code::tests::typed_key_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// Typed, but not stored by "Save setup key": Save would close the form and lose it.
+    #[gpui::test]
+    #[ignore = "run by its parent in a throw-away profile"]
+    fn typed_key_child(cx: &mut TestAppContext) {
+        cx.update(crate::text_input::bind_keys);
+        let known = crate::keys_view::known_hosts_path().expect("a path");
+        std::fs::create_dir_all(known.parent().expect("folder")).expect("mkdir");
+        std::fs::write(known, KEY_LINE).expect("known_hosts");
+        let mut e = myxterm_sessions::entry("gate", "gate.example", Some("ops"), None);
+        e.ssh.engine = Some(Engine::Builtin);
+        e.credential = Some("c1".into());
+        let creds = vec![("c1".to_string(), "Lab".to_string())];
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), creds, window, cx)
+        });
+        let saved = std::rc::Rc::new(std::cell::Cell::new(0));
+        let seen = saved.clone();
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() + usize::from(matches!(ev, EditorEvent::Save { .. })));
+            })
+            .detach();
+        });
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        ed.update_in(cx, |e, window, cx| e.open_code_setup(window, cx));
+        cx.run_until_parked();
+        cx.simulate_input("GEZDGNBV");
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0);
+        ed.read_with(cx, |e, _| {
+            let said = e.error.clone().unwrap_or_default();
+            assert!(said.contains("Save setup key"), "{said:?}");
+            assert!(e.code.setup.is_some(), "still there");
+        });
+        // Nor does "Change password\u2026" wipe it.
+        ed.update_in(cx, |e, window, cx| {
+            e.open_password_change(window, cx);
+            assert!(e.code_typed(cx) && e.pw_change.is_none());
+            assert!(e.pw_notice.is_some());
+        });
+        // Another host: "Save setup key" would start over, so it isn't named.
+        ed.update(cx, |e, cx| {
+            e.host.update(cx, |t, cx| t.set_text("other.example", cx));
+            let why = e.typed_unsaved(cx).expect("why");
+            assert!(
+                !why.contains(save_label()) && why.contains(cancel_label()),
+                "{why}"
+            );
+            e.host.update(cx, |t, cx| t.set_text("gate.example", cx));
+        });
+        cx.run_until_parked();
+        // With the system's ssh there is no such field: it is said before the key goes.
+        ed.update(cx, |e, _| e.engine = Engine::System);
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 0);
+        ed.update_in(cx, |e, window, cx| {
+            let why = e.error.clone().unwrap_or_default();
+            assert!(why.contains("without it") && e.code_typed(cx), "{why}");
+            assert!(e.typed_unsaved(cx).is_none() && e.code.setup.is_none());
+            e.engine = Engine::Builtin;
+            e.close_code_setup(window, cx);
+        });
+        // A typed new password isn't wiped by the setup either.
+        ed.update_in(cx, |e, window, cx| e.open_password_change(window, cx));
+        cx.run_until_parked();
+        cx.simulate_input("typed");
+        ed.update_in(cx, |e, window, cx| {
+            e.open_code_setup(window, cx);
+            assert!(e.password_typed(cx) && e.code.setup.is_none());
+            e.close_password_change(window, cx);
+            e.open_code_setup(window, cx);
+        });
+        ed.update_in(cx, |e, window, cx| e.close_code_setup(window, cx));
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 1);
+    }
 
     #[test]
     fn a_code_is_bound_to_what_is_shown() {
