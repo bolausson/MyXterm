@@ -48,6 +48,58 @@ pub enum EditorEvent {
     CredentialsChanged,
 }
 
+/// The list of logins is wider than others: a name, and a server beside it.
+const LOGINS_W: f32 = 440.0;
+
+/// The logins that could be read, and why no more. What is wrong with one of them says nothing about the next; a store that
+/// refuses isn't asked for the others: it could show a dialog for each.
+fn until_refused(
+    logins: impl Iterator<Item = myxterm_vault::Result<myxterm_vault::Credential>>,
+) -> (Vec<myxterm_vault::Credential>, Option<String>) {
+    let mut out = Vec::new();
+    for login in logins {
+        match login {
+            Ok(c) => out.push(c),
+            Err(e) if e.of_one_record() => {}
+            Err(e) => return (out, Some(e.to_string())),
+        }
+    }
+    (out, None)
+}
+
+/// What the list of logins knows of their servers ([`SessionEditor::look_for_server`]).
+#[derive(Default)]
+enum LoginServers {
+    #[default]
+    Unread,
+    Reading,
+    /// These, and why not all.
+    Read(Vec<myxterm_vault::Credential>, Option<String>),
+}
+
+/// The first of `hosts` that the name of a login doesn't say, not longer than its place, and how many more there are.
+fn beside(label: &str, hosts: &[String]) -> Option<gpui::SharedString> {
+    const LONG: usize = 28;
+    let said = |h: &&String| {
+        let mut words = label.split([' ', '@', ',', '/', '(', ')']);
+        words.any(|w| {
+            w.strip_prefix(h.as_str())
+                .is_some_and(|r| r.is_empty() || r.starts_with(':'))
+        })
+    };
+    let mut more = hosts.iter().filter(|h| *h != "*" && !said(h));
+    let first = more.next()?;
+    let mut text: String = first.chars().take(LONG).collect();
+    if text.len() < first.len() {
+        text.push('\u{2026}');
+    }
+    match more.count() {
+        0 => {}
+        n => text.push_str(&format!(" +{n}")),
+    }
+    Some(text.into())
+}
+
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
 /// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
 type PasswordChange = crate::password_change::PasswordFields;
@@ -1295,6 +1347,8 @@ pub struct SessionEditor {
     /// The mouse button went down on a list's button while the list was open: that closes it, and the click doesn't open
     /// it again.
     press_closes: bool,
+    /// The saved logins with their servers, once a search needed them ([`Self::look_for_server`]).
+    login_servers: LoginServers,
     /// The open list of saved logins, and the button it belongs to ("Sign in with" or the proxy's password).
     login_list: Option<(
         Button,
@@ -2202,6 +2256,7 @@ impl SessionEditor {
             icon_failed: std::rc::Rc::new(|_, _| ()),
             folder_list: None,
             press_closes: false,
+            login_servers: Default::default(),
             login_list: None,
             telnet_port,
             rdp_port,
@@ -5667,33 +5722,18 @@ impl SessionEditor {
         if self.login_list.is_some() {
             return self.close_logins(window, cx);
         }
-        let row = |id: &str, label: &str, icon| crate::list_picker::PickItem {
-            id: id.to_string().into(),
-            label: label.to_string().into(),
-            detail: None,
-            swatch: None,
-            font: None,
-            icon,
-            words: None,
-        };
-        let mut logins: Vec<_> = self.credentials.iter().collect();
-        logins.sort_by_key(|(_, label)| label.to_lowercase());
-        let folder = (which == Button::SignIn)
-            .then(|| self.folder_label(cx))
-            .flatten();
-        let from_folder = folder.is_some() && !self.own_sign_in(cx);
-        let mut items: Vec<_> = (folder.iter())
-            .map(|l| row(from_folder::ROW, l, Some("folder".into())))
-            .collect();
-        items.push(row("", self.no_login(which), None));
-        items.extend(logins.iter().map(|(id, l)| row(id, l, Some("key".into()))));
+        let items = self.login_rows(which, cx);
         let now = match self.chosen_login(which) {
-            None if from_folder => from_folder::ROW.to_owned(),
+            None if items[0].id == from_folder::ROW && !self.own_sign_in(cx) => {
+                from_folder::ROW.to_owned()
+            }
             login => login.cloned().unwrap_or_default(),
         };
         let name = tr!(ctx = "list name", "Login");
-        let list =
-            cx.new(|cx| crate::list_picker::ListPicker::new(name, items, now.into(), true, cx));
+        let list = cx.new(|cx| {
+            crate::list_picker::ListPicker::new(name, items, now.into(), true, cx).wide(LOGINS_W)
+        });
+        cx.observe(&list, Self::look_for_server).detach();
         let sub = cx.subscribe_in(
             &list,
             window,
@@ -5711,6 +5751,103 @@ impl SessionEditor {
         window.focus(&list.read(cx).focus_handle(cx), cx);
         self.login_list = Some((which, (list, sub)));
         cx.notify();
+    }
+
+    /// "No login", then the saved ones by name; what [`Self::look_for_server`] read can be searched, too, and a server that
+    /// the name doesn't say stands beside it.
+    fn login_rows(&self, which: Button, cx: &App) -> Vec<crate::list_picker::PickItem> {
+        let row = |id: &str, label: &str, icon| crate::list_picker::PickItem {
+            id: id.to_string().into(),
+            label: label.to_string().into(),
+            detail: None,
+            swatch: None,
+            font: None,
+            icon,
+            words: None,
+        };
+        let mut logins: Vec<_> = self.credentials.iter().collect();
+        logins.sort_by_key(|(_, label)| label.to_lowercase());
+        let login = |(id, label): &(String, String)| {
+            let mut item = row(id, label, Some("key".into()));
+            if let LoginServers::Read(all, _) = &self.login_servers
+                && let Some(c) = all.iter().find(|c| c.id == *id)
+            {
+                let user = c.username.as_deref().unwrap_or_default();
+                item.words = Some(format!("{user} {}", c.hosts.join(" ")).into());
+                item.detail = beside(label, &c.hosts);
+            }
+            item
+        };
+        // The folder's own value comes first. It isn't found by the servers of its login: that has a row of its own.
+        let folder = (which == Button::SignIn)
+            .then(|| self.folder_label(cx))
+            .flatten()
+            .map(|l| row(from_folder::ROW, &l, Some("folder".into())));
+        (folder.into_iter())
+            .chain([row("", self.no_login(which), None)])
+            .chain(logins.into_iter().map(login))
+            .collect()
+    }
+
+    /// No login has a name with what is typed: it may be a server. For which servers a login is, its record in the keychain
+    /// says, which holds the password as well (ADR-0003: lists are drawn without it). So the records are read only now, once
+    /// for this form. On macOS, which can ask for each of them, not again in this run after a refusal. The list says what it
+    /// didn't search.
+    fn look_for_server(
+        &mut self,
+        list: Entity<crate::list_picker::ListPicker>,
+        cx: &mut Context<Self>,
+    ) {
+        static REFUSED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        if matches!(self.login_servers, LoginServers::Unread) {
+            if let Some(why) = REFUSED.get() {
+                self.login_servers = LoginServers::Read(Vec::new(), Some(why.clone()));
+            } else if list.read(cx).finds_nothing(from_folder::ROW, cx) {
+                self.login_servers = LoginServers::Reading;
+                let ids: Vec<_> = self.credentials.iter().map(|(id, _)| id.clone()).collect();
+                let read =
+                    crate::vault_io::spawn(move || match crate::credentials_view::open_store() {
+                        Ok(store) => until_refused(ids.iter().map(|id| store.details(id))),
+                        Err(why) => (Vec::new(), Some(why)),
+                    });
+                cx.spawn(async move |this, cx| {
+                    let lost = |_| (Vec::new(), Some(crate::vault_io::lost().to_string()));
+                    let (all, why) = read.await.unwrap_or_else(lost);
+                    if let Some(why) = why.as_ref().filter(|_| crate::platform::IS_MAC) {
+                        let _ = REFUSED.set(why.clone());
+                    }
+                    let _ = this.update(cx, |this, cx| {
+                        this.login_servers = LoginServers::Read(all, why);
+                        if let Some((which, (list, _))) = &this.login_list {
+                            let items = this.login_rows(*which, cx);
+                            list.update(cx, |l, cx| l.set_items(items, cx));
+                        }
+                    });
+                })
+                .detach();
+            }
+        }
+        let looking = || tr!("Looking for a login for this server\u{2026}").into();
+        let below = |text: String| list.read(cx).searches(cx).then(|| text.into());
+        let (looking, below) = match &self.login_servers {
+            LoginServers::Reading => (Some(looking()), None),
+            LoginServers::Unread => (
+                None,
+                below(
+                    tr!("Only names were searched. If none fits, the servers are searched, too.")
+                        .into(),
+                ),
+            ),
+            LoginServers::Read(_, Some(why)) => (
+                None,
+                below(tr!(
+                    "Not every login can be found by its server: {why}",
+                    why = why
+                )),
+            ),
+            LoginServers::Read(_, None) => (None, None),
+        };
+        list.update(cx, |l, cx| l.set_search_notes(looking, below, cx));
     }
 
     /// Closes it. The keyboard goes back to its button, unless a click has put it somewhere else by now.
@@ -10392,6 +10529,212 @@ mod env_custom_ui_tests {
             cx.run_until_parked();
             assert_eq!(open(cx), opens);
         }
+    }
+
+    #[test]
+    fn a_login_is_found_by_its_server() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::env_custom_ui_tests::login_server_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// "Backup" is for two servers that its name doesn't say. The keychain is asked for them only when no name has what is
+    /// typed, and once.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_login_is_found_by_its_server"]
+    fn login_server_child(cx: &mut TestAppContext) {
+        use myxterm_vault::{Credential, Secret};
+        cx.executor().allow_parking();
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let mut add = |label: &str, user: &str, hosts: &[&str]| {
+            let mut c = Credential::new(label, myxterm_vault::Kind::Password);
+            c.username = Some(user.into());
+            c.hosts = hosts.iter().map(|h| h.to_string()).collect();
+            store
+                .add(c, &Secret::from_slice(b"generated-test"))
+                .expect("added")
+        };
+        let backup = add("Backup", "bk", &["nas.example", "tape.example"]);
+        let tape = add("ops@tape", "ops", &["web.example"]);
+        let e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let logins = crate::credentials_view::labels();
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), logins, window, cx)
+        });
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        let search = |text: &str, reads: bool, cx: &mut VisualTestContext| {
+            focus(&ed, Stop::Button(Button::SignIn), cx);
+            cx.simulate_keystrokes("down");
+            cx.run_until_parked();
+            cx.simulate_input(text);
+            cx.run_until_parked();
+            let asked = ed.read_with(cx, |e, _| !matches!(e.login_servers, LoginServers::Unread));
+            assert_eq!(asked, reads, "{text}");
+            let notes = |cx: &mut VisualTestContext| {
+                ed.read_with(cx, |e, cx| {
+                    let (_, (list, _)) = e.login_list.as_ref().expect("open");
+                    list.read(cx).search_notes()
+                })
+            };
+            if !reads {
+                let [looking, below] = notes(cx);
+                assert!(looking.is_none() && below.is_some_and(|t| t.contains("Only names")));
+            }
+            for _ in 0..300 {
+                cx.run_until_parked();
+                let there = |e: &SessionEditor| matches!(&e.login_servers, LoginServers::Read(all, None) if all.len() == 2);
+                if !reads || ed.read_with(cx, |e, _| there(e)) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            cx.run_until_parked();
+            if reads {
+                assert_eq!(notes(cx), [None, None], "{text}: all of it was searched");
+            }
+            cx.simulate_keystrokes("enter");
+            cx.run_until_parked();
+            ed.update(cx, |e, _| e.credential.take())
+        };
+        let beside = |cx: &mut VisualTestContext| -> Vec<Option<String>> {
+            let rows = ed.read_with(cx, |e, cx| e.login_rows(Button::SignIn, cx));
+            rows.iter()
+                .map(|r| r.detail.as_ref().map(|d| d.to_string()))
+                .collect()
+        };
+        assert_eq!(search("backup", false, cx), Some(backup.clone()));
+        assert_eq!(
+            search("tape", false, cx),
+            Some(tape.clone()),
+            "a name is enough"
+        );
+        assert_eq!(beside(cx), [None, None, None]);
+        assert!(!crate::vault_io::is_cached(&backup));
+        assert_eq!(search("nas", true, cx), Some(backup.clone()));
+        let said = Some("nas.example +1".to_string());
+        assert_eq!(beside(cx), [None, said, Some("web.example".into())]);
+        assert_eq!(search("bk nas", true, cx), Some(backup.clone()));
+        assert_eq!(search("tape", true, cx), Some(tape), "the name comes first");
+        // Not into what connecting goes by: it could be out of date by then.
+        assert!(!crate::vault_io::is_cached(&backup));
+    }
+
+    #[test]
+    fn the_folders_row_doesnt_end_the_search() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::env_custom_ui_tests::folder_row_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The session's folder is called "nas room" and has a login. That isn't a login for the server "nas", which is searched
+    /// for as without a folder, and the folder's row says nothing of its login's servers.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_folders_row_doesnt_end_the_search"]
+    fn folder_row_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::{FolderSignIn, SignInWith};
+        use myxterm_vault::{Credential, Secret};
+        cx.executor().allow_parking();
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let mut add = |label: &str, host: &str| {
+            let mut c = Credential::new(label, myxterm_vault::Kind::Password);
+            c.hosts = vec![host.into()];
+            (store.add(c, &Secret::from_slice(b"generated-test"))).expect("added")
+        };
+        let (backup, ops) = (add("Backup", "nas.example"), add("ops", "web.example"));
+        let mut e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
+        e.folder = vec!["nas room".into()];
+        let sign_in = FolderSignIn {
+            with: Some(SignInWith::Login(ops)),
+            ..Default::default()
+        };
+        let folders = vec![(e.folder.clone(), sign_in)];
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let logins = crate::credentials_view::labels();
+            let mut ed = SessionEditor::new(Some(&e), Vec::new(), Vec::new(), logins, window, cx);
+            ed.set_folder_sign_ins(folders, None, cx);
+            ed
+        });
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        cx.simulate_input("nas");
+        for _ in 0..300 {
+            cx.run_until_parked();
+            if ed.read_with(cx, |e, _| matches!(e.login_servers, LoginServers::Read(..))) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        cx.run_until_parked();
+        let rows = ed.read_with(cx, |e, cx| e.login_rows(Button::SignIn, cx));
+        let of = |id: &str| rows.iter().find(|r| r.id == id).expect("a row").clone();
+        assert!(of(&backup).words.is_some_and(|w| w.contains("nas.example")));
+        let folder = of(from_folder::ROW);
+        assert!(folder.words.is_none() && folder.detail.is_none());
+    }
+
+    #[test]
+    fn a_store_that_refuses_is_asked_once() {
+        use myxterm_vault::{Credential, Error, Kind};
+        let ok = || Ok(Credential::new("Lab", Kind::Password));
+        let one = |e: Error| [ok(), Err(e), ok()].into_iter();
+        let (read, why) = until_refused(one(Error::MissingSecret("a".into())));
+        assert_eq!((read.len(), why), (2, None), "one without a record");
+        let mut asked = 0;
+        let refused = one(Error::Backend("access denied".into())).inspect(|_| asked += 1);
+        let (read, why) = until_refused(refused);
+        assert!(read.len() == 1 && why.is_some(), "what was read counts");
+        assert_eq!(asked, 2, "the third isn't asked for");
+    }
+
+    /// The list says when it didn't search the servers, also in a later search, and says nothing with nothing typed.
+    #[gpui::test]
+    fn a_refused_store_is_told_with_every_search(cx: &mut TestAppContext) {
+        cx.update(crate::text_input::bind_keys);
+        let (ed, cx) = open(cx, None);
+        ed.update(cx, |e, _| {
+            e.credentials = vec![("c-1".into(), "Lab".into())];
+            e.login_servers = LoginServers::Read(Vec::new(), Some("locked".into()));
+        });
+        focus(&ed, Stop::Button(Button::SignIn), cx);
+        cx.simulate_keystrokes("down");
+        let below = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            ed.read_with(cx, |e, cx| {
+                let (_, (list, _)) = e.login_list.as_ref().expect("open");
+                list.read(cx).search_notes()[1].clone()
+            })
+        };
+        assert_eq!(below(cx), None);
+        for typed in ["n", "as"] {
+            cx.simulate_input(typed);
+            assert!(below(cx).is_some_and(|t| t.contains("locked")), "{typed}");
+        }
+        cx.simulate_keystrokes("backspace backspace backspace");
+        assert_eq!(below(cx), None);
+    }
+
+    #[test]
+    fn a_server_beside_a_login_is_short_and_says_something_new() {
+        let of = |label: &str, hosts: &[&str]| {
+            let hosts: Vec<_> = hosts.iter().map(|h| h.to_string()).collect();
+            super::beside(label, &hosts).map(|t| t.to_string())
+        };
+        assert_eq!(of("Lab", &[]), None);
+        assert_eq!(of("Lab", &["*"]), None);
+        assert_eq!(of("ops@db:22", &["db"]), None);
+        assert_eq!(
+            of("ops@10.0.0.10", &["10.0.0.1"]).as_deref(),
+            Some("10.0.0.1")
+        );
+        let long = of("Lab", &[&"\u{fc}".repeat(60), "b", "c"]).expect("one");
+        assert_eq!(long.chars().count(), 28 + 1 + 3);
+        assert!(long.ends_with("\u{2026} +2"));
     }
 
     /// Issue #343: Edit session > Bookmark > Icon opens a searchable list from the keyboard; the pick is saved in the

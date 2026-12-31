@@ -13898,6 +13898,11 @@ kind = "plain"
 src = "Save tabs as template"
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.5f030845db528f5c]
+kind = "plain"
+src = "Only names were searched. If none fits, the servers are searched, too."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.5f405cda9002b204]
 kind = "safety"
 src = "Another file than when you checked it at {time}."
@@ -16852,6 +16857,11 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "ZMODEM: the remote program is waiting for files"
 files = ["apps/desktop/src/zmodem_card.rs"]
+
+[msg.73eb777723830321]
+kind = "plain"
+src = "Not every login can be found by its server: {why}"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.740a1e8dd64020f9]
 kind = "plain"
@@ -22175,6 +22185,11 @@ kind = "safety"
 src_one = "Quit with {n} edited file not uploaded?"
 src_other = "Quit with {n} edited files not uploaded?"
 files = ["apps/desktop/src/edit_guard.rs"]
+
+[msg.98e058854d6806c5]
+kind = "plain"
+src = "Looking for a login for this server…"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.98f039df2336d147]
 kind = "plain"

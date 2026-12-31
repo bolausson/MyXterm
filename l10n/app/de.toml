@@ -14067,6 +14067,11 @@ src = "Save tabs as template"
 tgt = "Tabs als Vorlage speichern"
 draft = "machine"
 
+[msg.5f030845db528f5c]
+src = "Only names were searched. If none fits, the servers are searched, too."
+tgt = "Nur die Namen wurden durchsucht. Passt keiner, werden auch die Server durchsucht."
+draft = "machine"
+
 [msg.5f405cda9002b204]
 src = "Another file than when you checked it at {time}."
 tgt = "Eine andere Datei als bei Ihrer Prüfung um {time}."
@@ -17052,6 +17057,11 @@ draft = "machine"
 [msg.73eb448b66fa07ff]
 src = "ZMODEM: the remote program is waiting for files"
 tgt = "ZMODEM: Das entfernte Programm wartet auf Dateien"
+draft = "machine"
+
+[msg.73eb777723830321]
+src = "Not every login can be found by its server: {why}"
+tgt = "Nicht alle Zugangsdaten lassen sich über ihren Server finden: {why}"
 draft = "machine"
 
 [msg.740a1e8dd64020f9]
@@ -22426,6 +22436,11 @@ src_one = "Quit with {n} edited file not uploaded?"
 src_other = "Quit with {n} edited files not uploaded?"
 tgt_one = "Beenden, obwohl {n} bearbeitete Datei nicht hochgeladen wurde?"
 tgt_other = "Beenden, obwohl {n} bearbeitete Dateien nicht hochgeladen wurden?"
+draft = "machine"
+
+[msg.98e058854d6806c5]
+src = "Looking for a login for this server…"
+tgt = "Es werden Zugangsdaten für diesen Server gesucht…"
 draft = "machine"
 
 [msg.98f039df2336d147]

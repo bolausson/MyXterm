@@ -14206,6 +14206,11 @@ src = "Save tabs as template"
 tgt = "Зберегти вкладки як шаблон"
 draft = "machine"
 
+[msg.5f030845db528f5c]
+src = "Only names were searched. If none fits, the servers are searched, too."
+tgt = "Пошук був лише за назвами. Якщо жодна не підходить, пошук іде й за серверами."
+draft = "machine"
+
 [msg.5f405cda9002b204]
 src = "Another file than when you checked it at {time}."
 tgt = "Це інший файл, не той, що ви перевіряли о {time}."
@@ -17225,6 +17230,11 @@ draft = "machine"
 [msg.73eb448b66fa07ff]
 src = "ZMODEM: the remote program is waiting for files"
 tgt = "ZMODEM: віддалена програма чекає на файли"
+draft = "machine"
+
+[msg.73eb777723830321]
+src = "Not every login can be found by its server: {why}"
+tgt = "Не всі облікові дані можна знайти за сервером: {why}"
 draft = "machine"
 
 [msg.740a1e8dd64020f9]
@@ -22644,6 +22654,11 @@ src_other = "Quit with {n} edited files not uploaded?"
 tgt_one = "Вийти, не вивантаживши {n} змінений файл?"
 tgt_few = "Вийти, не вивантаживши {n} змінені файли?"
 tgt_many = "Вийти, не вивантаживши {n} змінених файлів?"
+draft = "machine"
+
+[msg.98e058854d6806c5]
+src = "Looking for a login for this server…"
+tgt = "Пошук облікових даних для цього сервера…"
 draft = "machine"
 
 [msg.98f039df2336d147]
