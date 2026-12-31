@@ -11843,6 +11843,30 @@ impl Workspace {
 }
 
 impl Workspace {
+    /// Whether something is typed or chosen in the open form: another one doesn't take its place. The main window comes to
+    /// the front with it, and says so. Its keyboard is where it was: in the form, or in what is open over it.
+    pub(super) fn form_in_use(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(ed) = self.editor.clone() else {
+            return false;
+        };
+        // `raise_main_for_sheet` does it only for a sheet that has just come.
+        if self.drop_has_keyboard() {
+            cx.activate(true);
+        }
+        window.activate_window();
+        if !ed.read(cx).touched(cx) {
+            return false;
+        }
+        self.menu = None;
+        self.info = Some(Self::form_in_use_text().into());
+        cx.notify();
+        true
+    }
+
+    pub(super) fn form_in_use_text() -> &'static str {
+        tr!("Save or close the session editor in the main window first.")
+    }
+
     /// Opens the session editor: `id` = edit that session (an `~/.ssh/config` host opens as a new copy, since
     /// that file is read-only to MyXterm); `None` = new session in `folder`.
     fn open_editor(
@@ -11858,6 +11882,9 @@ impl Workspace {
             self.in_main(cx, move |ws, window, cx| {
                 ws.open_editor(id, folder, window, cx)
             });
+            return;
+        }
+        if self.form_in_use(window, cx) {
             return;
         }
         // An open field is saved first: the window shows, and would write back, what is saved.
@@ -11911,7 +11938,7 @@ impl Workspace {
             });
             return;
         }
-        if self.may_edit(cx) {
+        if self.may_edit(cx) && !self.form_in_use(window, cx) {
             self.edit(Some(entry), Vec::new(), window, cx);
         }
     }
@@ -11974,6 +12001,7 @@ impl Workspace {
                 ed.mark_new();
             }
             ed.set_folder_sign_ins(sign_ins, start_login, cx);
+            ed.mark_opened(cx);
             ed
         });
         let sub = self.hub_subscribe(
@@ -12397,6 +12425,7 @@ impl Workspace {
             }
         }
         w.transfers += (self.nettools_page()).map_or(0, |v| v.read(cx).handing_out(cx));
+        w.unsaved_form = (self.editor.as_ref()).is_some_and(|ed| ed.read(cx).touched(cx));
         // MCP-001 step 3e: quitting cancels every agent request still open; the guard says so.
         #[cfg(feature = "agents")]
         if let Some(h) = self.agents.host.as_ref() {
@@ -17460,6 +17489,120 @@ pub(crate) mod hosts_ui_tests {
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         (ws, cx)
+    }
+
+    #[test]
+    fn new_session_keeps_a_form_with_something_in_it() {
+        in_profile("workspace::hosts_ui_tests::form_in_use_child");
+    }
+
+    /// New session from another window of the app (a tab of its own, the drop-down terminal) put an empty form in place of the
+    /// open one, and what was typed was gone. One that nobody touched is still replaced.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by new_session_keeps_a_form_with_something_in_it"]
+    fn form_in_use_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(crate::bindings);
+        let (ws, cx) = open(cx, 2);
+        cx.update(|window, _| window.activate_window());
+        let ids = ws.read_with(cx, |ws, _| [0, 1].map(|i| ws.saved_entries()[i].id.clone()));
+        let form = |id: Option<&String>, cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.close_editor(window, cx);
+                ws.open_editor(id.cloned(), Vec::new(), window, cx);
+            });
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"))
+        };
+        ws.update_in(cx, |ws, window, cx| {
+            let key = super::close_guard_ui_tests::live_tab_in(ws, "web-1", None, None, cx);
+            let i = ws.tab_index(key).expect("a tab");
+            ws.move_tab_to_new_window(i, window, cx);
+        });
+        cx.run_until_parked();
+        let handle = ws.read_with(cx, |ws, _| ws.strips.last().and_then(|s| s.handle));
+        let mut there = VisualTestContext::from_window(handle.expect("its window"), cx);
+        let mut stays = |ed: &Entity<SessionEditor>, cx: &mut VisualTestContext| {
+            there.update(|window, _| window.activate_window());
+            there.dispatch_action(crate::NewSession);
+            cx.run_until_parked();
+            let same = ws.read_with(cx, |ws, _| ws.editor.as_ref() == Some(ed));
+            let said = ws.update(cx, |ws, _| ws.info.take()).is_some()
+                || ws.read_with(cx, |ws, _| !ws.toasts.is_empty());
+            let at = ed.read_with(cx, |ed, cx| ed.focus_handle(cx));
+            let here = cx.update(|window, cx| {
+                assert!(window.is_window_active(), "in front, untouched or not");
+                at.contains_focused(window, cx)
+            });
+            ws.update(cx, |ws, _| ws.toasts.clear());
+            (same, same && said && here)
+        };
+        for id in [None, Some(&ids[0])] {
+            let ed = form(id, cx);
+            assert!(!stays(&ed, cx).0, "untouched");
+            let ed = form(id, cx);
+            cx.simulate_input("x");
+            cx.run_until_parked();
+            assert_eq!(stays(&ed, cx), (true, true), "a letter");
+            let work = ws.read_with(cx, |ws, cx| ws.quit_work(cx));
+            assert!(work.unsaved_form, "quitting asks");
+            let loses = ws.update(cx, |ws, cx| ws.quit_loses(cx));
+            assert!(loses.asks);
+            let named = loses.phrase();
+            assert!(
+                named.contains("session editor"),
+                "so does the lock: {named}"
+            );
+            // Chosen, not typed, also while a new one has no host yet.
+            let ed = form(id, cx);
+            assert!(ws.read_with(cx, |ws, cx| ws.quit_work(cx)).is_empty());
+            ed.update(cx, |ed, _| ed.x11_for_test());
+            assert_eq!(stays(&ed, cx), (true, true), "a tick");
+            let ed = form(id, cx);
+            ed.update(cx, |ed, cx| ed.set_kind_for_test(Kind::Telnet, cx));
+            assert_eq!(stays(&ed, cx), (true, true), "a type");
+        }
+        // What a form fills in by itself is no change of the user's.
+        for kind in [
+            Kind::Ssh,
+            Kind::Mosh,
+            Kind::Local,
+            Kind::Serial,
+            Kind::Telnet,
+            Kind::Rdp,
+            Kind::Vnc,
+            Kind::Web,
+            Kind::Ftp,
+            Kind::S3,
+        ] {
+            let mut e = myxterm_sessions::entry("one", "192.0.2.5", None, None);
+            e.kind = kind;
+            let id = ws.update(cx, |ws, _| ws.store.as_mut().expect("store").add(e));
+            let ed = form(Some(&id.expect("add")), cx);
+            for _ in 0..20 {
+                cx.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert!(!cx.update(|_, cx| ed.read(cx).touched(cx)), "{kind:?}");
+        }
+        // What is open over the form keeps the keyboard.
+        let ed = form(None, cx);
+        cx.simulate_input("x");
+        ws.update_in(cx, |ws, window, cx| {
+            ws.open_notices(window, cx);
+        });
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.sheet.is_some()));
+        assert!(stays(&ed, cx).0);
+        let over = cx.update(|window, app| {
+            let f = ws.read(app).sheet.as_ref().map(|s| (s.focus)(app));
+            f.is_some_and(|f| f.contains_focused(window, app))
+        });
+        assert!(over, "the form under it has the keyboard");
+        ws.update(cx, |ws, _| ws.sheet = None);
+        // Closed, the next one comes as always.
+        let ed = form(None, cx);
+        assert!(!stays(&ed, cx).0);
     }
 
     #[test]

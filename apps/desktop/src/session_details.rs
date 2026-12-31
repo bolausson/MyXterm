@@ -717,6 +717,9 @@ impl Workspace {
             if let Some(why) = self.tree_lock_reason() {
                 return Err(why.into());
             }
+            if self.form_in_use(window, cx) {
+                return Err(Self::form_in_use_text().into());
+            }
             self.tree.edit = None;
             self.open_editor(Some(id.to_string()), Vec::new(), window, cx);
             if let Some(ed) = &self.editor {

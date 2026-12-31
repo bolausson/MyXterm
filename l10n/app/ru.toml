@@ -20553,6 +20553,11 @@ src = "Fonts you added"
 tgt = "Добавленные вами шрифты"
 draft = "machine"
 
+[msg.8a609aa015346fd6]
+src = "Save or close the session editor in the main window first."
+tgt = "Сначала сохраните или закройте редактор сессии в главном окне."
+draft = "machine"
+
 [msg.8a677edebb7c6da8]
 src_one = "{n} SSH server key added."
 src_other = "{n} SSH server keys added."
@@ -22464,6 +22469,11 @@ draft = "machine"
 [msg.97bfcf836b9e8bba]
 src = "Folders can't be edited: select a file"
 tgt = "Папки нельзя править: выберите файл"
+draft = "machine"
+
+[msg.97c3aaa1ee2e0361]
+src = "the session editor (its unsaved changes are lost)"
+tgt = "редактор сессии (несохранённые изменения будут потеряны)"
 draft = "machine"
 
 [msg.97ccc6ef5c2a4f54]

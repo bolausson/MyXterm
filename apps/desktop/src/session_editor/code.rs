@@ -158,6 +158,11 @@ impl SessionEditor {
         (to.is_some() && !open, set && !open, open, copied)
     }
 
+    /// A setup key is typed, and not saved yet.
+    pub(super) fn code_open_with_text(&self, cx: &App) -> bool {
+        (self.code.setup.as_ref()).is_some_and(|s| !s.key.read(cx).is_empty())
+    }
+
     fn open_code_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.code.armed = None;
         self.code.notice = None;

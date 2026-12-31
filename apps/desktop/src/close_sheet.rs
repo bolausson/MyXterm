@@ -233,6 +233,8 @@ pub(crate) struct Sharing {
     pub prod: Vec<String>,
     /// Running tunnels (only quitting stops them: they never stop with a tab; BUG-064).
     pub tunnels: usize,
+    /// Something is typed or chosen in the session editor, and not saved (quitting only).
+    pub unsaved_form: bool,
     /// AI agent requests waiting for a decision (MCP-001 step 3e): quitting withdraws them.
     pub agents_waiting: usize,
     /// AI agent commands connecting or running: quitting disconnects them, and the command may keep running on the
@@ -248,6 +250,7 @@ impl Sharing {
             && self.operations == 0
             && self.messages == 0
             && self.tunnels == 0
+            && !self.unsaved_form
             && self.agents_waiting == 0
             && self.agents_running == 0
     }
@@ -301,6 +304,9 @@ impl Sharing {
                 one = "{n} received syslog message (not saved)",
                 other = "{n} received syslog messages (not saved)"
             ));
+        }
+        if self.unsaved_form {
+            parts.push(tr!(safety, "the session editor (its unsaved changes are lost)").to_owned());
         }
         if self.tunnels > 0 {
             parts.push(trn!(
@@ -996,6 +1002,19 @@ mod tests {
     }
 
     #[test]
+    fn quit_names_a_form_that_isnt_saved() {
+        let work = Sharing {
+            unsaved_form: true,
+            ..Sharing::default()
+        };
+        assert!(!work.is_empty());
+        assert_eq!(
+            quit_sheet(&[], 0, &work).body,
+            "Quitting stops the session editor (its unsaved changes are lost)."
+        );
+    }
+
+    #[test]
     fn quit_names_running_tunnels_and_transfers() {
         let work = Sharing {
             tunnels: 2,
@@ -1130,6 +1149,7 @@ mod tests {
             operations: 0,
             messages: 0,
             tunnels: 0,
+            unsaved_form: false,
             agents_waiting: 0,
             agents_running: 0,
             prod: Vec::new(),
