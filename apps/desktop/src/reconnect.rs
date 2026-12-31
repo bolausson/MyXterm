@@ -46,6 +46,48 @@ pub enum Phase {
     Failed,
 }
 
+/// `exit` or `logout`, typed in a pane that has ended, up to Enter. Like the bar's own keys it isn't the rest of a line that
+/// was typed before the connection went: it begins after a pause. It is forgotten when nothing follows for a while.
+#[derive(Debug, Clone, Default)]
+pub struct ExitTyped {
+    line: String,
+    last: Option<Instant>,
+}
+
+impl ExitTyped {
+    const KEPT: Duration = Duration::from_secs(5);
+
+    /// The next key; `quiet`: after a pause ([`KeyGuard::quiet`]). True: it was Enter after such a word.
+    pub fn key(&mut self, key: &str, quiet: bool, now: Instant) -> bool {
+        let late = |t: Instant| now.saturating_duration_since(t) > Self::KEPT;
+        if self.last.is_none_or(late) {
+            self.line.clear();
+        }
+        self.last = Some(now);
+        match key {
+            "enter" => return crate::cmd_history::leaves(&std::mem::take(&mut self.line)),
+            "backspace" => drop(self.line.pop()),
+            _ if self.line.is_empty() && !quiet => {}
+            "space" => self.line.push(' '),
+            k if k.chars().count() == 1 => self.line.push_str(k),
+            _ => self.line.clear(),
+        }
+        // Nothing else is kept: it could be a password.
+        let (word, status) = self
+            .line
+            .split_at(self.line.find(' ').unwrap_or(self.line.len()));
+        let begun = ["exit", "logout"].iter().any(|w| match status {
+            "" => w.starts_with(word),
+            _ => *w == word,
+        });
+        let number = status.trim().chars().all(|c| c.is_ascii_digit()) && status.len() < 6;
+        if !(begun && number) {
+            self.line.clear();
+        }
+        false
+    }
+}
+
 /// An action on the reconnect bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ask {
@@ -77,6 +119,8 @@ pub const KEY_QUIET: Duration = Duration::from_secs(1);
 pub struct KeyGuard {
     seen: Option<Instant>,
     key: Option<Instant>,
+    /// The last Ctrl+D ([`Self::admits_ctrl_d`]).
+    ctrl_d: Option<Instant>,
     refused: bool,
 }
 
@@ -97,10 +141,30 @@ impl KeyGuard {
         self.refused = false;
     }
 
+    /// Nobody has typed for a second, and the bar was there for as long.
+    pub fn quiet(&self, now: Instant) -> bool {
+        self.quiet_but_ctrl_d(now) && self.ctrl_d.is_none_or(|t| Self::long_ago(t, now))
+    }
+
+    fn quiet_but_ctrl_d(&self, now: Instant) -> bool {
+        self.seen.is_some_and(|t| Self::long_ago(t, now))
+            && self.key.is_none_or(|t| Self::long_ago(t, now))
+    }
+
+    fn long_ago(t: Instant, now: Instant) -> bool {
+        now.saturating_duration_since(t) >= KEY_QUIET
+    }
+
+    /// Whether Ctrl+D pressed now closes the pane. One that came too early is typing for every other key, but not for the
+    /// next Ctrl+D: whoever presses it again and again gets there.
+    pub fn admits_ctrl_d(&mut self, now: Instant) -> bool {
+        self.ctrl_d = Some(now);
+        self.quiet_but_ctrl_d(now)
+    }
+
     /// Whether a bar key pressed now is meant for the bar. `armed`: the bar waits for the second press.
     pub fn admits(&mut self, now: Instant, armed: bool) -> bool {
-        let quiet = |t: Instant| now.saturating_duration_since(t) >= KEY_QUIET;
-        let ok = armed || (self.seen.is_some_and(quiet) && self.key.is_none_or(quiet));
+        let ok = armed || self.quiet(now);
         self.refused = !ok;
         ok
     }
@@ -115,6 +179,7 @@ impl KeyGuard {
         let back = Instant::now() - KEY_QUIET * 2;
         self.seen = Some(back);
         self.key = self.key.map(|_| back);
+        self.ctrl_d = self.ctrl_d.map(|_| back);
     }
 }
 
@@ -696,6 +761,65 @@ pub fn marker(identity: &Identity, hhmm: &str, automatic: bool) -> String {
 mod tests {
     /// After the user's Disconnect the pane is down with its own reason, nothing is armed, and Reconnect runs at
     /// once for a non-PROD pane (twice for PROD), exactly like a dropped connection.
+    #[test]
+    fn an_early_ctrl_d_is_typing_for_every_other_key() {
+        let t = Instant::now();
+        let ms = |n| t + Duration::from_millis(n);
+        let mut g = KeyGuard::default();
+        g.shown(ms(0));
+        g.typed(ms(0));
+        assert!(!g.admits_ctrl_d(ms(600)));
+        assert!(!g.admits(ms(1100), false), "R or Enter half a second later");
+        assert!(g.admits_ctrl_d(ms(1200)), "the next Ctrl+D");
+        assert!(!g.admits_ctrl_d(ms(900)));
+        assert!(g.admits(ms(1900), false));
+    }
+
+    #[test]
+    fn a_typed_exit_begins_after_a_pause_and_is_forgotten() {
+        let t = Instant::now();
+        let type_in = |e: &mut ExitTyped, keys: &str, quiet: bool, at: u64| {
+            let mut left = false;
+            for (i, k) in keys.split(' ').enumerate() {
+                left = e.key(k, quiet && i == 0, t + Duration::from_secs(at));
+            }
+            left
+        };
+        let new = ExitTyped::default;
+        for keys in [
+            "e x i t enter",
+            "l o g o u t enter",
+            "e x i t space 1 enter",
+        ] {
+            assert!(type_in(&mut new(), keys, true, 0), "{keys}");
+            assert!(
+                !type_in(&mut new(), keys, false, 0),
+                "{keys}: the rest of a line"
+            );
+        }
+        for keys in [
+            "enter",
+            "e x i enter",
+            "e x i t s enter",
+            "r e x i t enter",
+            "s u space e x i t enter",
+            "e x i t space x enter",
+            "tab e x i t enter",
+        ] {
+            assert!(!type_in(&mut new(), keys, true, 0), "{keys}");
+        }
+        assert!(!type_in(&mut new(), "e x i y backspace enter", true, 0));
+        // Nothing but the beginning of such a word is kept.
+        let mut e = new();
+        type_in(&mut e, "h u n t e r 2", true, 0);
+        assert_eq!(e.line, "");
+        // Forgotten: Enter an hour later is for the bar.
+        type_in(&mut e, "e x i t", true, 10);
+        assert!(!type_in(&mut e, "enter", true, 3600));
+        type_in(&mut e, "e x i t", true, 4000);
+        assert!(type_in(&mut e, "enter", false, 4004));
+    }
+
     #[test]
     fn a_user_disconnect_is_a_down_state_with_its_own_reason() {
         let mut l = Link::default();

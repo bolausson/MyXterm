@@ -273,6 +273,15 @@ impl Finished {
             || self.changed.as_ref().is_some_and(|c| !c.is_empty())
     }
 
+    /// It didn't arrive, or not all of it, or nobody knows.
+    pub(crate) fn went_wrong(&self) -> bool {
+        self.lost
+            || matches!(
+                self.outcome,
+                Outcome::Failed(_) | Outcome::Unknown { .. } | Outcome::Rename(..)
+            )
+    }
+
     /// The icon and colour of something that arrived; `complete`: all of it.
     pub(crate) fn arrived_mark(&self, complete: bool) -> (&'static str, u32) {
         use crate::theme::color;
@@ -985,6 +994,8 @@ pub(crate) struct FileConn {
     next_generation: u64,
     /// Generations of file operations in flight, oldest first (their failures name the requester).
     ops: VecDeque<u64>,
+    /// The end of the last connection cut something off ([`Self::cut_off`]); until the next one is up.
+    cut: bool,
     /// Local file and remote folder of each running top-level upload (for an in-place question); removed when it
     /// ends, so bounded by the engine's queue cap.
     upload_sources: std::collections::HashMap<u64, (PathBuf, String)>,
@@ -1151,6 +1162,7 @@ impl FileConn {
             remote_host: None,
             next_generation: 0,
             ops: VecDeque::new(),
+            cut: false,
             upload_sources: std::collections::HashMap::new(),
             in_place: InPlaceQueue::default(),
             user_disconnected: false,
@@ -1209,6 +1221,7 @@ impl FileConn {
             remote_host: None,
             next_generation: 0,
             ops: VecDeque::new(),
+            cut: false,
             upload_sources: std::collections::HashMap::new(),
             in_place: InPlaceQueue::default(),
             user_disconnected: false,
@@ -1276,8 +1289,7 @@ impl FileConn {
         self.epoch += 1;
         let why = tr!("the terminal was disconnected");
         self.run += 1;
-        let staged = self.staged();
-        self.transfers.connection_lost(why, staged);
+        self.transfers_lost(why);
         self.renames_lost(why);
         self.edits_connection_lost(why);
         self.client = None;
@@ -1289,6 +1301,20 @@ impl FileConn {
         );
         self.user_disconnected = true;
         cx.emit(ConnEvent::State);
+    }
+
+    /// The connection ends: what runs or waits on it is cut off.
+    fn transfers_lost(&mut self, why: &str) {
+        self.cut |= self.transfers.active.len() + self.in_place.len() + self.ops.len() > 0;
+        let staged = self.staged();
+        self.transfers.connection_lost(why, staged);
+    }
+
+    /// Something was cut off, failed or changed while it was copied, and is still to be seen here: a row that says so, or
+    /// what the end of the connection stopped, such as a question that nobody can answer any more.
+    pub(crate) fn cut_off(&self) -> bool {
+        let mut rows = self.transfers.history.iter();
+        self.cut || rows.any(|f| f.went_wrong() || f.changed.is_some())
     }
 
     /// File operations (delete, move, chmod, new folder …) sent and not yet answered: a Disconnect stops them
@@ -1397,8 +1423,7 @@ impl FileConn {
         self.run += 1;
         self.write_guard = None;
         self.user_disconnected = false;
-        let staged = self.staged();
-        self.transfers.connection_lost(why, staged);
+        self.transfers_lost(why);
         self.renames_lost(why);
         self.edits_connection_lost(why);
         self.client = None;
@@ -1502,6 +1527,7 @@ impl FileConn {
             }
             Event::Ready { home } => {
                 self.conn = Conn::Ready;
+                self.cut = false;
                 self.ever_ready = true;
                 self.home = home;
                 cx.emit(ConnEvent::State);
@@ -1533,7 +1559,6 @@ impl FileConn {
             Event::TempFolder(t) => cx.emit(ConnEvent::TempFolder(t)),
             Event::Unavailable { reason } => {
                 self.epoch += 1;
-                let staged = self.staged();
                 // Cut between the two steps of a replacement: the list says where the files are.
                 let mut why = reason.clone();
                 for [path, old, new] in self.kept.replacing() {
@@ -1547,7 +1572,7 @@ impl FileConn {
                     );
                     why = format!("{why}. {line}");
                 }
-                self.transfers.connection_lost(&why, staged);
+                self.transfers_lost(&why);
                 self.edits_connection_lost(&reason);
                 if self.in_place.len() + self.ops.len() > 0 {
                     self.transfers.last_end = Some(std::time::Instant::now());
@@ -1570,6 +1595,7 @@ impl FileConn {
             }
             Event::ScpMode { reason } => {
                 self.conn = Conn::Scp(reason);
+                self.cut = false;
                 cx.emit(ConnEvent::State);
             }
             Event::Listing {
@@ -2206,9 +2232,16 @@ impl FileConn {
 
     pub(crate) fn clear_history(&mut self, cx: &mut Context<Self>) {
         self.transfers.history.clear();
+        self.cut = false;
         // Their Retry went with the list; one that is running keeps its own part.
         self.kept.clear();
         cx.notify();
+    }
+
+    /// Tests: a file is being deleted.
+    #[cfg(test)]
+    pub(crate) fn deletes_for_test(&mut self) {
+        self.ops.push_back(1);
     }
 
     /// Tests: a download that was interrupted, with `received` bytes that its Retry goes on with.

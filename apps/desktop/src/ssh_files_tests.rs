@@ -470,6 +470,71 @@ fn reconnects_child(cx: &mut TestAppContext) {
 }
 
 in_child!(
+    /// Ctrl+D in a files-only tab whose connection has ended closes it, but not while an interrupted download could go on.
+    ctrl_d_closes_an_ended_files_tab_that_loses_nothing,
+    left_child,
+    "needs no sftp-server"
+);
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn left_child(cx: &mut TestAppContext) {
+    let server = TestServer::start(
+        3,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some(PASS.into()),
+            exec_shell: true,
+            ..Default::default()
+        },
+    );
+    known(&server);
+    let mut ui = ui(cx);
+    ui.cx.update(|window, _| window.activate_window());
+    let e = ui.add(session(&server, true, None));
+    ui.open(&e);
+    let v = ui.files_tab(&e);
+    let pane = ui.pane(&v);
+    ui.sign_in(&pane, &server);
+    ui.until("SCP", |ui| {
+        v.read_with(ui.cx, |v, cx| {
+            matches!(v.connection().read(cx).conn, Conn::Scp(_))
+        })
+    });
+    let fc = v.read_with(ui.cx, |v, _| v.connection().clone());
+    fc.update(ui.cx, |c, _| c.interrupted_for_test(40 << 30));
+    pane.update(ui.cx, |p, cx| p.disconnect(cx));
+    ui.until("the end", |ui| pane.read_with(ui.cx, |p, _| p.exited()));
+    let ctrl_d = |ui: &mut Ui| {
+        let at = pane.read_with(ui.cx, |p, cx| p.focus_handle(cx));
+        ui.cx.update(|window, cx| window.focus(&at, cx));
+        ui.cx.run_until_parked();
+        pane.update(ui.cx, |p, _| p.age_bar_for_test());
+        ui.cx.simulate_keystrokes("ctrl-d");
+        ui.cx.run_until_parked();
+        let tab = ui.ws.read_with(ui.cx, |ws, _| ws.files_tab_of_pane(&pane));
+        tab.is_some()
+    };
+    assert!(ctrl_d(&mut ui), "the download would be gone");
+    let note = pane.read_with(ui.cx, |p, _| p.strip_note_for_test());
+    assert!(note.is_some_and(|n| n.starts_with("Still open")));
+    // Uploads that the lost connection cut off.
+    fc.update(ui.cx, |c, cx| {
+        c.clear_history(cx);
+        let upload = vec![(7, "image.iso".into(), 1 << 30)];
+        let copy = myxterm_files::Mode::Copy;
+        c.transfers.started(upload, true, copy, "/srv".into());
+        let gone = myxterm_files::Event::Unavailable {
+            reason: "the SSH connection ended".into(),
+        };
+        c.event_for_test(gone, cx);
+    });
+    assert!(ctrl_d(&mut ui), "their rows would be gone");
+    fc.update(ui.cx, |c, cx| c.clear_history(cx));
+    assert!(!ctrl_d(&mut ui), "nothing to lose");
+}
+
+in_child!(
     /// No SFTP on the server: single files by path, in the same place, and still no terminal.
     without_sftp_it_offers_single_files,
     scp_child,
