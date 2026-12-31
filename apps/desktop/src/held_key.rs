@@ -7,7 +7,8 @@
 //!   new two-step control is safe without a check of its own. Only what types them gets them: terminals, remote
 //!   desktops, text fields (Space), Find (Enter goes on to the next hit), and only where the key went down: the Enter
 //!   that closed a sheet doesn't go on in the shell behind it.
-//! - A shortcut or a chord taken before the key listeners doesn't say that it repeats: [`Again`].
+//! - A shortcut or a chord taken before the key listeners doesn't say that it repeats: [`Again`]. One that closes or opens
+//!   a tab or a pane does it once for each press ([`once`]).
 //! - What is still typed for a session that has just closed its tab is not for what is in front now ([`rest`]).
 
 use gpui::{
@@ -70,6 +71,8 @@ struct Keys {
     /// The key-down being handled is a repeat.
     repeat: bool,
     shortcut: Option<Again>,
+    /// The last key of a command that runs once for each press ([`once`]).
+    once: Option<(String, Again)>,
     /// A tab closed because the user left its session: when, or when something was typed last since.
     rest: Option<Instant>,
 }
@@ -118,8 +121,24 @@ impl Keys {
     }
 
     fn released(&mut self) {
-        if let Some(s) = &mut self.shortcut {
-            s.released();
+        let once = self.once.as_mut().map(|(_, a)| a);
+        for a in self.shortcut.iter_mut().chain(once) {
+            a.released();
+        }
+    }
+
+    /// The shortcut on `key` comes: whether that is only the key still down. Another key is always a press of its own.
+    fn once_repeats(&mut self, key: &str, now: Instant) -> bool {
+        // X11 can let the release before a repeat through.
+        let paired = self.unmarked == Some(true)
+            && (self.up.as_ref())
+                .is_some_and(|(k, t)| k == key && now.saturating_duration_since(*t) < PAIR);
+        match &mut self.once {
+            Some((k, again)) if k == key => !again.pressed(now) || paired,
+            last => {
+                *last = Some((key.to_string(), Again::new(now)));
+                false
+            }
         }
     }
 
@@ -168,8 +187,35 @@ pub(crate) fn watch_keys(cx: &mut App) {
         if keys.rests(held, Instant::now()) && !(m.control || m.alt || m.platform) {
             cx.stop_propagation();
         }
+        // macOS says neither that a key repeats here nor that it came up while Command is down.
+        let function = k.key.len() > 1 && k.key.starts_with('f');
+        if (m.control || m.alt || function)
+            && !m.platform
+            && once(k, &ev.context_stack, cx)
+            && cx
+                .default_global::<Keys>()
+                .once_repeats(&k.key, Instant::now())
+        {
+            cx.stop_propagation();
+        }
     })
     .detach();
+}
+
+/// Whether `k` is the shortcut of a command that closes or opens a tab or a pane: held, it did that to one after another.
+fn once(k: &gpui::Keystroke, at: &[gpui::KeyContext], cx: &App) -> bool {
+    let keymap = cx.key_bindings();
+    let keymap = keymap.borrow();
+    let (runs, _) = keymap.bindings_for_input(std::slice::from_ref(k), at);
+    let commands: [&dyn gpui::Action; 6] = [
+        &crate::CloseTab,
+        &crate::NewTab,
+        &crate::DuplicateTab,
+        &crate::DuplicateTabNewSignIn,
+        &crate::SplitRight,
+        &crate::SplitDown,
+    ];
+    (runs.first()).is_some_and(|b| commands.iter().any(|c| b.action().partial_eq(*c)))
 }
 
 /// Ends [`rest`] with a click anywhere in the window, also on what covers its root (a card).
@@ -401,6 +447,28 @@ mod tests {
         assert!(!down(&mut k, "ctrl-enter", false, 5000));
         k.modifiers_changed();
         assert!(!down(&mut k, "ctrl-enter", false, 5300));
+    }
+
+    #[test]
+    fn a_shortcut_runs_once_for_each_press() {
+        let t = Instant::now();
+        let ms = |n| t + Duration::from_millis(n);
+        let mut k = Keys::default();
+        assert!(!k.once_repeats("w", ms(0)));
+        assert!(k.once_repeats("w", ms(500)) && k.once_repeats("w", ms(530)));
+        assert!(
+            !k.once_repeats("t", ms(540)),
+            "another key, the first still down"
+        );
+        assert!(!k.once_repeats("w", ms(600)), "and back");
+        k.key_up("w", ms(650));
+        assert!(!k.once_repeats("w", ms(660)), "two quick presses");
+        // X11: the release of a held key can come through before each repeat.
+        k.unmarked = Some(true);
+        k.key_up("w", ms(1300));
+        assert!(k.once_repeats("w", ms(1301)));
+        k.key_up("w", ms(1400));
+        assert!(!k.once_repeats("w", ms(1500)));
     }
 
     #[test]
