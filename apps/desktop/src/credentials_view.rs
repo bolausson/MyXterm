@@ -469,6 +469,14 @@ pub(crate) fn store_place() -> Result<(PathBuf, Box<dyn SecretStore>), String> {
     Ok((dir, myxterm_vault::platform_store()))
 }
 
+/// The ids of all that is saved (never touches the keychain), to tell a login that was deleted. `None`: the list can't be
+/// read, or its file is gone.
+pub(crate) fn ids() -> Option<std::collections::HashSet<String>> {
+    (store_place().ok()).filter(|(dir, _)| dir.join("credentials.toml").exists())?;
+    let store = open_store().ok()?;
+    Some(store.list().iter().map(|e| e.id.clone()).collect())
+}
+
 /// Ids and labels of the logins, for pickers (never touches the keychain). A key's passphrase is no login.
 pub fn labels() -> Vec<(String, String)> {
     open_store()

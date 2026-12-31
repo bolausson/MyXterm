@@ -929,7 +929,7 @@ impl Workspace {
         let (Some(offer), Some(store)) = (offer.cloned(), self.store.as_ref()) else {
             return false;
         };
-        let targets = offer.targets(store);
+        let targets = offer.targets(store, crate::credentials_view::ids().as_ref());
         // One at a time: a second sheet would end with the first one's answer.
         if targets.is_empty() || self.moba_sheet.is_some() {
             return false;
