@@ -401,7 +401,7 @@ impl Workspace {
                         e.kind == Kind::Ssh && e.ssh.engine() == myxterm_sessions::Engine::Builtin
                     })
                     .map(|e| Candidate {
-                        id: e.id.clone(),
+                        id: myxterm_agent_policy::grants::profile_id(&e.id).into_owned(),
                         name: sanitise_line(&e.name, 120),
                         folder: sanitise_line(&e.folder.join(" / "), 200),
                         class: myxterm_sessions::agent_class(e.environment.as_deref(), state),

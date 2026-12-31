@@ -12,7 +12,8 @@
 
 use myxterm_agent_policy::EnvClass;
 use myxterm_agent_policy::grants::{
-    AgentPin, HopPin, LabelPin, LegacyPin, MethodsPin, ProfilePin, ProxyPin, valid_client_id,
+    AgentPin, HopPin, LabelPin, LegacyPin, MethodsPin, ProfilePin, ProxyPin, profile_id,
+    valid_client_id,
 };
 use myxterm_agent_service::connect::{SecretUse, Secrets};
 use myxterm_agent_service::{LiveProfile, Profiles};
@@ -131,7 +132,7 @@ pub(crate) fn live_profile(
         rsa_sha1_user_sig,
     };
     let pin = ProfilePin {
-        profile_id: e.id.clone(),
+        profile_id: profile_id(&e.id).into_owned(),
         name: e.name.clone(),
         class: class.as_str().to_string(),
         label: LabelPin {

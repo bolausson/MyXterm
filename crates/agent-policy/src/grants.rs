@@ -11,6 +11,7 @@
 
 use myxterm_sessions::EnvClass;
 use serde::{Deserialize, Serialize};
+use sha2::Digest as _;
 use std::path::Path;
 
 /// Largest grants file read.
@@ -35,6 +36,20 @@ pub fn valid_client_id(id: &str) -> bool {
 /// A profile id as `crates/sessions` stores it: printable ASCII without spaces, at most 128 bytes.
 pub fn valid_profile_id(id: &str) -> bool {
     (1..=128).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_graphic())
+}
+
+/// How the ids begin that [`profile_id`] makes.
+pub const MADE: &str = "s-agent-";
+
+/// The id by which grants and agents know the saved session `id`. An import makes ids of folder, name and sometimes the
+/// address, with spaces and any letters: for one that is no [`valid_profile_id`] this is a short hash of it.
+pub fn profile_id(id: &str) -> std::borrow::Cow<'_, str> {
+    if valid_profile_id(id) {
+        return id.into();
+    }
+    let sum = sha2::Sha256::digest(id.as_bytes());
+    let hex: String = sum[..8].iter().map(|b| format!("{b:02x}")).collect();
+    format!("{MADE}{hex}").into()
 }
 
 /// Which auth methods a hop may use, after defaulting.
@@ -679,6 +694,21 @@ pub(crate) mod tests {
         }
         assert!(valid_profile_id("5b0c1f2e"));
         assert!(!valid_profile_id("a b"));
+        // The ids there are so far stay. Others don't show the address, and two sessions never look like one.
+        assert_eq!(profile_id("5b0c1f2e"), "5b0c1f2e");
+        let long = "a".repeat(200);
+        let made = [
+            "csv:B\u{fc}ro|SSH|admin@192.0.2.1:22",
+            "xshell:DC/gw 1",
+            &long,
+        ]
+        .map(profile_id);
+        assert!(
+            made.iter()
+                .all(|m| valid_profile_id(m) && m.len() == MADE.len() + 16)
+        );
+        assert!(made[0] != made[1] && made[1] != made[2] && !made[0].contains("192"));
+        assert_eq!(made[1], profile_id("xshell:DC/gw 1"));
     }
 
     #[test]
