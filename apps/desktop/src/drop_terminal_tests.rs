@@ -630,3 +630,136 @@ fn wayland_child(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(windows(cx), 2);
 }
+
+/// "Send text to: Visible sessions", while the drop-down terminal is hidden. Its shell runs on this
+/// computer and nobody sees it: it must not get the line.
+#[test]
+fn a_hidden_drop_down_terminal_gets_no_sent_text() {
+    in_profile("workspace::drop_terminal::tests::sent_text_child");
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn sent_text_child(cx: &mut TestAppContext) {
+    use super::super::tab_window::ui_tests::{in_main_window, scripted_tab};
+    use crate::app_settings::SendTo as To;
+    let desk = Fake::new(Support::Key, true);
+    let (ws, cx) = on(&desk, cx);
+    let main = scripted_tab(&ws, cx);
+    let dropped = scripted_tab(&ws, cx);
+    desk.press(cx);
+    // The second one is the tab that the drop-down window shows.
+    in_main_window(&ws, cx, |ws, window, cx| {
+        let i = ws.tab_of_view(&dropped.view).expect("open");
+        let tab = ws.take_tab(i);
+        let s = ws.drop_strip().expect("a strip");
+        let at = ws.push_tab(s, tab);
+        ws.set_active(s, at);
+        let i = ws.tab_of_view(&main.view).expect("open");
+        ws.activate(i, window, cx);
+    });
+    cx.run_until_parked();
+    let mut got = Vec::new();
+    for shown in [true, false] {
+        if !shown {
+            desk.press(cx);
+        }
+        let hidden = ws.read_with(cx, |ws, _| {
+            let i = ws.tab_of_view(&dropped.view).expect("open");
+            assert!(ws.is_shown(ws.tab_of_view(&main.view).expect("open")));
+            !ws.is_shown(i)
+        });
+        assert_eq!(hidden, !shown);
+        // Its session is a second visible one only while it is on the screen.
+        let all = ws.read_with(cx, |ws, cx| ws.destination(0, To::Visible, cx));
+        assert_eq!(all == To::Visible, shown);
+        let n = ws.read_with(cx, |ws, cx| ws.reached_for_test(To::All, cx));
+        // (The drop-down window has a shell of its own, too.)
+        assert_eq!(n, if shown { 3 } else { 1 });
+        in_main_window(&ws, cx, |ws, window, cx| {
+            ws.send_to("sudo reboot".into(), To::Visible, window, cx)
+        });
+        for _ in 0..15 {
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let take = |t: &super::super::tab_window::ui_tests::Scripted| {
+            let bytes = std::mem::take(&mut *t.written.lock().expect("written"));
+            String::from_utf8_lossy(&bytes).into_owned()
+        };
+        got.push((shown, take(&main), take(&dropped)));
+    }
+    assert_eq!(
+        got,
+        [
+            (
+                true,
+                "sudo reboot\r".to_string(),
+                "sudo reboot\r".to_string()
+            ),
+            (false, "sudo reboot\r".to_string(), String::new()),
+        ],
+        "(the drop-down terminal is on the screen, what the main window's session got, what its shell got)"
+    );
+}
+
+/// The row "Send text" in the drop-down window goes on after the window was closed and opened again
+/// (where a window can't hide), and a small menu of the rows isn't left open without the keyboard (where it can).
+#[test]
+fn send_text_goes_on_in_the_drop_down_window_after_hiding_it() {
+    in_profile("workspace::drop_terminal::tests::rows_child");
+}
+
+#[gpui::test]
+#[ignore = "runs in a throw-away profile"]
+fn rows_child(cx: &mut TestAppContext) {
+    use super::super::tab_window::ui_tests::{in_main_window, scripted_tab};
+    cx.update(crate::bindings);
+    cx.update(crate::text_input::bind_keys);
+    for hides in [false, true] {
+        let desk = Fake::new(Support::Key, hides);
+        let (ws, cx) = on(&desk, cx);
+        let t = scripted_tab(&ws, cx);
+        desk.press(cx);
+        in_main_window(&ws, cx, |ws, _, cx| {
+            let i = ws.tab_of_view(&t.view).expect("open");
+            let tab = ws.take_tab(i);
+            let s = ws.drop_strip().expect("a strip");
+            let at = ws.push_tab(s, tab);
+            ws.set_active(s, at);
+            cx.notify();
+        });
+        in_drop(&ws, cx, |ws, window, cx| ws.toggle_send_text(window, cx));
+        cx.run_until_parked();
+        let send = |line: &str, cx: &mut VisualTestContext| {
+            let h = handle(&ws, cx);
+            let mut d = VisualTestContext::from_window(h, &cx.cx);
+            d.simulate_input(line);
+            d.simulate_keystrokes("enter");
+            for _ in 0..15 {
+                d.run_until_parked();
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let got = std::mem::take(&mut *t.written.lock().expect("written"));
+            String::from_utf8_lossy(&got).into_owned()
+        };
+        assert_eq!(send("one", cx), "one\r", "hides {hides}");
+        desk.press(cx);
+        desk.press(cx);
+        in_drop(&ws, cx, |ws, window, cx| {
+            assert!(ws.drop_shown());
+            assert!(t.view.focus_handle(cx).is_focused(window), "hides {hides}");
+            // Off and on: the line gets the keyboard.
+            ws.toggle_send_text(window, cx);
+            ws.toggle_send_text(window, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            send("two", cx),
+            "two\r",
+            "after it was hidden, hides {hides}"
+        );
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+}

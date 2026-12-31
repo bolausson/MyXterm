@@ -3608,6 +3608,20 @@ acceptance = '''
 '''
 
 [[feature]]
+id = "AUTO-109"
+name = "Send text: a line at the bottom whose text goes to the sessions chosen"
+area = "automation"
+tier = "P2"
+status = "implemented"
+test_status = "partial"
+source = "User wish 2026-12-24"
+acceptance = '''
+1. View > Send text shows or hides a line above the status bar; off at first, remembered. Enter sends the line and Enter to the chosen destination and keeps the keyboard; Up and Down bring back earlier lines, Escape goes back to the terminal. [all]
+2. The destination says where the text goes and to how many sessions: the current one, those of the open tab's group of tabs (only if it is in one; folded or not), the visible ones and all in every window (each only if there is more than one); PROD among them is marked. PROD and administrator sessions get it only after a question, which can also leave just them out. Only connected sessions count and get it. A connected one that just came back by itself, is watch only, busy with a paste or at a password prompt gets nothing and is named; one that ended or isn't signed in yet is left out without a word. A choice whose row isn't there counts as the current session. [all]
+'''
+notes = "2026-12-31: apps/desktop/src/send_line.rs (destinations, the question, the line), TerminalView::type_line. It goes to the sessions named and not to the others of their multi-input group. While MyXterm is locked (APP-110) it sends nothing, and the line is not drawn. Up and Down bring back earlier lines, kept while MyXterm runs and written nowhere. Several lines: AUTO-102. Not verified on screen."
+
+[[feature]]
 id = "TERM-121"
 name = "Type clipboard as keystrokes into RDP/VNC/terminal (paced, with preview and character-set check)"
 area = "terminal"

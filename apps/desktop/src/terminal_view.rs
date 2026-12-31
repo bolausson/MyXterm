@@ -861,6 +861,8 @@ pub struct TerminalView {
     upload_field: Option<FocusHandle>,
     /// Grows with everything sent to the shell as input, whoever sent it.
     inputs: u64,
+    /// What is typed now is the line of "Send text": the others of a multi-input group don't get it.
+    line_alone: bool,
     /// Grows with every session this pane starts.
     sessions: u64,
     /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
@@ -1496,6 +1498,20 @@ fn local_notice(identity: &Identity) -> Vec<u8> {
     }
 }
 
+/// Whether what is before the cursor asks for a password, a login name or whether a server is trusted: the line of "Send
+/// text" would be the answer.
+fn at_question(line: &str) -> bool {
+    let line = line.trim_end();
+    let low = line.to_lowercase();
+    // It ends in a colon; a shell prompt with "code" or "keys" in its folder doesn't.
+    line.ends_with([':', '\u{ff1a}'])
+        && (myxterm_suggest::secret::prompt_is_secret(line)
+            || ["login:", "username:", "user name:", "fingerprint:"]
+                .iter()
+                .any(|q| low.ends_with(q)))
+        || low.ends_with(['?', ':']) && low.contains("(yes/no")
+}
+
 impl TerminalView {
     /// Starts `cmd` on a PTY and creates the view. Fails if the process can't be started.
     pub fn open(
@@ -1709,6 +1725,7 @@ impl TerminalView {
             upload: None,
             upload_field: None,
             inputs: 0,
+            line_alone: false,
             sessions: 0,
             notes,
             x_offer: false,
@@ -3159,6 +3176,16 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// Tests: the built-in engine is signing in.
+    #[cfg(test)]
+    pub(crate) fn signs_in_for_test(&mut self, cx: &mut Context<Self>) {
+        let (engine, requests) = tokio::sync::mpsc::channel(1);
+        // It is still at work.
+        std::mem::forget(engine);
+        self.attach_auth(requests, false, false, cx);
+        cx.notify();
+    }
+
     /// Tests: a line has just gone to the program.
     #[cfg(test)]
     pub(crate) fn typed_for_test(&mut self) {
@@ -3421,6 +3448,11 @@ impl TerminalView {
             .join("\n")
     }
 
+    #[cfg(test)]
+    pub(crate) fn on_alt_screen(&self) -> bool {
+        self.session.alt_screen()
+    }
+
     /// Tests: a keystroke as the keyboard gives it (IME commits and keys all go through `typed`).
     #[cfg(test)]
     pub(crate) fn type_for_test(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
@@ -3607,6 +3639,52 @@ impl TerminalView {
         self.asked = Some(self.session.outputs());
     }
 
+    /// It asks for a password or the like, also inside of tmux or screen.
+    pub(crate) fn at_secret(&self) -> bool {
+        at_question(&(self.session).text_before_cursor(crate::cmd_history::MAX_LINE))
+    }
+
+    /// The session is there: it was signed in to and hasn't ended. A reconnect that is only being tried is none yet, and
+    /// system OpenSSH is one from its first output on: before that it says nothing about the connection, and what is typed
+    /// would wait and run after the sign-in.
+    pub(crate) fn is_connected(&self, cx: &App) -> bool {
+        let silent = matches!(&self.identity, Identity::Ssh(t) if !t.is_builtin())
+            && self.session.outputs() == 0;
+        let signs_in = self.waiting.is_some()
+            || matches!(self.auto, crate::auto_reconnect::Auto::Trying { .. })
+            || self.session.port().is_some_and(|p| !p.is_open())
+            || (self.auth.as_ref()).is_some_and(|a| a.read(cx).signs_in());
+        !self.exited && !signs_in && !silent
+    }
+
+    /// Whether the line of "Send text" may go in (AUTO-109): the pane takes input and isn't locked, no paste waits for its
+    /// answer or is on its way, and it isn't at a password prompt (a command there is lost, or ends up in a log as a wrong
+    /// password).
+    pub(crate) fn takes_line(&self, cx: &App) -> bool {
+        let busy = self.pending_paste.is_some()
+            || self.slow.is_some()
+            || self.tmux().is_some_and(|s| !s.client.accepted());
+        self.can_take_input(cx)
+            && !self.input_blocked(cx)
+            && !self.watch_only()
+            && !busy
+            && !self.at_secret()
+    }
+
+    /// Types `text` and Enter into this pane, and not into the others of its multi-input group. `false`: nothing was sent.
+    pub(crate) fn type_line(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        if !self.takes_line(cx) {
+            return false;
+        }
+        let sent = self.inputs;
+        self.session.scroll_to_bottom();
+        self.line_alone = true;
+        self.typed(format!("{text}\r").into_bytes(), cx);
+        self.line_alone = false;
+        cx.notify();
+        self.inputs != sent
+    }
+
     /// Writes user input to this pane's PTY and, while it is a multi-input member, reports it for the other members.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         self.bar_guard.typed(std::time::Instant::now());
@@ -3662,7 +3740,7 @@ impl TerminalView {
         self.settle_type_ahead(cx);
         // A pane whose own input is dropped (locked, ended) sends nothing to the others either (Fable M3). The others don't
         // run a paste that is for this pane only, so they get no answer to it.
-        if self.member && !self.pastes_alone() && self.can_take_input(cx) {
+        if self.member && !self.line_alone && !self.pastes_alone() && self.can_take_input(cx) {
             cx.emit(TerminalEvent::Input(bytes.clone()));
         }
         self.typed_at = Some(std::time::Instant::now());

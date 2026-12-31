@@ -1539,6 +1539,16 @@ impl Session {
         if t.mode().contains(TermMode::ALT_SCREEN) {
             return None;
         }
+        Some(Self::before_cursor(&t, max_chars))
+    }
+
+    /// The same text on either screen: a program that draws the whole one (tmux, screen) can have a shell at a password
+    /// prompt in it.
+    pub fn text_before_cursor(&self, max_chars: usize) -> String {
+        Self::before_cursor(&self.term.lock(), max_chars).text
+    }
+
+    fn before_cursor<T: EventListener>(t: &Term<T>, max_chars: usize) -> LineBeforeCursor {
         let grid = t.grid();
         let history = grid.history_size() as i64;
         let cursor = grid.cursor.point;
@@ -1603,7 +1613,7 @@ impl Session {
             out.text.drain(..cut);
             out.cells.drain(..drop_chars);
         }
-        Some(out)
+        out
     }
 
     /// The last `max` characters of the cursor's line, soft wraps joined, with the last cell of a full row (the cursor

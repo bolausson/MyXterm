@@ -136,6 +136,8 @@ mod sidebar_tree;
 pub(crate) mod tray_view;
 use crate::help_view::HelpAt;
 pub(crate) use sidebar_tree::folders_n;
+#[path = "send_line.rs"]
+mod send_line;
 #[path = "snippet_bar.rs"]
 mod snippet_bar;
 #[path = "snippet_file.rs"]
@@ -894,6 +896,7 @@ const CHECKED_COMMANDS: &[&str] = &[
     "a-long-lines",
     "a-bar-pin",
     "a-snippet-bar",
+    "a-send-text",
     "a-bar-labels",
     "a-multi",
     "a-log",
@@ -1336,6 +1339,7 @@ pub struct Workspace {
     snip: sidebar_snippets::SnippetsPanel,
     runbook: runbook_panel::RunbookPanel,
     snippet_bar: snippet_bar::SnippetBar,
+    send: send_line::SendBar,
     monitor_not: Vec<String>,
     monitor_prod: bool,
     /// The sessions on the board of hosts, and from where on it marks a figure (MON-002).
@@ -2051,6 +2055,7 @@ impl Workspace {
             snip: sidebar_snippets::SnippetsPanel::new(cx),
             runbook: runbook_panel::RunbookPanel::new(cx),
             snippet_bar: snippet_bar::SnippetBar::new(&settings),
+            send: send_line::SendBar::new(&settings),
             monitor_not: settings.monitor_not.clone(),
             monitor_prod: settings.monitor_prod,
             board_hosts: settings.board_hosts.clone(),
@@ -5871,6 +5876,7 @@ impl Workspace {
         if self.menu.as_ref().is_some_and(|m| m.win == here) {
             self.menu = None;
         }
+        self.send.drop_menu(here);
         // The Add grant sheet belongs to the AI agents page: leaving the page closes it, so nothing typed can reach a
         // tab behind its scrim (step-3d-2 review S5). The page lives in the main window only (issue #342): a tab
         // switch in a detached window leaves it as it is.
@@ -9741,6 +9747,9 @@ impl Workspace {
             .on_action(Self::unasked(cx, |ws, _: &ToggleSnippetBar, _, cx| {
                 ws.toggle_snippet_bar(cx)
             }))
+            .on_action(Self::unasked(cx, |ws, _: &ToggleSendText, window, cx| {
+                ws.toggle_send_text(window, cx)
+            }))
             .on_action(Self::unasked(cx, |ws, _: &ToggleSnippetsPanel, _, cx| {
                 ws.toggle_side_panel(sidebar_history::Side::Snippets, cx)
             }))
@@ -9988,6 +9997,7 @@ impl Render for Workspace {
             self.paste_picker_box(main, window)
                 .map(IntoElement::into_any_element),
         );
+        overlays.extend(self.send_menu_box(main, cx));
         overlays.extend(
             self.server_picker_box(main, window)
                 .map(IntoElement::into_any_element),
@@ -10017,6 +10027,7 @@ impl Render for Workspace {
         }
         // Before the menu of its buttons, which has its rows from the bar.
         let snippet_bar = self.snippet_bar_row(strip, window, cx);
+        let send_row = self.send_row(strip, cx);
         overlays.extend(
             self.context_menu(strip, cx)
                 .map(IntoElement::into_any_element),
@@ -10082,6 +10093,7 @@ impl Render for Workspace {
                                 .children(self.restore_bar(cx))
                                 .child(self.with_dock(strip, content, window, cx))
                                 .children(snippet_bar)
+                                .children(send_row)
                                 .child(self.status_bar(window, cx)),
                             window,
                             cx,
@@ -12829,6 +12841,8 @@ impl Workspace {
             snippet_enter: self.snippet_bar.enter.clone(),
             snippet_files: self.snippet_bar.files.clone(),
             snippet_enter_prompt: self.enter_at_prompt(),
+            send_text: self.send.open,
+            send_to: self.send.to,
             home_list: self.home_list,
             highlight_output: self.highlight,
             highlight_rich: self.highlight_rich,
@@ -13088,6 +13102,7 @@ impl Workspace {
                 .is_some_and(|g| g.folded),
             "a-bar-pin" => self.bar_pinned,
             "a-snippet-bar" => self.snippet_bar.on,
+            "a-send-text" => self.send.open,
             "a-bar-labels" => self.bar_labels,
             "a-drop-terminal" => self.drop_shown(),
             "a-multi" => {

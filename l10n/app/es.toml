@@ -2316,6 +2316,14 @@ src = "{tab} to Close, then {enter} · {esc} cancels"
 tgt = "{tab} para Cerrar, luego {enter} · {esc} cancela"
 draft = "machine"
 
+[msg.0f84b4f720964175]
+src_one = "Only to the other {n}"
+src_other = "Only to the other {n}"
+tgt_one = "Solo a la otra ({n})"
+tgt_many = "Solo a las otras {n}"
+tgt_other = "Solo a las otras {n}"
+draft = "machine"
+
 [msg.0f86166675376b2c]
 src = "Windows renews its own Remote Desktop certificate about every six months, so this can be normal. It can also be someone between you and the computer. Compare the fingerprint with the one on that computer before you replace it."
 tgt = "Windows renueva su propio certificado de Escritorio remoto más o menos cada seis meses, así que esto puede ser normal. También puede ser alguien entre usted y el equipo. Compare la huella con la de ese equipo antes de reemplazarlo."
@@ -2851,6 +2859,14 @@ draft = "machine"
 [msg.1353fc250e5e72b5]
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
 tgt = "Se movió {what}. Esta carpeta ahora conserva su orden; su menú tiene {sort}."
+draft = "machine"
+
+[msg.135750db74cdb458]
+src_one = "{n} is PROD or runs as administrator: {names}."
+src_other = "{n} are PROD or run as administrator: {names}."
+tgt_one = "{n} es PROD o se ejecuta como administrador: {names}."
+tgt_many = "{n} son PROD o se ejecutan como administrador: {names}."
+tgt_other = "{n} son PROD o se ejecutan como administrador: {names}."
 draft = "machine"
 
 [msg.135e7fe65a5d479c]
@@ -4230,6 +4246,11 @@ draft = "machine"
 ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 tgt = "tinte, tintar, fondo, color, entorno, prod, producción, staging, lab, rojo, tint, background"
+draft = "machine"
+
+[msg.1c8308ebcd975341]
+src = "Send text to the sessions"
+tgt = "Enviar texto a las sesiones"
 draft = "machine"
 
 [msg.1c960b32c4f8ffd1]
@@ -9123,6 +9144,12 @@ src = "{expected}  (known_hosts line {line})"
 tgt = "{expected}  (línea {line} de known_hosts)"
 draft = "machine"
 
+[msg.3ce54cab5ae852ef]
+ctx = "send text to"
+src = "Tab group “{name}”"
+tgt = "Grupo de pestañas «{name}»"
+draft = "machine"
+
 [msg.3cf0607ce62b3620]
 src = "kubectl failed."
 tgt = "kubectl falló."
@@ -10132,6 +10159,11 @@ src = "No page has all these words."
 tgt = "Ninguna página contiene todas estas palabras."
 draft = "machine"
 
+[msg.432acd136f3a56b2]
+src = "Not sent: answer the question that is open first."
+tgt = "No enviado: responda primero a la pregunta abierta."
+draft = "machine"
+
 [msg.4338270efabe9328]
 src = "Not a folder: {name}"
 tgt = "No es una carpeta: {name}"
@@ -10362,6 +10394,11 @@ src = "This session connects through another program (ProxyCommand), and the App
 tgt = "Esta sesión se conecta a través de otro programa (ProxyCommand) y la edición de la App Store no puede iniciar programas. En su lugar funciona un host de salto o un proxy SOCKS o HTTP."
 draft = "machine"
 
+[msg.44e5ba40c537cde7]
+src = "{shown} and {more} more"
+tgt = "{shown} y {more} más"
+draft = "machine"
+
 [msg.44f1e6950d39538b]
 src = "Encrypted only"
 tgt = "Solo cifrado"
@@ -10460,6 +10497,14 @@ draft = "machine"
 [msg.457b0448db0ec8dd]
 src = "Every session in this folder and its subfolders that has no sign-in of its own uses this. Change it here once and it changes for all of them."
 tgt = "Todas las sesiones de esta carpeta y sus subcarpetas que no tienen un inicio de sesión propio usan esto. Cámbielo aquí una vez y cambia para todas."
+draft = "machine"
+
+[msg.457f978062d9de2e]
+src_one = "Send to {n}"
+src_other = "Send to all {n}"
+tgt_one = "Enviar a {n}"
+tgt_many = "Enviar a las {n}"
+tgt_other = "Enviar a las {n}"
 draft = "machine"
 
 [msg.458098ba3eade20e]
@@ -19509,6 +19554,12 @@ src = "{reason}. The built-in engine can't validate this host's key yet; the sys
 tgt = "{reason}. El motor integrado todavía no puede validar la clave de este host; el ssh del sistema quizá sí."
 draft = "machine"
 
+[msg.7fd6fd608c2f3858]
+ctx = "send text to"
+src = "Visible sessions"
+tgt = "Sesiones visibles"
+draft = "machine"
+
 [msg.7fdc9ac8f4129071]
 ctx = "syslog"
 src = "Clear"
@@ -21162,6 +21213,12 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "Dónde empieza cada panel de terminal, de 8 a 32. Hacer zoom solo cambia el panel en el que está."
 draft = "machine"
 
+[msg.8bbe5b82a0375133]
+ctx = "send text to"
+src = "All sessions"
+tgt = "Todas las sesiones"
+draft = "machine"
+
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -21417,6 +21474,11 @@ src = "Theme: follow system, dark, graphite, light, high contrast"
 tgt = "Tema: seguir el sistema, oscuro, grafito, claro, contraste alto"
 draft = "machine"
 
+[msg.8d8d57901b14aa3a]
+src = "No session"
+tgt = "Ninguna sesión"
+draft = "machine"
+
 [msg.8da9ed5416282de2]
 src = "Send its password to {place}? MyXterm hasn't used it there yet."
 tgt = "¿Enviar su contraseña a {place}? MyXterm aún no la ha usado allí."
@@ -21606,6 +21668,11 @@ draft = "machine"
 [msg.8f31315dcdfbdb71]
 src = "Lock input if logging fails"
 tgt = "Bloquear la entrada si falla el registro"
+draft = "machine"
+
+[msg.8f31512f118f8140]
+src = "Not sent to {names}: watch only, just reconnected, at a password prompt, still pasting, or PROD since the question."
+tgt = "No enviado a {names}: solo lectura, recién reconectada, en una solicitud de contraseña, todavía pegando o PROD desde la pregunta."
 draft = "machine"
 
 [msg.8f373fcb657ae8ab]
@@ -22301,6 +22368,11 @@ draft = "machine"
 [msg.93ead24e5c0b9ef2]
 src = "sudo on {host} asks for the password of {user}, for Files as root."
 tgt = "sudo en {host} pide la contraseña de {user}, para «Archivos como root»."
+draft = "machine"
+
+[msg.93f5270280963f10]
+src = "Not sent: no session there is connected."
+tgt = "No enviado: no hay ninguna sesión conectada ahí."
 draft = "machine"
 
 [msg.93fda1a29f318c98]
@@ -24475,6 +24547,12 @@ draft = "machine"
 ctx = "keyboard layout"
 src = "The remote computer's"
 tgt = "La del equipo remoto"
+draft = "machine"
+
+[msg.a15726d895867dfc]
+ctx = "send text to"
+src = "Current session"
+tgt = "Sesión actual"
 draft = "machine"
 
 [msg.a164412112ee05e1]
@@ -34069,6 +34147,11 @@ src = """On Windows, Files share the connection of built-in-engine tabs: tick "B
 tgt = "En Windows, Archivos comparte la conexión de las pestañas con el motor integrado: marque «Motor SSH integrado» en los ajustes de SSH avanzado de esta sesión. El terminal funciona como siempre."
 draft = "machine"
 
+[msg.dea81c02e783121e]
+src = "Send text"
+tgt = "Enviar texto"
+draft = "machine"
+
 [msg.deab23a2abff40b7]
 ctx = "identity strip: another program made this connection, MyXterm repeats what it was told"
 src = "reported"
@@ -37525,6 +37608,14 @@ draft = "machine"
 [msg.f411f3c9fe883922]
 src = "Trusted X11"
 tgt = "X11 de confianza"
+draft = "machine"
+
+[msg.f41661ab6d882c92]
+src_one = "Send this to {n} session?"
+src_other = "Send this to {n} sessions?"
+tgt_one = "¿Enviar esto a {n} sesión?"
+tgt_many = "¿Enviar esto a {n} sesiones?"
+tgt_other = "¿Enviar esto a {n} sesiones?"
 draft = "machine"
 
 [msg.f419b2149c3cc5e7]

@@ -109,6 +109,8 @@ pub(super) enum ConfirmAction {
         connect: bool,
         login: String,
     },
+    /// Send a line to sessions, PROD ones among them (AUTO-109); second choice: only to the others.
+    SendText(Box<send_line::Waiting>),
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
     /// Import, first card: read the settings file found on this computer, or choose a file.
@@ -141,6 +143,7 @@ impl ConfirmAction {
             | ConfirmAction::PickImport(..)
             | ConfirmAction::LeftDetail(_)
             | ConfirmAction::SamePassword { .. }
+            | ConfirmAction::SendText(_)
             | ConfirmAction::MouseHabits => ButtonKind::Primary,
         }
     }
@@ -165,6 +168,7 @@ impl ConfirmAction {
             | ConfirmAction::OpenAll(_)
             | ConfirmAction::OpenWithLogin(..)
             | ConfirmAction::SamePassword { .. }
+            | ConfirmAction::SendText(_)
             | ConfirmAction::OpenSplit { .. } => tr!(button, ctx = "session tree", "Cancel"),
             ConfirmAction::LeftDetail(_) => tr!(button, ctx = "changed detail", "Discard"),
         }
@@ -1241,6 +1245,9 @@ impl Workspace {
         if let ConfirmAction::LeftDetail(left) = c.action {
             return self.left_answered(*left, answer == Stop::Confirm, window, cx);
         }
+        if let ConfirmAction::SendText(w) = c.action {
+            return self.send_answered(*w, answer, window, cx);
+        }
         if let ConfirmAction::SamePassword {
             entry,
             connect,
@@ -1266,6 +1273,7 @@ impl Workspace {
                 | ConfirmAction::ForgetRemoved
                 | ConfirmAction::DeleteRecording(_)
                 | ConfirmAction::SamePassword { .. }
+                | ConfirmAction::SendText(_)
                 | ConfirmAction::DeleteWorkspace(_)
                 | ConfirmAction::MouseHabits
                 | ConfirmAction::LeftDetail(_)
@@ -1295,7 +1303,9 @@ impl Workspace {
                 ConfirmAction::PickImport(source, Some(path)) => self.read_import(source, path, cx),
                 ConfirmAction::MouseHabits => self.use_mouse_habits(cx),
                 // Answered above.
-                ConfirmAction::LeftDetail(_) | ConfirmAction::SamePassword { .. } => {}
+                ConfirmAction::LeftDetail(_)
+                | ConfirmAction::SamePassword { .. }
+                | ConfirmAction::SendText(_) => {}
             }
         }
         cx.notify();

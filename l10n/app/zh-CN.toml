@@ -2262,6 +2262,12 @@ src = "{tab} to Close, then {enter} · {esc} cancels"
 tgt = "按 {tab} 选择“关闭”，再按 {enter} · {esc} 取消"
 draft = "machine"
 
+[msg.0f84b4f720964175]
+src_one = "Only to the other {n}"
+src_other = "Only to the other {n}"
+tgt_other = "仅发送到其余 {n} 个"
+draft = "machine"
+
 [msg.0f86166675376b2c]
 src = "Windows renews its own Remote Desktop certificate about every six months, so this can be normal. It can also be someone between you and the computer. Compare the fingerprint with the one on that computer before you replace it."
 tgt = "Windows 大约每六个月会更新自己的远程桌面证书，因此这可能是正常的。但也可能有人处于您和该计算机之间。替换之前，请将指纹与该计算机上的指纹进行比对。"
@@ -2783,6 +2789,12 @@ draft = "machine"
 [msg.1353fc250e5e72b5]
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
 tgt = "已移动 {what}。此文件夹现在保持你的排序，其菜单中有 {sort}。"
+draft = "machine"
+
+[msg.135750db74cdb458]
+src_one = "{n} is PROD or runs as administrator: {names}."
+src_other = "{n} are PROD or run as administrator: {names}."
+tgt_other = "{n} 个是 PROD 或以管理员身份运行：{names}。"
 draft = "machine"
 
 [msg.135e7fe65a5d479c]
@@ -4142,6 +4154,11 @@ draft = "machine"
 ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 tgt = "色调, 着色, 背景, 颜色, 环境, prod, 生产, staging, lab, 红色, tint, background"
+draft = "machine"
+
+[msg.1c8308ebcd975341]
+src = "Send text to the sessions"
+tgt = "将文本发送到会话"
 draft = "machine"
 
 [msg.1c960b32c4f8ffd1]
@@ -8937,6 +8954,12 @@ src = "{expected}  (known_hosts line {line})"
 tgt = "{expected}（known_hosts 第 {line} 行）"
 draft = "machine"
 
+[msg.3ce54cab5ae852ef]
+ctx = "send text to"
+src = "Tab group “{name}”"
+tgt = "标签页组“{name}”"
+draft = "machine"
+
 [msg.3cf0607ce62b3620]
 src = "kubectl failed."
 tgt = "kubectl 执行失败。"
@@ -9920,6 +9943,11 @@ src = "No page has all these words."
 tgt = "没有页面包含所有这些词。"
 draft = "machine"
 
+[msg.432acd136f3a56b2]
+src = "Not sent: answer the question that is open first."
+tgt = "未发送：请先回答当前打开的问题。"
+draft = "machine"
+
 [msg.4338270efabe9328]
 src = "Not a folder: {name}"
 tgt = "不是文件夹：{name}"
@@ -10148,6 +10176,11 @@ src = "This session connects through another program (ProxyCommand), and the App
 tgt = "此会话通过另一个程序（ProxyCommand）连接，而 App Store 版本无法启动程序。可以改用跳板主机，或者 SOCKS 或 HTTP 代理。"
 draft = "machine"
 
+[msg.44e5ba40c537cde7]
+src = "{shown} and {more} more"
+tgt = "{shown} 以及另外 {more} 个"
+draft = "machine"
+
 [msg.44f1e6950d39538b]
 src = "Encrypted only"
 tgt = "仅加密"
@@ -10244,6 +10277,12 @@ draft = "machine"
 [msg.457b0448db0ec8dd]
 src = "Every session in this folder and its subfolders that has no sign-in of its own uses this. Change it here once and it changes for all of them."
 tgt = "此文件夹及其子文件夹中没有自己登录方式的会话都使用它。在这里改一次，全部随之更改。"
+draft = "machine"
+
+[msg.457f978062d9de2e]
+src_one = "Send to {n}"
+src_other = "Send to all {n}"
+tgt_other = "发送到 {n} 个会话"
 draft = "machine"
 
 [msg.458098ba3eade20e]
@@ -19121,6 +19160,12 @@ src = "{reason}. The built-in engine can't validate this host's key yet; the sys
 tgt = "{reason}。内置引擎暂时无法验证此主机的密钥；系统 ssh 或许可以。"
 draft = "machine"
 
+[msg.7fd6fd608c2f3858]
+ctx = "send text to"
+src = "Visible sessions"
+tgt = "可见会话"
+draft = "machine"
+
 [msg.7fdc9ac8f4129071]
 ctx = "syslog"
 src = "Clear"
@@ -20750,6 +20795,12 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "每个终端窗格的初始字号，8 到 32。缩放只影响当前所在的窗格。"
 draft = "machine"
 
+[msg.8bbe5b82a0375133]
+ctx = "send text to"
+src = "All sessions"
+tgt = "全部会话"
+draft = "machine"
+
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -21001,6 +21052,11 @@ src = "Theme: follow system, dark, graphite, light, high contrast"
 tgt = "主题：跟随系统、深色、石墨色、浅色、高对比度"
 draft = "machine"
 
+[msg.8d8d57901b14aa3a]
+src = "No session"
+tgt = "无会话"
+draft = "machine"
+
 [msg.8da9ed5416282de2]
 src = "Send its password to {place}? MyXterm hasn't used it there yet."
 tgt = "将其密码发送到 {place}？MyXterm 尚未在那里使用过它。"
@@ -21188,6 +21244,11 @@ draft = "machine"
 [msg.8f31315dcdfbdb71]
 src = "Lock input if logging fails"
 tgt = "日志写入失败时锁定输入"
+draft = "machine"
+
+[msg.8f31512f118f8140]
+src = "Not sent to {names}: watch only, just reconnected, at a password prompt, still pasting, or PROD since the question."
+tgt = "未发送到 {names}：仅查看、刚刚重新连接、处于密码提示、仍在粘贴，或在提问后变为 PROD。"
 draft = "machine"
 
 [msg.8f373fcb657ae8ab]
@@ -21875,6 +21936,11 @@ draft = "machine"
 [msg.93ead24e5c0b9ef2]
 src = "sudo on {host} asks for the password of {user}, for Files as root."
 tgt = "{host} 上的 sudo 为以 root 打开文件询问 {user} 的密码。"
+draft = "machine"
+
+[msg.93f5270280963f10]
+src = "Not sent: no session there is connected."
+tgt = "未发送：那里没有已连接的会话。"
 draft = "machine"
 
 [msg.93fda1a29f318c98]
@@ -24009,6 +24075,12 @@ draft = "machine"
 ctx = "keyboard layout"
 src = "The remote computer's"
 tgt = "远程计算机的布局"
+draft = "machine"
+
+[msg.a15726d895867dfc]
+ctx = "send text to"
+src = "Current session"
+tgt = "当前会话"
 draft = "machine"
 
 [msg.a164412112ee05e1]
@@ -33399,6 +33471,11 @@ src = """On Windows, Files share the connection of built-in-engine tabs: tick "B
 tgt = "在 Windows 上，文件功能会共用使用内置引擎的标签页的连接：请在此会话的“高级 SSH”设置中勾选“内置 SSH 引擎”。终端照常工作。"
 draft = "machine"
 
+[msg.dea81c02e783121e]
+src = "Send text"
+tgt = "发送文本"
+draft = "machine"
+
 [msg.deab23a2abff40b7]
 ctx = "identity strip: another program made this connection, MyXterm repeats what it was told"
 src = "reported"
@@ -36793,6 +36870,12 @@ draft = "machine"
 [msg.f411f3c9fe883922]
 src = "Trusted X11"
 tgt = "受信任的 X11"
+draft = "machine"
+
+[msg.f41661ab6d882c92]
+src_one = "Send this to {n} session?"
+src_other = "Send this to {n} sessions?"
+tgt_other = "将此内容发送到 {n} 个会话？"
 draft = "machine"
 
 [msg.f419b2149c3cc5e7]

@@ -169,6 +169,11 @@ impl Port {
             .ok_or_else(|| io::Error::new(ErrorKind::NotConnected, "the port is closed"))
     }
 
+    /// The connection is made and hasn't ended.
+    pub fn is_open(&self) -> bool {
+        self.control().is_ok()
+    }
+
     /// See [`StreamControl::lines`].
     pub fn lines(&self) -> io::Result<PortLines> {
         self.control()?.lines()

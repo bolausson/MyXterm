@@ -124,6 +124,14 @@ struct Grip {
     line: Line,
 }
 
+impl TermTab {
+    /// Whether pane `p` of this tab is drawn when the tab is: of a zoomed tmux window only the zoomed one is.
+    pub(super) fn draws(&self, p: &Pane, cx: &App) -> bool {
+        let id = p.view.read(cx).tmux_pane();
+        (self.tmux.as_ref().zip(id)).is_none_or(|(s, id)| s.shown.has(id))
+    }
+}
+
 struct NoPreview;
 impl Render for NoPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

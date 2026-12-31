@@ -580,7 +580,8 @@ impl Workspace {
             .right(px(16.0 + room))
             .when_some(top, |d, t| d.top(t))
             .when(top.is_none(), |d| {
-                d.bottom(px(size::STATUS_BAR + 12.0 + self.snippet_bar.height()))
+                let rows = self.snippet_bar.height() + self.send.height();
+                d.bottom(px(size::STATUS_BAR + 12.0 + rows))
             })
             .flex()
             .flex_col()

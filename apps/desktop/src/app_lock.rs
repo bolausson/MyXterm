@@ -1269,4 +1269,4 @@ impl Workspace {
 
 #[cfg(test)]
 #[path = "app_lock_tests.rs"]
-mod tests;
+pub(super) mod tests;

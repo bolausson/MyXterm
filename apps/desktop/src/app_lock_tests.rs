@@ -63,6 +63,13 @@ fn lock(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
+/// Locks, and a yes of a made-up system opens it again.
+pub(in crate::workspace) fn lock_for_test(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
+    system(ws, Ok(Way::MacOwner), cx);
+    lock(ws, cx);
+    assert!(is_locked(ws, cx));
+}
+
 fn is_locked(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
     let core = ws.read_with(cx, |ws, _| ws.is_locked());
     assert_eq!(core, locked(), "the flag for the others says the same");

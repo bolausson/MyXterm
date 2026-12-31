@@ -336,6 +336,7 @@ actions!(
         ToggleCommandBar,
         ToggleCommandBarLabels,
         ToggleSnippetBar,
+        ToggleSendText,
         ShowCommandBar,
         ReconnectDropped,
         ReconnectAllDropped,

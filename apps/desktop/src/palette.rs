@@ -46,12 +46,12 @@ const MENU_GROUPS: &[&[&str]] = &[
     &["a-clear"],
     &["a-palette"],
     // View
+    &["a-sidebar", "a-ssh-config"],
     &[
-        "a-sidebar",
-        "a-ssh-config",
         "a-files",
         "a-history-panel",
         "a-snippet-bar",
+        "a-send-text",
         "a-bar-pin",
     ],
     &["a-zoom-in", "a-zoom-out", "a-zoom-0"],
@@ -872,6 +872,13 @@ pub(crate) fn commands_of(store: bool) -> Vec<Cmd> {
             "list",
             tr!(ctx = "snippets", "Snippet bar"),
             ToggleSnippetBar
+        ),
+        c!(
+            "a-send-text",
+            VIEW,
+            "terminal",
+            tr!("Send text"),
+            ToggleSendText
         ),
         // SFTP-006: palette only (F4 and the Edit button in the Files panel; the View menu has no room).
         p!(

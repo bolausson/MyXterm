@@ -24,6 +24,37 @@ pub struct SnippetFile {
     pub of: String,
 }
 
+/// Which sessions get the line of "Send text" (AUTO-109).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SendTo {
+    /// The session that has the keyboard, or had it last.
+    #[default]
+    Current,
+    /// Every session in the group of tabs (APP-126) that the open tab is in. Which one isn't kept.
+    TabGroup,
+    /// Those that are on screen: the open tab of each window, all its panes.
+    Visible,
+    /// Every connected session, in every window.
+    #[serde(rename = "all-windows")]
+    All,
+}
+
+impl SendTo {
+    pub const ALL: [SendTo; 4] = [
+        SendTo::Current,
+        SendTo::TabGroup,
+        SendTo::Visible,
+        SendTo::All,
+    ];
+}
+
+/// A destination that this build doesn't have is the current session: the line never goes further than its button says.
+fn send_to<'de, D: serde::Deserializer<'de>>(d: D) -> Result<SendTo, D::Error> {
+    let v = toml::Value::deserialize(d)?;
+    Ok(SendTo::deserialize(v).unwrap_or_default())
+}
+
 /// User's theme choice. `System` follows the OS light/dark appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -443,6 +474,12 @@ pub struct Settings {
     /// They do so only where an empty line waits at a prompt.
     #[serde(default = "yes")]
     pub snippet_enter_prompt: bool,
+    /// The line "Send text" above the status bar, and where its text goes (AUTO-109).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub send_text: bool,
+    #[serde(default, skip_serializing_if = "is_default")]
+    #[serde(deserialize_with = "send_to")]
+    pub send_to: SendTo,
     /// Saved sessions whose host didn't answer as a Linux host does: "session-id host:port". Not asked again by itself.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub monitor_not: Vec<String>,
@@ -1068,6 +1105,8 @@ impl Default for Settings {
             snippet_enter: Default::default(),
             snippet_files: Default::default(),
             snippet_enter_prompt: true,
+            send_text: false,
+            send_to: SendTo::default(),
             sidebar_right: false,
             files_left: false,
             own_title_bar: false,
@@ -2317,6 +2356,21 @@ mod tests {
         g.save(&s2).expect("save after the file went away");
         let (_, again, _) = SettingsFile::open(p);
         assert!(again.logging.enabled && again.highlight_rich);
+    }
+
+    #[test]
+    fn a_destination_that_is_gone_is_the_current_session() {
+        for (saved, want) in [
+            ("visible", SendTo::Visible),
+            ("tab-group", SendTo::TabGroup),
+            ("all-windows", SendTo::All),
+            ("window", SendTo::Current),
+            ("connected", SendTo::Current),
+        ] {
+            let t: toml::Table = toml::from_str(&format!("send_to = \"{saved}\"")).expect("toml");
+            let (s, bad) = lenient(&t);
+            assert_eq!((s.send_to, bad), (want, Vec::new()), "{saved}");
+        }
     }
 
     /// A value this build can't read (a newer MyXterm's theme) costs that key only, never logging; the file keeps it.

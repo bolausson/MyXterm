@@ -2253,6 +2253,12 @@ kind = "safety"
 src = "{tab} to Close, then {enter} · {esc} cancels"
 files = ["apps/desktop/src/close_sheet.rs"]
 
+[msg.0f84b4f720964175]
+kind = "plain"
+src_one = "Only to the other {n}"
+src_other = "Only to the other {n}"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.0f86166675376b2c]
 kind = "safety"
 src = "Windows renews its own Remote Desktop certificate about every six months, so this can be normal. It can also be someone between you and the computer. Compare the fingerprint with the one on that computer before you replace it."
@@ -2775,6 +2781,12 @@ files = ["apps/desktop/src/rdp_view/monitors.rs"]
 kind = "plain"
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
 files = ["apps/desktop/src/sidebar_tree.rs"]
+
+[msg.135750db74cdb458]
+kind = "plain"
+src_one = "{n} is PROD or runs as administrator: {names}."
+src_other = "{n} are PROD or run as administrator: {names}."
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.135e7fe65a5d479c]
 kind = "plain"
@@ -4134,6 +4146,11 @@ kind = "plain"
 ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.1c8308ebcd975341]
+kind = "plain"
+src = "Send text to the sessions"
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.1c960b32c4f8ffd1]
 kind = "button"
@@ -8931,6 +8948,12 @@ kind = "safety"
 src = "{expected}  (known_hosts line {line})"
 files = ["apps/desktop/src/auth_card/replace.rs"]
 
+[msg.3ce54cab5ae852ef]
+kind = "plain"
+ctx = "send text to"
+src = "Tab group “{name}”"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.3cf0607ce62b3620]
 kind = "plain"
 src = "kubectl failed."
@@ -9914,6 +9937,11 @@ kind = "plain"
 src = "No page has all these words."
 files = ["apps/desktop/src/help_view.rs"]
 
+[msg.432acd136f3a56b2]
+kind = "plain"
+src = "Not sent: answer the question that is open first."
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.4338270efabe9328]
 kind = "plain"
 src = "Not a folder: {name}"
@@ -10142,6 +10170,11 @@ kind = "plain"
 src = "This session connects through another program (ProxyCommand), and the App Store edition can't start programs. A jump host, or a SOCKS or HTTP proxy, works instead."
 files = ["apps/desktop/src/edition.rs"]
 
+[msg.44e5ba40c537cde7]
+kind = "plain"
+src = "{shown} and {more} more"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.44f1e6950d39538b]
 kind = "button"
 src = "Encrypted only"
@@ -10239,6 +10272,12 @@ files = ["apps/desktop/src/files_panel.rs"]
 kind = "plain"
 src = "Every session in this folder and its subfolders that has no sign-in of its own uses this. Change it here once and it changes for all of them."
 files = ["apps/desktop/src/folder_sheet.rs"]
+
+[msg.457f978062d9de2e]
+kind = "plain"
+src_one = "Send to {n}"
+src_other = "Send to all {n}"
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.458098ba3eade20e]
 kind = "plain"
@@ -19119,6 +19158,12 @@ kind = "safety"
 src = "{reason}. The built-in engine can't validate this host's key yet; the system ssh may."
 files = ["apps/desktop/src/auth_card/replace.rs"]
 
+[msg.7fd6fd608c2f3858]
+kind = "plain"
+ctx = "send text to"
+src = "Visible sessions"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.7fdc9ac8f4129071]
 kind = "plain"
 ctx = "syslog"
@@ -20752,6 +20797,12 @@ kind = "plain"
 src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane you are in."
 files = ["apps/desktop/src/settings_page.rs"]
 
+[msg.8bbe5b82a0375133]
+kind = "plain"
+ctx = "send text to"
+src = "All sessions"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.8be3b910ee8e849b]
 kind = "plain"
 ctx = "certificate"
@@ -21003,6 +21054,11 @@ kind = "plain"
 src = "Theme: follow system, dark, graphite, light, high contrast"
 files = ["apps/desktop/src/command_bar.rs"]
 
+[msg.8d8d57901b14aa3a]
+kind = "plain"
+src = "No session"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.8da9ed5416282de2]
 kind = "safety"
 src = "Send its password to {place}? MyXterm hasn't used it there yet."
@@ -21191,6 +21247,11 @@ files = ["apps/desktop/src/zmodem_card.rs"]
 kind = "plain"
 src = "Lock input if logging fails"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.8f31512f118f8140]
+kind = "plain"
+src = "Not sent to {names}: watch only, just reconnected, at a password prompt, still pasting, or PROD since the question."
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.8f373fcb657ae8ab]
 kind = "plain"
@@ -21878,6 +21939,11 @@ files = ["apps/desktop/src/settings_page.rs"]
 kind = "safety"
 src = "sudo on {host} asks for the password of {user}, for Files as root."
 files = ["apps/desktop/src/auth_card.rs"]
+
+[msg.93f5270280963f10]
+kind = "plain"
+src = "Not sent: no session there is connected."
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.93fda1a29f318c98]
 kind = "plain"
@@ -24012,6 +24078,12 @@ kind = "plain"
 ctx = "keyboard layout"
 src = "The remote computer's"
 files = ["apps/desktop/src/session_editor/keyboard.rs"]
+
+[msg.a15726d895867dfc]
+kind = "plain"
+ctx = "send text to"
+src = "Current session"
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.a164412112ee05e1]
 kind = "plain"
@@ -33402,6 +33474,11 @@ kind = "plain"
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""
 files = ["apps/desktop/src/file_conn.rs"]
 
+[msg.dea81c02e783121e]
+kind = "plain"
+src = "Send text"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.deab23a2abff40b7]
 kind = "safety"
 ctx = "identity strip: another program made this connection, MyXterm repeats what it was told"
@@ -36799,6 +36876,12 @@ files = ["apps/desktop/src/teams_page.rs"]
 kind = "plain"
 src = "Trusted X11"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.f41661ab6d882c92]
+kind = "plain"
+src_one = "Send this to {n} session?"
+src_other = "Send this to {n} sessions?"
+files = ["apps/desktop/src/send_line.rs"]
 
 [msg.f419b2149c3cc5e7]
 kind = "plain"

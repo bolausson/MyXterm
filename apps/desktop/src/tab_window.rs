@@ -768,6 +768,7 @@ impl Workspace {
             .children(self.tab_bar(s, window, cx))
             .child(self.with_tab_list(s, self.with_dock(s, content, window, cx), window, cx))
             .children(self.snippet_bar_row(s, window, cx))
+            .children(self.send_row(s, cx))
             .child(self.status_bar(window, cx))
             .children(edges)
             .child(self.input_watch())
@@ -786,6 +787,7 @@ impl Workspace {
             .children(self.team_question_box(win, window))
             .children(self.conn_details_box(win, window))
             .children(self.scheme_float_box(win, window))
+            .children(self.send_menu_box(win, cx))
             .children(self.context_menu(s, cx))
             .children(self.arm_clear_layer(cx))
             .children(self.toast_stack(None, cx))
@@ -1168,14 +1170,14 @@ pub(super) mod ui_tests {
         cx.update(|window, app| ws.update(app, |ws, cx| f(ws, window, cx)))
     }
 
-    struct Scripted {
-        ti: usize,
-        view: Entity<TerminalView>,
-        tx: Sender<Vec<u8>>,
+    pub(in crate::workspace) struct Scripted {
+        pub(in crate::workspace) ti: usize,
+        pub(in crate::workspace) view: Entity<TerminalView>,
+        pub(in crate::workspace) tx: Sender<Vec<u8>>,
         /// How many times the session's stream was opened.
-        opened: Arc<AtomicUsize>,
+        pub(in crate::workspace) opened: Arc<AtomicUsize>,
         /// Every byte the terminal sent to the session (what was typed into it).
-        written: Arc<std::sync::Mutex<Vec<u8>>>,
+        pub(in crate::workspace) written: Arc<std::sync::Mutex<Vec<u8>>>,
     }
 
     /// The session's input side: keeps every byte.
@@ -1195,7 +1197,10 @@ pub(super) mod ui_tests {
     }
 
     /// A terminal tab in the main window whose session reads what the test sends; active and focused.
-    fn scripted_tab(ws: &Entity<Workspace>, cx: &mut VisualTestContext) -> Scripted {
+    pub(in crate::workspace) fn scripted_tab(
+        ws: &Entity<Workspace>,
+        cx: &mut VisualTestContext,
+    ) -> Scripted {
         let (tx, rx) = channel::<Vec<u8>>();
         let opened = Arc::new(AtomicUsize::new(0));
         let o = opened.clone();

@@ -909,6 +909,14 @@ impl AuthPane {
         self.connected.is_none() || self.asks_for_sudo()
     }
 
+    /// Nobody is signed in yet. With system OpenSSH, which signs in inside the terminal: one of its questions is open.
+    pub fn signs_in(&self) -> bool {
+        match self.pty {
+            true => self.active.is_some(),
+            false => self.connected.is_none(),
+        }
+    }
+
     /// The visible card is sudo's, for Files as root.
     fn asks_for_sudo(&self) -> bool {
         (self.active.as_ref()).is_some_and(|a| matches!(a.card.ask, Ask::Sudo { .. }))

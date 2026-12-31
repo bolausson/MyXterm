@@ -2316,6 +2316,14 @@ src = "{tab} to Close, then {enter} · {esc} cancels"
 tgt = "{tab}, щоб закрити, потім {enter} · {esc} скасовує"
 draft = "machine"
 
+[msg.0f84b4f720964175]
+src_one = "Only to the other {n}"
+src_other = "Only to the other {n}"
+tgt_one = "Лише в решту ({n})"
+tgt_few = "Лише в решту ({n})"
+tgt_many = "Лише в решту ({n})"
+draft = "machine"
+
 [msg.0f86166675376b2c]
 src = "Windows renews its own Remote Desktop certificate about every six months, so this can be normal. It can also be someone between you and the computer. Compare the fingerprint with the one on that computer before you replace it."
 tgt = "Windows сама оновлює сертифікат віддаленого робочого стола приблизно раз на пів року, тож це може бути нормально. Але це може бути й хтось між вами та комп'ютером. Перш ніж замінювати, порівняйте відбиток із тим, що на самому комп'ютері."
@@ -2851,6 +2859,14 @@ draft = "machine"
 [msg.1353fc250e5e72b5]
 src = "Moved {what}. This folder now keeps your order; its menu has {sort}."
 tgt = "Переміщено {what}. Тепер ця папка зберігає ваш порядок; у її меню є {sort}."
+draft = "machine"
+
+[msg.135750db74cdb458]
+src_one = "{n} is PROD or runs as administrator: {names}."
+src_other = "{n} are PROD or run as administrator: {names}."
+tgt_one = "{n} — PROD або працює від імені адміністратора: {names}."
+tgt_few = "{n} — PROD або працюють від імені адміністратора: {names}."
+tgt_many = "{n} — PROD або працюють від імені адміністратора: {names}."
 draft = "machine"
 
 [msg.135e7fe65a5d479c]
@@ -4230,6 +4246,11 @@ draft = "machine"
 ctx = "setting search words"
 src = "tint, background, colour, color, environment, prod, production, staging, lab, red, wash"
 tgt = "відтінок, тонування, фон, колір, середовище, prod, прод, продакшн, staging, lab, червоний, tint, background"
+draft = "machine"
+
+[msg.1c8308ebcd975341]
+src = "Send text to the sessions"
+tgt = "Надіслати текст у сеанси"
 draft = "machine"
 
 [msg.1c960b32c4f8ffd1]
@@ -9123,6 +9144,12 @@ src = "{expected}  (known_hosts line {line})"
 tgt = "{expected}  (рядок known_hosts {line})"
 draft = "machine"
 
+[msg.3ce54cab5ae852ef]
+ctx = "send text to"
+src = "Tab group “{name}”"
+tgt = "Група вкладок «{name}»"
+draft = "machine"
+
 [msg.3cf0607ce62b3620]
 src = "kubectl failed."
 tgt = "kubectl завершився з помилкою."
@@ -10132,6 +10159,11 @@ src = "No page has all these words."
 tgt = "Немає сторінки з усіма цими словами."
 draft = "machine"
 
+[msg.432acd136f3a56b2]
+src = "Not sent: answer the question that is open first."
+tgt = "Не надіслано: спершу дайте відповідь на вже поставлене запитання."
+draft = "machine"
+
 [msg.4338270efabe9328]
 src = "Not a folder: {name}"
 tgt = "Це не папка: {name}"
@@ -10362,6 +10394,11 @@ src = "This session connects through another program (ProxyCommand), and the App
 tgt = "Цей сеанс підключається через іншу програму (ProxyCommand), а версія з App Store не може запускати програми. Натомість підійде проміжний хост або проксі SOCKS чи HTTP."
 draft = "machine"
 
+[msg.44e5ba40c537cde7]
+src = "{shown} and {more} more"
+tgt = "{shown} і ще {more}"
+draft = "machine"
+
 [msg.44f1e6950d39538b]
 src = "Encrypted only"
 tgt = "Лише зашифроване"
@@ -10460,6 +10497,14 @@ draft = "machine"
 [msg.457b0448db0ec8dd]
 src = "Every session in this folder and its subfolders that has no sign-in of its own uses this. Change it here once and it changes for all of them."
 tgt = "Це використовує кожен сеанс у цій теці та її підтеках, який не має власного способу входу. Змініть тут один раз, і зміниться для всіх."
+draft = "machine"
+
+[msg.457f978062d9de2e]
+src_one = "Send to {n}"
+src_other = "Send to all {n}"
+tgt_one = "Надіслати в {n}"
+tgt_few = "Надіслати в усі {n}"
+tgt_many = "Надіслати в усі {n}"
 draft = "machine"
 
 [msg.458098ba3eade20e]
@@ -19509,6 +19554,12 @@ src = "{reason}. The built-in engine can't validate this host's key yet; the sys
 tgt = "{reason}. Вбудований рушій поки не може перевірити ключ цього хоста; системний ssh може."
 draft = "machine"
 
+[msg.7fd6fd608c2f3858]
+ctx = "send text to"
+src = "Visible sessions"
+tgt = "Видимі сеанси"
+draft = "machine"
+
 [msg.7fdc9ac8f4129071]
 ctx = "syslog"
 src = "Clear"
@@ -21162,6 +21213,12 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "Розмір шрифту, з яким починає кожна панель терміналу, від 8 до 32. Масштабування змінює лише ту панель, у якій ви перебуваєте."
 draft = "machine"
 
+[msg.8bbe5b82a0375133]
+ctx = "send text to"
+src = "All sessions"
+tgt = "Усі сеанси"
+draft = "machine"
+
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -21417,6 +21474,11 @@ src = "Theme: follow system, dark, graphite, light, high contrast"
 tgt = "Тема: як у системі, темна, графітова, світла, високий контраст"
 draft = "machine"
 
+[msg.8d8d57901b14aa3a]
+src = "No session"
+tgt = "Немає сеансу"
+draft = "machine"
+
 [msg.8da9ed5416282de2]
 src = "Send its password to {place}? MyXterm hasn't used it there yet."
 tgt = "Надіслати пароль на {place}? MyXterm там його ще не використовував."
@@ -21606,6 +21668,11 @@ draft = "machine"
 [msg.8f31315dcdfbdb71]
 src = "Lock input if logging fails"
 tgt = "Блокувати введення, якщо журналювання не вдається"
+draft = "machine"
+
+[msg.8f31512f118f8140]
+src = "Not sent to {names}: watch only, just reconnected, at a password prompt, still pasting, or PROD since the question."
+tgt = "Не надіслано до {names}: лише перегляд, щойно відновлено з’єднання, запит пароля, триває вставлення або PROD від часу запитання."
 draft = "machine"
 
 [msg.8f373fcb657ae8ab]
@@ -22301,6 +22368,11 @@ draft = "machine"
 [msg.93ead24e5c0b9ef2]
 src = "sudo on {host} asks for the password of {user}, for Files as root."
 tgt = "sudo на {host} питає пароль {user} для «Файлів від root»."
+draft = "machine"
+
+[msg.93f5270280963f10]
+src = "Not sent: no session there is connected."
+tgt = "Не надіслано: там немає підключених сеансів."
 draft = "machine"
 
 [msg.93fda1a29f318c98]
@@ -24475,6 +24547,12 @@ draft = "machine"
 ctx = "keyboard layout"
 src = "The remote computer's"
 tgt = "Віддаленого комп’ютера"
+draft = "machine"
+
+[msg.a15726d895867dfc]
+ctx = "send text to"
+src = "Current session"
+tgt = "Поточний сеанс"
 draft = "machine"
 
 [msg.a164412112ee05e1]
@@ -34069,6 +34147,11 @@ src = """On Windows, Files share the connection of built-in-engine tabs: tick "B
 tgt = "У Windows «Файли» використовують підключення вкладок із вбудованим рушієм: позначте «Вбудований рушій SSH» у розширених налаштуваннях SSH цього сеансу. Термінал працює як зазвичай."
 draft = "machine"
 
+[msg.dea81c02e783121e]
+src = "Send text"
+tgt = "Надіслати текст"
+draft = "machine"
+
 [msg.deab23a2abff40b7]
 ctx = "identity strip: another program made this connection, MyXterm repeats what it was told"
 src = "reported"
@@ -37525,6 +37608,14 @@ draft = "machine"
 [msg.f411f3c9fe883922]
 src = "Trusted X11"
 tgt = "Довірений X11"
+draft = "machine"
+
+[msg.f41661ab6d882c92]
+src_one = "Send this to {n} session?"
+src_other = "Send this to {n} sessions?"
+tgt_one = "Надіслати це в {n} сеанс?"
+tgt_few = "Надіслати це в {n} сеанси?"
+tgt_many = "Надіслати це в {n} сеансів?"
 draft = "machine"
 
 [msg.f419b2149c3cc5e7]

@@ -757,8 +757,16 @@ fn ask_child(cx: &mut TestAppContext) {
         let s = ws.term_tab(1).and_then(|t| t.tmux.as_ref());
         s.map_or(0, |s| s.shown.panes().len())
     };
+    // "Send text" counts what is drawn, too.
+    let visible = |ws: &Workspace, cx: &App| {
+        let (to, tab) = (crate::app_settings::SendTo::Visible, ws.term_tab(1));
+        let drawn = tab.map_or(0, |t| t.panes.iter().filter(|p| t.draws(p, cx)).count());
+        (drawn, ws.reached_for_test(to, cx))
+    };
+    assert_eq!(ws.read_with(cx, |ws, cx| visible(ws, cx)), (2, 2));
     act(&ws, cx, |ws, window, cx| ws.tmux_zoom(window, cx));
     until(&ws, cx, "zoomed", |ws, _| drawn_panes(ws) == 1);
+    assert_eq!(ws.read_with(cx, |ws, cx| visible(ws, cx)), (1, 1));
     assert!(cx.debug_bounds("tmux-line-0").is_none());
     act(&ws, cx, |ws, window, cx| ws.focus_pane(1, window, cx));
     until(&ws, cx, "all again", |ws, _| drawn_panes(ws) == 2);
