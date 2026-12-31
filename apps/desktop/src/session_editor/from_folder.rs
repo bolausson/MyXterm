@@ -113,7 +113,7 @@ impl SessionEditor {
     }
 
     /// The Remote Desktop Gateway gets the computer's password as well: no login comes from a folder.
-    fn shares_password(&self) -> bool {
+    pub(super) fn shares_password(&self) -> bool {
         self.kind == Kind::Rdp && self.gateway.on && self.gateway.same_user
     }
 
@@ -254,8 +254,10 @@ impl SessionEditor {
         if new.is_prod() || !(self.is_new || way(&self.base) != way(new)) {
             return None;
         }
-        let login =
-            (self.login_from_folder(cx)).filter(|id| self.from_folder.logins.name(id).is_some());
+        // A password typed in the form makes a login of the session's own.
+        let typed = !self.password.read(cx).is_empty() && self.takes_password(cx);
+        let login = (self.login_from_folder(cx))
+            .filter(|id| !typed && self.from_folder.logins.name(id).is_some());
         let root = (self.folder_root(cx))
             .filter(|(_, r)| !self.own_root(cx) && r.command().is_some())
             .map(|(_, r)| r);

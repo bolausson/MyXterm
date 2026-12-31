@@ -1884,6 +1884,11 @@ src = "This password is short. Take 12 characters or more, or tick “Use it any
 tgt = "Ce mot de passe est court. Prenez 12 caractères ou plus, ou cochez « L’utiliser quand même »."
 draft = "machine"
 
+[msg.0c37103363627783]
+src = "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one."
+tgt = "L’identifiant enregistré est celui de {whose}. Saisissez ici le mot de passe de {user}. Si le champ reste vide, Enregistrer demande si {user} a le même."
+draft = "machine"
+
 [msg.0c3e56dd93a63ee8]
 ctx = "setting search words"
 src = "quake, guake, dropdown, quick terminal, hotkey, global shortcut, system-wide key, slide down"
@@ -2141,6 +2146,12 @@ draft = "machine"
 [msg.0e2628f40d32e753]
 src = "Saved sessions are unavailable right now"
 tgt = "Les sessions enregistrées sont indisponibles pour le moment"
+draft = "machine"
+
+[msg.0e2f5b75fd9a19f8]
+ctx = "password field"
+src = "optional"
+tgt = "facultatif"
 draft = "machine"
 
 [msg.0e371591672fa0c5]
@@ -2414,6 +2425,11 @@ draft = "machine"
 ctx = "text field menu"
 src = "Select all"
 tgt = "Tout sélectionner"
+draft = "machine"
+
+[msg.1082259d35684ed4]
+src = "The session is saved, but its password isn't, so it is asked for when you connect: {e}"
+tgt = "La session est enregistrée, mais pas son mot de passe ; il sera donc demandé à la connexion : {e}"
 draft = "machine"
 
 [msg.108b9dc41d48c2f7]
@@ -3104,6 +3120,11 @@ draft = "machine"
 ctx = "agents review"
 src = "expired"
 tgt = "expiré"
+draft = "machine"
+
+[msg.1540dfa743f1f196]
+src = "The saved login is being read. Wait for that, or save again to go on."
+tgt = "L’identifiant enregistré est en cours de lecture. Attendez, ou enregistrez à nouveau pour continuer."
 draft = "machine"
 
 [msg.15418ef04d3bf687]
@@ -5107,11 +5128,6 @@ src = "PROD tabs don't paste with a right click. ⌘ with a right click still op
 tgt = "Les onglets PROD ne collent rien au clic droit. ⌘ avec clic droit ouvre toujours le menu. Vous pouvez changer cela à tout moment dans Paramètres > Terminal."
 draft = "machine"
 
-[msg.22124b3ca61f4d51]
-src = "Keys held by your SSH agent (SSH_AUTH_SOCK; on Windows the OpenSSH agent or Pageant). Asked only when you click: some agents show an unlock window."
-tgt = "Clés détenues par votre agent SSH (SSH_AUTH_SOCK ; sous Windows, l’agent OpenSSH ou Pageant). Interrogé uniquement lorsque vous cliquez : certains agents affichent une fenêtre de déverrouillage."
-draft = "machine"
-
 [msg.221958035fc02025]
 src = "A jump host has characters a shell would misread"
 tgt = "Un hôte de rebond contient des caractères qu’un shell interpréterait mal"
@@ -5944,6 +5960,12 @@ draft = "machine"
 ctx = "file dialog"
 src = "Upload"
 tgt = "Téléverser"
+draft = "machine"
+
+[msg.276f4ec0b8ac1841]
+ctx = "session editor"
+src = "Password"
+tgt = "Mot de passe"
 draft = "machine"
 
 [msg.2770844cca808dc8]
@@ -9380,6 +9402,11 @@ src = "Transfers that were running stopped; each row says whether Retry goes on 
 tgt = "Les transferts en cours se sont arrêtés ; chaque ligne indique si Réessayer reprend à cet endroit."
 draft = "machine"
 
+[msg.3ebdad9b4f7cd6e3]
+src = "That login is for another user or server. Type this session's password under “Password”."
+tgt = "Cet identifiant est destiné à un autre utilisateur ou serveur. Saisissez le mot de passe de cette session sous « Mot de passe »."
+draft = "machine"
+
 [msg.3ec99b8bc5590be8]
 src = "the proxy refused the sign-in"
 tgt = "le proxy a refusé l’authentification"
@@ -9594,11 +9621,6 @@ src = "waiting for your answer"
 tgt = "en attente de votre réponse"
 draft = "machine"
 
-[msg.4001dbaa494f0e1f]
-src = "Tiles: all tabs of this window as a grid"
-tgt = "Mosaïques : tous les onglets de cette fenêtre en grille"
-draft = "machine"
-
 [msg.40184f2900692c4f]
 src = "the secret that Proxmox showed once"
 tgt = "le secret que Proxmox a montré une seule fois"
@@ -9727,11 +9749,6 @@ draft = "machine"
 [msg.40c651f07d77cc54]
 src = "The paste stopped after line {line} of {lines}."
 tgt = "Le collage s’est arrêté après la ligne {line} sur {lines}."
-draft = "machine"
-
-[msg.40d10221b2176ee3]
-src = "Also colours IP and MAC addresses, interface names, URLs and words like ok or running, as MobaXterm does. Busier: every line of network output gets several colours."
-tgt = "Colore aussi les adresses IP et MAC, les noms d’interface, les URL et des mots comme ok ou running, comme MobaXterm. Plus chargé : chaque ligne de sortie réseau reçoit plusieurs couleurs."
 draft = "machine"
 
 [msg.40d48c0c6fb64f78]
@@ -10090,11 +10107,6 @@ src = "Type a password first: a server never starts without one."
 tgt = "Saisissez d’abord un mot de passe : un serveur ne démarre jamais sans."
 draft = "machine"
 
-[msg.4319c13b7927ddb5]
-src = "The last sessions you opened, shown at the top of Hosts. Ids only, kept on this computer."
-tgt = "Les dernières sessions ouvertes, affichées en haut de la page Hôtes. Identifiants internes uniquement, conservés sur cet ordinateur."
-draft = "machine"
-
 [msg.431eb125934854b5]
 src = "(larger than announced)"
 tgt = "(plus grand qu’annoncé)"
@@ -10103,6 +10115,11 @@ draft = "machine"
 [msg.431fe08f5d3ac55d]
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 tgt = "Les permissions s’écrivent en 3 ou 4 chiffres octaux, comme 644 ou 0755"
+draft = "machine"
+
+[msg.43220d436bd31e11]
+src = "Use the same password for {user}?"
+tgt = "Utiliser le même mot de passe pour {user} ?"
 draft = "machine"
 
 [msg.432247d28b1b5cf5]
@@ -10123,6 +10140,11 @@ draft = "machine"
 [msg.4340e32d7e2a52e6]
 src = "Remove? Click again"
 tgt = "Supprimer ? Cliquez encore"
+draft = "machine"
+
+[msg.435ba9370cdf1aa8]
+src = "Keep the same password"
+tgt = "Garder le même mot de passe"
 draft = "machine"
 
 [msg.435f81b044ae7124]
@@ -10674,6 +10696,11 @@ draft = "machine"
 [msg.46d3308ba8dfd684]
 src = "Host monitor on PROD hosts"
 tgt = "Moniteur d’hôte sur les hôtes PROD"
+draft = "machine"
+
+[msg.46e4e7543a44740e]
+src = "The saved login isn't for {host}. Type the password here to give the session a login of its own."
+tgt = "L’identifiant enregistré n’est pas destiné à {host}. Saisissez ici le mot de passe pour donner à la session son propre identifiant."
 draft = "machine"
 
 [msg.4701f1b94c6a7df0]
@@ -11798,6 +11825,11 @@ draft = "machine"
 ctx = "toast action"
 src = "Not now"
 tgt = "Pas maintenant"
+draft = "machine"
+
+[msg.4db064271772ceef]
+src = "That login is for another user or server. Choose another one under “Sign in with”."
+tgt = "Cet identifiant est destiné à un autre utilisateur ou serveur. Choisissez-en un autre sous « Se connecter avec »."
 draft = "machine"
 
 [msg.4db80540fcd93883]
@@ -13276,11 +13308,6 @@ draft = "machine"
 [msg.5748c2780681c1f4]
 src = "About this edition"
 tgt = "À propos de cette édition"
-draft = "machine"
-
-[msg.574da7b071a9b688]
-src = "{source} import: {sessions}, {dup} already present, {skipped} skipped (session types not imported yet), {unsupported}."
-tgt = "Import {source} : {sessions}, {dup} déjà présentes, {skipped} ignorées (types de session pas encore importables), {unsupported}."
 draft = "machine"
 
 [msg.5754165373c5ed6e]
@@ -16382,6 +16409,11 @@ draft = "machine"
 [msg.6c77ae64fa728411]
 src = "Enter: sign in · Esc: cancel this connection"
 tgt = "Enter : se connecter · Esc : annuler cette connexion"
+draft = "machine"
+
+[msg.6c8099b70bba27de]
+src = "The folder's login signs in. A password typed here gives this session a login of its own; the folder's stays as it is."
+tgt = "L’identifiant du dossier est utilisé. Un mot de passe saisi ici donne à cette session son propre identifiant ; celui du dossier reste tel quel."
 draft = "machine"
 
 [msg.6c9ac7fc628db75d]
@@ -21130,11 +21162,6 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "Taille de départ de chaque volet de terminal, de 8 à 32. Le zoom ne modifie que le volet dans lequel vous êtes."
 draft = "machine"
 
-[msg.8bb1d5328d3da3c9]
-src = "This session uses system OpenSSH. The built-in engine doesn't read ~/.ssh/config: a host alias, ProxyJump or IdentityAgent set only there isn't used, and the host's key is checked against MyXterm's known hosts."
-tgt = "Cette session utilise OpenSSH du système. Le moteur intégré ne lit pas ~/.ssh/config : un alias d’hôte, ProxyJump ou IdentityAgent défini seulement là n’est pas utilisé, et la clé de l’hôte est vérifiée avec les hôtes connus de MyXterm."
-draft = "machine"
-
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -21167,6 +21194,11 @@ draft = "machine"
 [msg.8c5e292f949050b8]
 src = "Use {typed} directly"
 tgt = "Utiliser {typed} tel quel"
+draft = "machine"
+
+[msg.8c6097bcfd3e38b0]
+src = "Ask when connecting"
+tgt = "Demander à la connexion"
 draft = "machine"
 
 [msg.8c654ad5a09bffb1]
@@ -21445,12 +21477,6 @@ draft = "machine"
 [msg.8e0c9f510d961f75]
 src = "system keyring (Secret Service)"
 tgt = "trousseau du système (Secret Service)"
-draft = "machine"
-
-[msg.8e1f2b89aac9f3aa]
-ctx = "setting search words"
-src = "rich, mobaxterm, addresses, interfaces, urls, colour, color"
-tgt = "enrichie, mobaxterm, adresses, interfaces, urls, couleur"
 draft = "machine"
 
 [msg.8e1fef4e05f4de9f]
@@ -23681,6 +23707,11 @@ src = "Settings"
 tgt = "Paramètres"
 draft = "machine"
 
+[msg.9c40488b88b7576e]
+src = "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more."
+tgt = "Enregistrer place le mot de passe dans {store}, pour ce serveur uniquement. La session se connecte avec ; seule la première connexion à un nouveau serveur demande encore une fois."
+draft = "machine"
+
 [msg.9c40975b8424a1d6]
 ctx = "agents page"
 src = "Review…"
@@ -24857,6 +24888,11 @@ src = "Compare the two files"
 tgt = "Comparer les deux fichiers"
 draft = "machine"
 
+[msg.a41f9177cfd7ed54]
+src = "This session's saved password is for {whose}."
+tgt = "Le mot de passe enregistré de cette session est celui de {whose}."
+draft = "machine"
+
 [msg.a4219133af202074]
 ctx = "sync: this computer adds"
 src = "trusted X11"
@@ -25864,6 +25900,11 @@ src = "Automatic reconnect stopped: the session was edited. Press R."
 tgt = "Reconnexion automatique arrêtée : la session a été modifiée. Appuyez sur R."
 draft = "machine"
 
+[msg.aa7989ca5126a513]
+src = "A password typed here gives this session a login of its own, instead of what its folder says."
+tgt = "Un mot de passe saisi ici donne à cette session son propre identifiant, à la place de ce que dit son dossier."
+draft = "machine"
+
 [msg.aa81caf38b9b1ed0]
 src = "Copy host and user names too"
 tgt = "Copier aussi les noms d’hôte et d’utilisateur"
@@ -26738,6 +26779,11 @@ draft = "machine"
 [msg.aff90fa693d1da02]
 src = "Couldn't save the secret key: {reason}; you're connected anyway"
 tgt = "Impossible d’enregistrer la clé secrète : {reason} ; vous êtes quand même connecté"
+draft = "machine"
+
+[msg.affa18db33d02011]
+src = "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it."
+tgt = "Enregistrer place le mot de passe dans {store}, pour cet ordinateur et sa passerelle, et la session se connecte avec."
 draft = "machine"
 
 [msg.affee9310893f9f9]
@@ -30234,6 +30280,12 @@ src = "The login of the folder “{folder}” no longer exists. Type the passwor
 tgt = "L’identifiant du dossier « {folder} » n’existe plus. Saisissez le mot de passe."
 draft = "machine"
 
+[msg.c6bb3841709c865a]
+ctx = "password field"
+src = "set by the folder"
+tgt = "défini par le dossier"
+draft = "machine"
+
 [msg.c6c15c94dcfdd3a4]
 ctx = "text editor"
 src = "Not now"
@@ -30669,11 +30721,6 @@ draft = "machine"
 [msg.c95f161ed777ffed]
 src = "Clear all"
 tgt = "Tout effacer"
-draft = "machine"
-
-[msg.c9644b4a2059adf4]
-src = "Open ssh:// links with MyXterm…"
-tgt = "Ouvrir les liens ssh:// avec MyXterm…"
 draft = "machine"
 
 [msg.c9685eec8614fde9]
@@ -34778,6 +34825,11 @@ src = "Go to the last tab"
 tgt = "Aller au dernier onglet"
 draft = "machine"
 
+[msg.e378e4bf9ff8375a]
+src = "Save stores it in the {store}, for this server only, and the session signs in with it."
+tgt = "Enregistrer place le mot de passe dans {store}, pour ce serveur uniquement, et la session se connecte avec."
+draft = "machine"
+
 [msg.e3813d69f8cf9795]
 src = "“Move them here” keeps their connections; one that can't move then gets a second connection, and you'll be told which."
 tgt = "« Les déplacer ici » conserve leurs connexions ; celle qui ne peut alors pas être déplacée obtient une seconde connexion, et vous saurez laquelle."
@@ -34794,6 +34846,11 @@ src_other = "PROD host: press paste again within 5 s to paste {n} lines into {ho
 tgt_one = "Hôte PROD : appuyez à nouveau sur coller dans les 5 s pour coller {n} ligne dans {host}."
 tgt_many = "Hôte PROD : appuyez à nouveau sur coller dans les 5 s pour coller {n} lignes dans {host}."
 tgt_other = "Hôte PROD : appuyez à nouveau sur coller dans les 5 s pour coller {n} lignes dans {host}."
+draft = "machine"
+
+[msg.e3ac58a8e4991a44]
+src = "The password was saved as “{label}”, but the session was changed meanwhile and doesn't use it."
+tgt = "Le mot de passe a été enregistré sous « {label} », mais la session a été modifiée entre-temps et ne l’utilise pas."
 draft = "machine"
 
 [msg.e3b3f5e5eda56085]
@@ -36613,6 +36670,11 @@ src = "Folder on the server"
 tgt = "Dossier sur le serveur"
 draft = "machine"
 
+[msg.eec0c1b164eb70d0]
+src = "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own."
+tgt = "L’identifiant enregistré n’est pas destiné à {host}. Saisissez ici le mot de passe de {user} pour donner à la session son propre identifiant."
+draft = "machine"
+
 [msg.eec9d3487f5a449f]
 src = """"{label}" asks before each use, which a run can't do"""
 tgt = "« {label} » demande confirmation à chaque utilisation, ce qu’une exécution ne peut pas faire"
@@ -36887,6 +36949,11 @@ draft = "machine"
 ctx = "agent card"
 src = "{minutes} min"
 tgt = "{minutes} min"
+draft = "machine"
+
+[msg.f087785dfba424df]
+src = "the session was changed meanwhile"
+tgt = "la session a été modifiée entre-temps"
 draft = "machine"
 
 [msg.f08c18d36a6b3597]
@@ -38354,6 +38421,11 @@ src = "“{name}” on {host} was started."
 tgt = "« {name} » sur {host} a été démarré."
 draft = "machine"
 
+[msg.f9688ca0c75e8d65]
+src = "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own."
+tgt = "L’identifiant enregistré est celui de {whose}. Saisissez ici le mot de passe de {user} pour donner à la session son propre identifiant."
+draft = "machine"
+
 [msg.f973d72af3bc81ba]
 src = "Name of the tool, e.g. Wireshark"
 tgt = "Nom de l’outil, p. ex. Wireshark"
@@ -38778,11 +38850,6 @@ draft = "machine"
 [msg.fc6d218c8e71a8fe]
 src = "Reuses the terminal's sign-in; it never asks again"
 tgt = "Réutilise la connexion du terminal ; ne redemande jamais"
-draft = "machine"
-
-[msg.fc7cff58e5cea4b3]
-src = "No agent is running (SSH_AUTH_SOCK is not set or nothing answers)."
-tgt = "Aucun agent n’est lancé (SSH_AUTH_SOCK n’est pas défini ou rien ne répond)."
 draft = "machine"
 
 [msg.fc82756557c5bc1b]

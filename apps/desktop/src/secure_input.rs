@@ -474,6 +474,23 @@ impl SecureInput {
         self.buf.is_empty()
     }
 
+    /// What the empty field says. For a parent that is drawing.
+    pub(crate) fn set_placeholder(&mut self, text: &'static str) {
+        self.placeholder = text;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn placeholder_for_test(&self) -> &'static str {
+        self.placeholder
+    }
+
+    /// Tests: this was typed.
+    #[cfg(test)]
+    pub(crate) fn type_for_test(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.buf.insert(text);
+        cx.notify();
+    }
+
     /// Moves the value out as a [`Secret`] and wipes the field.
     pub fn take_secret(&mut self, cx: &mut Context<Self>) -> Secret {
         cx.notify();
@@ -1607,10 +1624,7 @@ mod caret_ui_tests {
         let caret = left(cx, "secure-caret").expect("focused");
         let start = left(cx, "secure-placeholder").expect("empty");
         assert!((caret - start).abs() <= 2.0, "{caret} {start}");
-        field.update(cx, |f, cx| {
-            f.buf.insert("abcdef");
-            cx.notify();
-        });
+        field.update(cx, |f, cx| f.type_for_test("abcdef", cx));
         cx.run_until_parked();
         assert!(left(cx, "secure-caret").expect("focused") > start + 20.0);
     }

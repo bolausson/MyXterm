@@ -1838,6 +1838,11 @@ src = "This password is short. Take 12 characters or more, or tick “Use it any
 tgt = "此密码太短。请使用 12 个或更多字符，或勾选“仍然使用”。"
 draft = "machine"
 
+[msg.0c37103363627783]
+src = "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one."
+tgt = "已保存的凭据属于 {whose}。请在此输入 {user} 的密码。如果留空，保存时会询问 {user} 是否使用相同的密码。"
+draft = "machine"
+
 [msg.0c3e56dd93a63ee8]
 ctx = "setting search words"
 src = "quake, guake, dropdown, quick terminal, hotkey, global shortcut, system-wide key, slide down"
@@ -2089,6 +2094,12 @@ draft = "machine"
 [msg.0e2628f40d32e753]
 src = "Saved sessions are unavailable right now"
 tgt = "已保存的会话暂时不可用"
+draft = "machine"
+
+[msg.0e2f5b75fd9a19f8]
+ctx = "password field"
+src = "optional"
+tgt = "可选"
 draft = "machine"
 
 [msg.0e371591672fa0c5]
@@ -2360,6 +2371,11 @@ draft = "machine"
 ctx = "text field menu"
 src = "Select all"
 tgt = "全选"
+draft = "machine"
+
+[msg.1082259d35684ed4]
+src = "The session is saved, but its password isn't, so it is asked for when you connect: {e}"
+tgt = "会话已保存，但其密码未保存，因此连接时会询问密码：{e}"
 draft = "machine"
 
 [msg.108b9dc41d48c2f7]
@@ -3032,6 +3048,11 @@ draft = "machine"
 ctx = "agents review"
 src = "expired"
 tgt = "已过期"
+draft = "machine"
+
+[msg.1540dfa743f1f196]
+src = "The saved login is being read. Wait for that, or save again to go on."
+tgt = "正在读取保存的登录信息。请等待，或再次保存以继续。"
 draft = "machine"
 
 [msg.15418ef04d3bf687]
@@ -5003,11 +5024,6 @@ src = "PROD tabs don't paste with a right click. ⌘ with a right click still op
 tgt = "PROD 标签页不会通过右键粘贴。按住 ⌘ 再右键单击仍会打开菜单。可随时在“设置 > 终端”中更改。"
 draft = "machine"
 
-[msg.22124b3ca61f4d51]
-src = "Keys held by your SSH agent (SSH_AUTH_SOCK; on Windows the OpenSSH agent or Pageant). Asked only when you click: some agents show an unlock window."
-tgt = "SSH 代理（SSH_AUTH_SOCK；在 Windows 上为 OpenSSH 代理或 Pageant）所持有的密钥。仅在你点击时才会询问：某些代理会弹出解锁窗口。"
-draft = "machine"
-
 [msg.221958035fc02025]
 src = "A jump host has characters a shell would misread"
 tgt = "某个跳板机包含 Shell 可能误解的字符"
@@ -5822,6 +5838,12 @@ draft = "machine"
 ctx = "file dialog"
 src = "Upload"
 tgt = "上传"
+draft = "machine"
+
+[msg.276f4ec0b8ac1841]
+ctx = "session editor"
+src = "Password"
+tgt = "密码"
 draft = "machine"
 
 [msg.2770844cca808dc8]
@@ -9186,6 +9208,11 @@ src = "Transfers that were running stopped; each row says whether Retry goes on 
 tgt = "正在进行的传输已停止；每一行都会说明“重试”能否从该处继续。"
 draft = "machine"
 
+[msg.3ebdad9b4f7cd6e3]
+src = "That login is for another user or server. Type this session's password under “Password”."
+tgt = "该凭据属于其他用户或服务器。请在“密码”中输入此会话的密码。"
+draft = "machine"
+
 [msg.3ec99b8bc5590be8]
 src = "the proxy refused the sign-in"
 tgt = "代理拒绝了登录"
@@ -9390,11 +9417,6 @@ src = "waiting for your answer"
 tgt = "等待你的回应"
 draft = "machine"
 
-[msg.4001dbaa494f0e1f]
-src = "Tiles: all tabs of this window as a grid"
-tgt = "平铺：此窗口的所有标签页排成网格"
-draft = "machine"
-
 [msg.40184f2900692c4f]
 src = "the secret that Proxmox showed once"
 tgt = "Proxmox 只显示过一次的密钥"
@@ -9523,11 +9545,6 @@ draft = "machine"
 [msg.40c651f07d77cc54]
 src = "The paste stopped after line {line} of {lines}."
 tgt = "粘贴在第 {line} 行（共 {lines} 行）之后停止。"
-draft = "machine"
-
-[msg.40d10221b2176ee3]
-src = "Also colours IP and MAC addresses, interface names, URLs and words like ok or running, as MobaXterm does. Busier: every line of network output gets several colours."
-tgt = "同时为 IP 和 MAC 地址、接口名、URL 以及 ok、running 等词着色，与 MobaXterm 相同。更花哨：网络输出的每一行都会有多种颜色。"
 draft = "machine"
 
 [msg.40d48c0c6fb64f78]
@@ -9878,11 +9895,6 @@ src = "Type a password first: a server never starts without one."
 tgt = "请先输入密码：没有密码服务器绝不会启动。"
 draft = "machine"
 
-[msg.4319c13b7927ddb5]
-src = "The last sessions you opened, shown at the top of Hosts. Ids only, kept on this computer."
-tgt = "你最近打开的会话，显示在“主机”顶部。只保存 ID，且仅存于此计算机。"
-draft = "machine"
-
 [msg.431eb125934854b5]
 src = "(larger than announced)"
 tgt = "（大于所声明的大小）"
@@ -9891,6 +9903,11 @@ draft = "machine"
 [msg.431fe08f5d3ac55d]
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 tgt = "权限为 3 或 4 位八进制数字，例如 644 或 0755"
+draft = "machine"
+
+[msg.43220d436bd31e11]
+src = "Use the same password for {user}?"
+tgt = "对 {user} 使用相同的密码？"
 draft = "machine"
 
 [msg.432247d28b1b5cf5]
@@ -9911,6 +9928,11 @@ draft = "machine"
 [msg.4340e32d7e2a52e6]
 src = "Remove? Click again"
 tgt = "移除？请再次点击"
+draft = "machine"
+
+[msg.435ba9370cdf1aa8]
+src = "Keep the same password"
+tgt = "保留相同的密码"
 draft = "machine"
 
 [msg.435f81b044ae7124]
@@ -10450,6 +10472,11 @@ draft = "machine"
 [msg.46d3308ba8dfd684]
 src = "Host monitor on PROD hosts"
 tgt = "在 PROD 主机上使用主机监视器"
+draft = "machine"
+
+[msg.46e4e7543a44740e]
+src = "The saved login isn't for {host}. Type the password here to give the session a login of its own."
+tgt = "已保存的凭据不适用于 {host}。请在此输入密码，为会话创建自己的凭据。"
 draft = "machine"
 
 [msg.4701f1b94c6a7df0]
@@ -11560,6 +11587,11 @@ draft = "machine"
 ctx = "toast action"
 src = "Not now"
 tgt = "暂不"
+draft = "machine"
+
+[msg.4db064271772ceef]
+src = "That login is for another user or server. Choose another one under “Sign in with”."
+tgt = "该凭据属于其他用户或服务器。请在“登录方式”中选择其他凭据。"
 draft = "machine"
 
 [msg.4db80540fcd93883]
@@ -13014,11 +13046,6 @@ draft = "machine"
 [msg.5748c2780681c1f4]
 src = "About this edition"
 tgt = "关于此版本"
-draft = "machine"
-
-[msg.574da7b071a9b688]
-src = "{source} import: {sessions}, {dup} already present, {skipped} skipped (session types not imported yet), {unsupported}."
-tgt = "{source} 导入：{sessions}，已有 {dup} 个，跳过 {skipped} 个（暂不导入的会话类型），{unsupported}。"
 draft = "machine"
 
 [msg.5754165373c5ed6e]
@@ -16056,6 +16083,11 @@ draft = "machine"
 [msg.6c77ae64fa728411]
 src = "Enter: sign in · Esc: cancel this connection"
 tgt = "Enter：登录 · Esc：取消此次连接"
+draft = "machine"
+
+[msg.6c8099b70bba27de]
+src = "The folder's login signs in. A password typed here gives this session a login of its own; the folder's stays as it is."
+tgt = "使用文件夹的登录信息。在此输入密码会为此会话创建自己的登录信息；文件夹的登录信息保持不变。"
 draft = "machine"
 
 [msg.6c9ac7fc628db75d]
@@ -20718,11 +20750,6 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "每个终端窗格的初始字号，8 到 32。缩放只影响当前所在的窗格。"
 draft = "machine"
 
-[msg.8bb1d5328d3da3c9]
-src = "This session uses system OpenSSH. The built-in engine doesn't read ~/.ssh/config: a host alias, ProxyJump or IdentityAgent set only there isn't used, and the host's key is checked against MyXterm's known hosts."
-tgt = "此会话使用系统 OpenSSH。内置引擎不读取 ~/.ssh/config：仅在其中设置的主机别名、ProxyJump 或 IdentityAgent 不会被使用，主机密钥将按 MyXterm 的已知主机进行检查。"
-draft = "machine"
-
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -20753,6 +20780,11 @@ draft = "machine"
 [msg.8c5e292f949050b8]
 src = "Use {typed} directly"
 tgt = "直接使用 {typed}"
+draft = "machine"
+
+[msg.8c6097bcfd3e38b0]
+src = "Ask when connecting"
+tgt = "连接时询问"
 draft = "machine"
 
 [msg.8c654ad5a09bffb1]
@@ -21027,12 +21059,6 @@ draft = "machine"
 [msg.8e0c9f510d961f75]
 src = "system keyring (Secret Service)"
 tgt = "系统密钥环（Secret Service）"
-draft = "machine"
-
-[msg.8e1f2b89aac9f3aa]
-ctx = "setting search words"
-src = "rich, mobaxterm, addresses, interfaces, urls, colour, color"
-tgt = "丰富, mobaxterm, 地址, 接口, url, 颜色, rich, addresses, interfaces, urls, colour, color"
 draft = "machine"
 
 [msg.8e1fef4e05f4de9f]
@@ -23227,6 +23253,11 @@ src = "Settings"
 tgt = "设置"
 draft = "machine"
 
+[msg.9c40488b88b7576e]
+src = "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more."
+tgt = "保存时会将密码存入 {store}，仅用于此服务器。会话将使用它登录；只有首次连接到新服务器时会再询问一次。"
+draft = "machine"
+
 [msg.9c40975b8424a1d6]
 ctx = "agents page"
 src = "Review…"
@@ -24383,6 +24414,11 @@ src = "Compare the two files"
 tgt = "比较这两个文件"
 draft = "machine"
 
+[msg.a41f9177cfd7ed54]
+src = "This session's saved password is for {whose}."
+tgt = "此会话已保存的密码属于 {whose}。"
+draft = "machine"
+
 [msg.a4219133af202074]
 ctx = "sync: this computer adds"
 src = "trusted X11"
@@ -25364,6 +25400,11 @@ src = "Automatic reconnect stopped: the session was edited. Press R."
 tgt = "自动重连已停止：会话已被编辑。按 R 键重连。"
 draft = "machine"
 
+[msg.aa7989ca5126a513]
+src = "A password typed here gives this session a login of its own, instead of what its folder says."
+tgt = "在此输入密码会为此会话创建自己的登录信息，而不使用文件夹的设置。"
+draft = "machine"
+
 [msg.aa81caf38b9b1ed0]
 src = "Copy host and user names too"
 tgt = "同时复制主机名和用户名"
@@ -26214,6 +26255,11 @@ draft = "machine"
 [msg.aff90fa693d1da02]
 src = "Couldn't save the secret key: {reason}; you're connected anyway"
 tgt = "无法保存秘密密钥：{reason}；但你已连接"
+draft = "machine"
+
+[msg.affa18db33d02011]
+src = "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it."
+tgt = "保存时会将密码存入 {store}，用于此计算机及其网关，会话将使用它登录。"
 draft = "machine"
 
 [msg.affee9310893f9f9]
@@ -29638,6 +29684,12 @@ src = "The login of the folder “{folder}” no longer exists. Type the passwor
 tgt = "文件夹“{folder}”的凭据已不存在。请输入密码。"
 draft = "machine"
 
+[msg.c6bb3841709c865a]
+ctx = "password field"
+src = "set by the folder"
+tgt = "由文件夹设置"
+draft = "machine"
+
 [msg.c6c15c94dcfdd3a4]
 ctx = "text editor"
 src = "Not now"
@@ -30067,11 +30119,6 @@ draft = "machine"
 [msg.c95f161ed777ffed]
 src = "Clear all"
 tgt = "全部清除"
-draft = "machine"
-
-[msg.c9644b4a2059adf4]
-src = "Open ssh:// links with MyXterm…"
-tgt = "用 MyXterm 打开 ssh:// 链接…"
 draft = "machine"
 
 [msg.c9685eec8614fde9]
@@ -34094,6 +34141,11 @@ src = "Go to the last tab"
 tgt = "转到最后一个标签页"
 draft = "machine"
 
+[msg.e378e4bf9ff8375a]
+src = "Save stores it in the {store}, for this server only, and the session signs in with it."
+tgt = "保存时会将密码存入 {store}，仅用于此服务器，会话将使用它登录。"
+draft = "machine"
+
 [msg.e3813d69f8cf9795]
 src = "“Move them here” keeps their connections; one that can't move then gets a second connection, and you'll be told which."
 tgt = "“移到此处”会保留它们的连接；届时无法移动的会话将建立第二个连接，并会告诉你是哪一个。"
@@ -34108,6 +34160,11 @@ draft = "machine"
 src_one = "PROD host: press paste again within 5 s to paste {n} line into {host}."
 src_other = "PROD host: press paste again within 5 s to paste {n} lines into {host}."
 tgt_other = "PROD 主机：请在 5 秒内再次执行粘贴，以向 {host} 粘贴 {n} 行。"
+draft = "machine"
+
+[msg.e3ac58a8e4991a44]
+src = "The password was saved as “{label}”, but the session was changed meanwhile and doesn't use it."
+tgt = "密码已保存为“{label}”，但会话在此期间已更改，未使用该密码。"
 draft = "machine"
 
 [msg.e3b3f5e5eda56085]
@@ -35891,6 +35948,11 @@ src = "Folder on the server"
 tgt = "服务器上的文件夹"
 draft = "machine"
 
+[msg.eec0c1b164eb70d0]
+src = "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own."
+tgt = "已保存的凭据不适用于 {host}。请在此输入 {user} 的密码，为会话创建自己的凭据。"
+draft = "machine"
+
 [msg.eec9d3487f5a449f]
 src = """"{label}" asks before each use, which a run can't do"""
 tgt = "“{label}”每次使用前都要询问，而运行时无法询问"
@@ -36165,6 +36227,11 @@ draft = "machine"
 ctx = "agent card"
 src = "{minutes} min"
 tgt = "{minutes} 分钟"
+draft = "machine"
+
+[msg.f087785dfba424df]
+src = "the session was changed meanwhile"
+tgt = "会话在此期间已被更改"
 draft = "machine"
 
 [msg.f08c18d36a6b3597]
@@ -37596,6 +37663,11 @@ src = "“{name}” on {host} was started."
 tgt = "{host} 上的“{name}”已启动。"
 draft = "machine"
 
+[msg.f9688ca0c75e8d65]
+src = "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own."
+tgt = "已保存的凭据属于 {whose}。请在此输入 {user} 的密码，为会话创建自己的凭据。"
+draft = "machine"
+
 [msg.f973d72af3bc81ba]
 src = "Name of the tool, e.g. Wireshark"
 tgt = "工具名称，例如 Wireshark"
@@ -38014,11 +38086,6 @@ draft = "machine"
 [msg.fc6d218c8e71a8fe]
 src = "Reuses the terminal's sign-in; it never asks again"
 tgt = "复用终端的登录；不会再次询问"
-draft = "machine"
-
-[msg.fc7cff58e5cea4b3]
-src = "No agent is running (SSH_AUTH_SOCK is not set or nothing answers)."
-tgt = "没有正在运行的 SSH 代理（SSH_AUTH_SOCK 未设置，或没有任何响应）。"
 draft = "machine"
 
 [msg.fc82756557c5bc1b]

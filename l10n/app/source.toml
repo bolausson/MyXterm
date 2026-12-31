@@ -1829,6 +1829,11 @@ kind = "safety"
 src = "This password is short. Take 12 characters or more, or tick “Use it anyway”."
 files = ["apps/desktop/src/servers_parts.rs"]
 
+[msg.0c37103363627783]
+kind = "plain"
+src = "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.0c3e56dd93a63ee8]
 kind = "plain"
 ctx = "setting search words"
@@ -2081,6 +2086,12 @@ files = ["apps/desktop/src/drop_terminal.rs"]
 kind = "plain"
 src = "Saved sessions are unavailable right now"
 files = ["apps/desktop/src/cold.rs"]
+
+[msg.0e2f5b75fd9a19f8]
+kind = "plain"
+ctx = "password field"
+src = "optional"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.0e371591672fa0c5]
 kind = "plain"
@@ -2352,6 +2363,11 @@ kind = "plain"
 ctx = "text field menu"
 src = "Select all"
 files = ["apps/desktop/src/keybinds.rs", "apps/desktop/src/text_input.rs"]
+
+[msg.1082259d35684ed4]
+kind = "plain"
+src = "The session is saved, but its password isn't, so it is asked for when you connect: {e}"
+files = ["apps/desktop/src/workspace.rs"]
 
 [msg.108b9dc41d48c2f7]
 kind = "plain"
@@ -3024,6 +3040,11 @@ kind = "plain"
 ctx = "agents review"
 src = "expired"
 files = ["apps/desktop/src/agents_page.rs", "apps/desktop/src/agents_ws.rs"]
+
+[msg.1540dfa743f1f196]
+kind = "plain"
+src = "The saved login is being read. Wait for that, or save again to go on."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.15418ef04d3bf687]
 kind = "plain"
@@ -5560,7 +5581,7 @@ files = ["apps/desktop/src/add_many.rs"]
 [msg.25679236452b4868]
 kind = "plain"
 src = "Type the user name first."
-files = ["apps/desktop/src/ftp_card.rs"]
+files = ["apps/desktop/src/ftp_card.rs", "apps/desktop/src/session_editor.rs"]
 
 [msg.256e8dd827305f6c]
 kind = "plain"
@@ -5811,6 +5832,12 @@ kind = "plain"
 ctx = "file dialog"
 src = "Upload"
 files = ["apps/desktop/src/files_panel.rs"]
+
+[msg.276f4ec0b8ac1841]
+kind = "plain"
+ctx = "session editor"
+src = "Password"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.2770844cca808dc8]
 kind = "plain"
@@ -9175,6 +9202,11 @@ kind = "plain"
 src = "Transfers that were running stopped; each row says whether Retry goes on from there."
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.3ebdad9b4f7cd6e3]
+kind = "plain"
+src = "That login is for another user or server. Type this session's password under “Password”."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.3ec99b8bc5590be8]
 kind = "plain"
 src = "the proxy refused the sign-in"
@@ -9867,6 +9899,11 @@ kind = "plain"
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.43220d436bd31e11]
+kind = "plain"
+src = "Use the same password for {user}?"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.432247d28b1b5cf5]
 kind = "plain"
 src = "From this computer to the server"
@@ -9886,6 +9923,11 @@ files = ["apps/desktop/src/rdp_shares.rs"]
 kind = "button"
 src = "Remove? Click again"
 files = ["apps/desktop/src/credentials_view.rs", "apps/desktop/src/session_editor/code.rs"]
+
+[msg.435ba9370cdf1aa8]
+kind = "button"
+src = "Keep the same password"
+files = ["apps/desktop/src/workspace.rs"]
 
 [msg.435f81b044ae7124]
 kind = "plain"
@@ -10425,6 +10467,11 @@ files = ["apps/desktop/src/term_settings.rs"]
 kind = "plain"
 src = "Host monitor on PROD hosts"
 files = ["apps/desktop/src/settings_page.rs"]
+
+[msg.46e4e7543a44740e]
+kind = "plain"
+src = "The saved login isn't for {host}. Type the password here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.4701f1b94c6a7df0]
 kind = "plain"
@@ -11535,6 +11582,11 @@ kind = "plain"
 ctx = "toast action"
 src = "Not now"
 files = ["apps/desktop/src/toasts.rs"]
+
+[msg.4db064271772ceef]
+kind = "plain"
+src = "That login is for another user or server. Choose another one under “Sign in with”."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.4db80540fcd93883]
 kind = "button"
@@ -16028,6 +16080,11 @@ files = ["apps/desktop/src/session_forwards.rs"]
 kind = "plain"
 src = "Enter: sign in · Esc: cancel this connection"
 files = ["apps/desktop/src/auth_card.rs"]
+
+[msg.6c8099b70bba27de]
+kind = "plain"
+src = "The folder's login signs in. A password typed here gives this session a login of its own; the folder's stays as it is."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.6c9ac7fc628db75d]
 kind = "plain"
@@ -20727,6 +20784,11 @@ kind = "plain"
 src = "Use {typed} directly"
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.8c6097bcfd3e38b0]
+kind = "button"
+src = "Ask when connecting"
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.8c654ad5a09bffb1]
 kind = "plain"
 src = "The {store} didn't answer."
@@ -23193,6 +23255,11 @@ ctx = "tab title"
 src = "Settings"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.9c40488b88b7576e]
+kind = "plain"
+src = "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.9c40975b8424a1d6]
 kind = "plain"
 ctx = "agents page"
@@ -24349,6 +24416,11 @@ kind = "plain"
 src = "Compare the two files"
 files = ["apps/desktop/src/files_menu.rs"]
 
+[msg.a41f9177cfd7ed54]
+kind = "plain"
+src = "This session's saved password is for {whose}."
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.a4219133af202074]
 kind = "plain"
 ctx = "sync: this computer adds"
@@ -25330,6 +25402,11 @@ ctx = "reconnect bar"
 src = "Automatic reconnect stopped: the session was edited. Press R."
 files = ["apps/desktop/src/auto_reconnect.rs"]
 
+[msg.aa7989ca5126a513]
+kind = "plain"
+src = "A password typed here gives this session a login of its own, instead of what its folder says."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.aa81caf38b9b1ed0]
 kind = "plain"
 src = "Copy host and user names too"
@@ -26181,6 +26258,11 @@ files = ["apps/desktop/src/agents_ws.rs"]
 kind = "plain"
 src = "Couldn't save the secret key: {reason}; you're connected anyway"
 files = ["apps/desktop/src/ftp_conn.rs"]
+
+[msg.affa18db33d02011]
+kind = "plain"
+src = "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.affee9310893f9f9]
 kind = "plain"
@@ -29604,6 +29686,12 @@ files = ["apps/desktop/src/data_page.rs"]
 kind = "plain"
 src = "The login of the folder “{folder}” no longer exists. Type the password."
 files = ["apps/desktop/src/folder_login.rs", "apps/desktop/src/session_editor/from_folder.rs"]
+
+[msg.c6bb3841709c865a]
+kind = "plain"
+ctx = "password field"
+src = "set by the folder"
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.c6c15c94dcfdd3a4]
 kind = "button"
@@ -34056,6 +34144,11 @@ kind = "plain"
 src = "Go to the last tab"
 files = ["apps/desktop/src/keybinds.rs"]
 
+[msg.e378e4bf9ff8375a]
+kind = "plain"
+src = "Save stores it in the {store}, for this server only, and the session signs in with it."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.e3813d69f8cf9795]
 kind = "plain"
 src = "“Move them here” keeps their connections; one that can't move then gets a second connection, and you'll be told which."
@@ -34071,6 +34164,11 @@ kind = "safety"
 src_one = "PROD host: press paste again within 5 s to paste {n} line into {host}."
 src_other = "PROD host: press paste again within 5 s to paste {n} lines into {host}."
 files = ["apps/desktop/src/rdp_view.rs", "apps/desktop/src/vnc_view/clip.rs"]
+
+[msg.e3ac58a8e4991a44]
+kind = "plain"
+src = "The password was saved as “{label}”, but the session was changed meanwhile and doesn't use it."
+files = ["apps/desktop/src/workspace.rs"]
 
 [msg.e3b3f5e5eda56085]
 kind = "plain"
@@ -35855,6 +35953,11 @@ ctx = "session field"
 src = "Folder on the server"
 files = ["apps/desktop/src/sync_page.rs"]
 
+[msg.eec0c1b164eb70d0]
+kind = "plain"
+src = "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
+
 [msg.eec9d3487f5a449f]
 kind = "plain"
 src = """"{label}" asks before each use, which a run can't do"""
@@ -36130,6 +36233,11 @@ kind = "button"
 ctx = "agent card"
 src = "{minutes} min"
 files = ["apps/desktop/src/agent_tab_view.rs"]
+
+[msg.f087785dfba424df]
+kind = "plain"
+src = "the session was changed meanwhile"
+files = ["apps/desktop/src/password_change.rs"]
 
 [msg.f08c18d36a6b3597]
 kind = "safety"
@@ -37559,6 +37667,11 @@ files = ["apps/desktop/src/palette.rs"]
 kind = "plain"
 src = "“{name}” on {host} was started."
 files = ["apps/desktop/src/containers_view.rs"]
+
+[msg.f9688ca0c75e8d65]
+kind = "plain"
+src = "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own."
+files = ["apps/desktop/src/session_editor.rs"]
 
 [msg.f973d72af3bc81ba]
 kind = "plain"

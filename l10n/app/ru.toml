@@ -1870,6 +1870,11 @@ src = "This password is short. Take 12 characters or more, or tick “Use it any
 tgt = "Этот пароль короткий. Возьмите 12 символов или больше либо отметьте «Всё равно использовать»."
 draft = "machine"
 
+[msg.0c37103363627783]
+src = "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one."
+tgt = "Сохранённые учётные данные — для {whose}. Введите здесь пароль для {user}. Если оставить поле пустым, при сохранении появится вопрос, тот же ли пароль у {user}."
+draft = "machine"
+
 [msg.0c3e56dd93a63ee8]
 ctx = "setting search words"
 src = "quake, guake, dropdown, quick terminal, hotkey, global shortcut, system-wide key, slide down"
@@ -2127,6 +2132,12 @@ draft = "machine"
 [msg.0e2628f40d32e753]
 src = "Saved sessions are unavailable right now"
 tgt = "Сохранённые сессии сейчас недоступны"
+draft = "machine"
+
+[msg.0e2f5b75fd9a19f8]
+ctx = "password field"
+src = "optional"
+tgt = "необязательно"
 draft = "machine"
 
 [msg.0e371591672fa0c5]
@@ -2400,6 +2411,11 @@ draft = "machine"
 ctx = "text field menu"
 src = "Select all"
 tgt = "Выделить всё"
+draft = "machine"
+
+[msg.1082259d35684ed4]
+src = "The session is saved, but its password isn't, so it is asked for when you connect: {e}"
+tgt = "Сессия сохранена, а её пароль нет, поэтому он будет запрошен при подключении: {e}"
 draft = "machine"
 
 [msg.108b9dc41d48c2f7]
@@ -3090,6 +3106,11 @@ draft = "machine"
 ctx = "agents review"
 src = "expired"
 tgt = "истекло"
+draft = "machine"
+
+[msg.1540dfa743f1f196]
+src = "The saved login is being read. Wait for that, or save again to go on."
+tgt = "Сохранённая учётная запись считывается. Подождите или сохраните ещё раз, чтобы продолжить."
 draft = "machine"
 
 [msg.15418ef04d3bf687]
@@ -5091,11 +5112,6 @@ src = "PROD tabs don't paste with a right click. ⌘ with a right click still op
 tgt = "Во вкладках PROD правая кнопка не вставляет. ⌘ с правой кнопкой по-прежнему открывает меню. Изменить это можно в любой момент: «Настройки» > «Терминал»."
 draft = "machine"
 
-[msg.22124b3ca61f4d51]
-src = "Keys held by your SSH agent (SSH_AUTH_SOCK; on Windows the OpenSSH agent or Pageant). Asked only when you click: some agents show an unlock window."
-tgt = "Ключи вашего агента SSH (SSH_AUTH_SOCK; в Windows — агент OpenSSH или Pageant). Запрашиваются только по вашему нажатию: некоторые агенты показывают окно разблокировки."
-draft = "machine"
-
 [msg.221958035fc02025]
 src = "A jump host has characters a shell would misread"
 tgt = "В имени промежуточного хоста есть символы, которые оболочка поймёт неверно"
@@ -5927,6 +5943,12 @@ draft = "machine"
 ctx = "file dialog"
 src = "Upload"
 tgt = "Отправить"
+draft = "machine"
+
+[msg.276f4ec0b8ac1841]
+ctx = "session editor"
+src = "Password"
+tgt = "Пароль"
 draft = "machine"
 
 [msg.2770844cca808dc8]
@@ -9363,6 +9385,11 @@ src = "Transfers that were running stopped; each row says whether Retry goes on 
 tgt = "Выполнявшиеся передачи остановлены; в каждой строке указано, продолжит ли «Повторить» с этого места."
 draft = "machine"
 
+[msg.3ebdad9b4f7cd6e3]
+src = "That login is for another user or server. Type this session's password under “Password”."
+tgt = "Эти учётные данные — для другого пользователя или сервера. Введите пароль этой сессии в поле «Пароль»."
+draft = "machine"
+
 [msg.3ec99b8bc5590be8]
 src = "the proxy refused the sign-in"
 tgt = "прокси отказал во входе"
@@ -9577,11 +9604,6 @@ src = "waiting for your answer"
 tgt = "ждёт вашего ответа"
 draft = "machine"
 
-[msg.4001dbaa494f0e1f]
-src = "Tiles: all tabs of this window as a grid"
-tgt = "Плитки: все вкладки этого окна сеткой"
-draft = "machine"
-
 [msg.40184f2900692c4f]
 src = "the secret that Proxmox showed once"
 tgt = "секрет, который Proxmox показал один раз"
@@ -9710,11 +9732,6 @@ draft = "machine"
 [msg.40c651f07d77cc54]
 src = "The paste stopped after line {line} of {lines}."
 tgt = "Вставка остановлена после строки {line} из {lines}."
-draft = "machine"
-
-[msg.40d10221b2176ee3]
-src = "Also colours IP and MAC addresses, interface names, URLs and words like ok or running, as MobaXterm does. Busier: every line of network output gets several colours."
-tgt = "Также раскрашивает IP- и MAC-адреса, имена интерфейсов, URL и слова вроде ok или running — как это делает MobaXterm. В более пёстром режиме каждая строка сетевого вывода получает несколько цветов."
 draft = "machine"
 
 [msg.40d48c0c6fb64f78]
@@ -10073,11 +10090,6 @@ src = "Type a password first: a server never starts without one."
 tgt = "Сначала введите пароль: без него сервер не запускается никогда."
 draft = "machine"
 
-[msg.4319c13b7927ddb5]
-src = "The last sessions you opened, shown at the top of Hosts. Ids only, kept on this computer."
-tgt = "Последние открытые сессии, показываются вверху «Хостов». Только идентификаторы, хранятся на этом компьютере."
-draft = "machine"
-
 [msg.431eb125934854b5]
 src = "(larger than announced)"
 tgt = "(больше объявленного)"
@@ -10086,6 +10098,11 @@ draft = "machine"
 [msg.431fe08f5d3ac55d]
 src = "Permissions are 3 or 4 octal digits, like 644 or 0755"
 tgt = "Права — это 3 или 4 восьмеричные цифры, например 644 или 0755"
+draft = "machine"
+
+[msg.43220d436bd31e11]
+src = "Use the same password for {user}?"
+tgt = "Использовать тот же пароль для {user}?"
 draft = "machine"
 
 [msg.432247d28b1b5cf5]
@@ -10106,6 +10123,11 @@ draft = "machine"
 [msg.4340e32d7e2a52e6]
 src = "Remove? Click again"
 tgt = "Удалить? Нажмите ещё раз"
+draft = "machine"
+
+[msg.435ba9370cdf1aa8]
+src = "Keep the same password"
+tgt = "Оставить тот же пароль"
 draft = "machine"
 
 [msg.435f81b044ae7124]
@@ -10657,6 +10679,11 @@ draft = "machine"
 [msg.46d3308ba8dfd684]
 src = "Host monitor on PROD hosts"
 tgt = "Монитор хоста на PROD-хостах"
+draft = "machine"
+
+[msg.46e4e7543a44740e]
+src = "The saved login isn't for {host}. Type the password here to give the session a login of its own."
+tgt = "Сохранённые учётные данные не для {host}. Введите здесь пароль, чтобы у сессии были собственные учётные данные."
 draft = "machine"
 
 [msg.4701f1b94c6a7df0]
@@ -11781,6 +11808,11 @@ draft = "machine"
 ctx = "toast action"
 src = "Not now"
 tgt = "Не сейчас"
+draft = "machine"
+
+[msg.4db064271772ceef]
+src = "That login is for another user or server. Choose another one under “Sign in with”."
+tgt = "Эти учётные данные — для другого пользователя или сервера. Выберите другие в поле «Способ входа»."
 draft = "machine"
 
 [msg.4db80540fcd93883]
@@ -13259,11 +13291,6 @@ draft = "machine"
 [msg.5748c2780681c1f4]
 src = "About this edition"
 tgt = "Об этой версии"
-draft = "machine"
-
-[msg.574da7b071a9b688]
-src = "{source} import: {sessions}, {dup} already present, {skipped} skipped (session types not imported yet), {unsupported}."
-tgt = "Импорт {source}: {sessions}, {dup} уже есть, {skipped} пропущено (типы сессий пока не импортируются), {unsupported}."
 draft = "machine"
 
 [msg.5754165373c5ed6e]
@@ -16365,6 +16392,11 @@ draft = "machine"
 [msg.6c77ae64fa728411]
 src = "Enter: sign in · Esc: cancel this connection"
 tgt = "Enter: войти · Esc: отменить это подключение"
+draft = "machine"
+
+[msg.6c8099b70bba27de]
+src = "The folder's login signs in. A password typed here gives this session a login of its own; the folder's stays as it is."
+tgt = "Используется учётная запись папки. Введённый здесь пароль даёт этому сеансу собственную учётную запись; запись папки не меняется."
 draft = "machine"
 
 [msg.6c9ac7fc628db75d]
@@ -21113,11 +21145,6 @@ src = "Where every terminal pane starts, 8 to 32. Zooming changes only the pane 
 tgt = "С какого размера начинается каждая панель терминала, от 8 до 32. Масштабирование меняет только ту панель, в которой вы находитесь."
 draft = "machine"
 
-[msg.8bb1d5328d3da3c9]
-src = "This session uses system OpenSSH. The built-in engine doesn't read ~/.ssh/config: a host alias, ProxyJump or IdentityAgent set only there isn't used, and the host's key is checked against MyXterm's known hosts."
-tgt = "Этот сеанс использует системный OpenSSH. Встроенный движок не читает ~/.ssh/config: псевдоним хоста, ProxyJump или IdentityAgent, заданные только там, не используются, а ключ хоста проверяется по известным хостам MyXterm."
-draft = "machine"
-
 [msg.8be3b910ee8e849b]
 ctx = "certificate"
 src = "Issuer"
@@ -21150,6 +21177,11 @@ draft = "machine"
 [msg.8c5e292f949050b8]
 src = "Use {typed} directly"
 tgt = "Использовать {typed} как есть"
+draft = "machine"
+
+[msg.8c6097bcfd3e38b0]
+src = "Ask when connecting"
+tgt = "Спрашивать при подключении"
 draft = "machine"
 
 [msg.8c654ad5a09bffb1]
@@ -21428,12 +21460,6 @@ draft = "machine"
 [msg.8e0c9f510d961f75]
 src = "system keyring (Secret Service)"
 tgt = "системное хранилище ключей (Secret Service)"
-draft = "machine"
-
-[msg.8e1f2b89aac9f3aa]
-ctx = "setting search words"
-src = "rich, mobaxterm, addresses, interfaces, urls, colour, color"
-tgt = "насыщенная, mobaxterm, адреса, интерфейсы, urls, цвет, цвета"
 draft = "machine"
 
 [msg.8e1fef4e05f4de9f]
@@ -23664,6 +23690,11 @@ src = "Settings"
 tgt = "Настройки"
 draft = "machine"
 
+[msg.9c40488b88b7576e]
+src = "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more."
+tgt = "При сохранении пароль помещается в {store}, только для этого сервера. Сессия входит с ним; только первое подключение к новому серверу спросит ещё раз."
+draft = "machine"
+
 [msg.9c40975b8424a1d6]
 ctx = "agents page"
 src = "Review…"
@@ -24840,6 +24871,11 @@ src = "Compare the two files"
 tgt = "Сравнить эти два файла"
 draft = "machine"
 
+[msg.a41f9177cfd7ed54]
+src = "This session's saved password is for {whose}."
+tgt = "Сохранённый пароль этой сессии — для {whose}."
+draft = "machine"
+
 [msg.a4219133af202074]
 ctx = "sync: this computer adds"
 src = "trusted X11"
@@ -25847,6 +25883,11 @@ src = "Automatic reconnect stopped: the session was edited. Press R."
 tgt = "Автоподключение остановлено: сессия изменена. Нажмите R."
 draft = "machine"
 
+[msg.aa7989ca5126a513]
+src = "A password typed here gives this session a login of its own, instead of what its folder says."
+tgt = "Введённый здесь пароль даёт этому сеансу собственную учётную запись вместо того, что задаёт папка."
+draft = "machine"
+
 [msg.aa81caf38b9b1ed0]
 src = "Copy host and user names too"
 tgt = "Копировать и имена хостов и пользователей"
@@ -26721,6 +26762,11 @@ draft = "machine"
 [msg.aff90fa693d1da02]
 src = "Couldn't save the secret key: {reason}; you're connected anyway"
 tgt = "Не удалось сохранить секретный ключ: {reason}; вы всё равно подключены"
+draft = "machine"
+
+[msg.affa18db33d02011]
+src = "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it."
+tgt = "При сохранении пароль помещается в {store}, для этого компьютера и его шлюза, и сессия входит с ним."
 draft = "machine"
 
 [msg.affee9310893f9f9]
@@ -30217,6 +30263,12 @@ src = "The login of the folder “{folder}” no longer exists. Type the passwor
 tgt = "Учётных данных папки «{folder}» больше нет. Введите пароль."
 draft = "machine"
 
+[msg.c6bb3841709c865a]
+ctx = "password field"
+src = "set by the folder"
+tgt = "задано папкой"
+draft = "machine"
+
 [msg.c6c15c94dcfdd3a4]
 ctx = "text editor"
 src = "Not now"
@@ -30652,11 +30704,6 @@ draft = "machine"
 [msg.c95f161ed777ffed]
 src = "Clear all"
 tgt = "Очистить всё"
-draft = "machine"
-
-[msg.c9644b4a2059adf4]
-src = "Open ssh:// links with MyXterm…"
-tgt = "Открывать ссылки ssh:// в MyXterm…"
 draft = "machine"
 
 [msg.c9685eec8614fde9]
@@ -34761,6 +34808,11 @@ src = "Go to the last tab"
 tgt = "Перейти на последнюю вкладку"
 draft = "machine"
 
+[msg.e378e4bf9ff8375a]
+src = "Save stores it in the {store}, for this server only, and the session signs in with it."
+tgt = "При сохранении пароль помещается в {store}, только для этого сервера, и сессия входит с ним."
+draft = "machine"
+
 [msg.e3813d69f8cf9795]
 src = "“Move them here” keeps their connections; one that can't move then gets a second connection, and you'll be told which."
 tgt = "«Переместить сюда» сохраняет их подключения; та, что не сможет переместиться, получит второе подключение, и вы узнаете, какая."
@@ -34777,6 +34829,11 @@ src_other = "PROD host: press paste again within 5 s to paste {n} lines into {ho
 tgt_one = "Хост PROD: нажмите «Вставить» ещё раз в течение 5 с, чтобы вставить {n} строку в {host}."
 tgt_few = "Хост PROD: нажмите «Вставить» ещё раз в течение 5 с, чтобы вставить {n} строки в {host}."
 tgt_many = "Хост PROD: нажмите «Вставить» ещё раз в течение 5 с, чтобы вставить {n} строк в {host}."
+draft = "machine"
+
+[msg.e3ac58a8e4991a44]
+src = "The password was saved as “{label}”, but the session was changed meanwhile and doesn't use it."
+tgt = "Пароль сохранён как «{label}», но сессия тем временем изменилась и не использует его."
 draft = "machine"
 
 [msg.e3b3f5e5eda56085]
@@ -36596,6 +36653,11 @@ src = "Folder on the server"
 tgt = "Папка на сервере"
 draft = "machine"
 
+[msg.eec0c1b164eb70d0]
+src = "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own."
+tgt = "Сохранённые учётные данные не для {host}. Введите здесь пароль для {user}, чтобы у сессии были собственные учётные данные."
+draft = "machine"
+
 [msg.eec9d3487f5a449f]
 src = """"{label}" asks before each use, which a run can't do"""
 tgt = "«{label}» спрашивает перед каждым использованием, а запуск этого сделать не может"
@@ -36870,6 +36932,11 @@ draft = "machine"
 ctx = "agent card"
 src = "{minutes} min"
 tgt = "{minutes} мин"
+draft = "machine"
+
+[msg.f087785dfba424df]
+src = "the session was changed meanwhile"
+tgt = "сессия тем временем была изменена"
 draft = "machine"
 
 [msg.f08c18d36a6b3597]
@@ -38337,6 +38404,11 @@ src = "“{name}” on {host} was started."
 tgt = "«{name}» на {host} запущен."
 draft = "machine"
 
+[msg.f9688ca0c75e8d65]
+src = "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own."
+tgt = "Сохранённые учётные данные — для {whose}. Введите здесь пароль для {user}, чтобы у сессии были собственные учётные данные."
+draft = "machine"
+
 [msg.f973d72af3bc81ba]
 src = "Name of the tool, e.g. Wireshark"
 tgt = "Название, например Wireshark"
@@ -38761,11 +38833,6 @@ draft = "machine"
 [msg.fc6d218c8e71a8fe]
 src = "Reuses the terminal's sign-in; it never asks again"
 tgt = "Использует вход терминала; повторно не спрашивает"
-draft = "machine"
-
-[msg.fc7cff58e5cea4b3]
-src = "No agent is running (SSH_AUTH_SOCK is not set or nothing answers)."
-tgt = "Агент не запущен (SSH_AUTH_SOCK не задан или никто не отвечает)."
 draft = "machine"
 
 [msg.fc82756557c5bc1b]

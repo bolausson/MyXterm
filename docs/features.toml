@@ -2622,6 +2622,7 @@ acceptance = '''
 2. Per-user values on shared/linked sessions live in the local override layer and are never written to the shared file (file hash unchanged). [all]
 3. Deleting a referenced credential asks for confirmation showing the reference count; affected sessions show "missing credential" and never fall back silently. [all]
 4. Credential values are stored only in the OS keychain or in the user's own opt-in encrypted vault file (key derived from a master password that is never stored; no plaintext, no key beside the data, no silent fallback between stores; ADR-0008) (scan test, REG-032). [all]
+5. The session editor has a password field for an SSH, RDP or FTPS session (not for plain FTP or an anonymous login) without a saved login, or with one for another user or server than the form names. Save writes the session first, then a named credential for exactly that host, then the session's reference to it; Save & connect connects after that. If the store refuses, the session is there without a login and says so. If only the user name differs from the login's and the field is empty, Save asks before anything is saved: the same password for the new user (a login of its own, or the login itself gets the name if nothing else uses it and it is for exactly this host), or none. [all]
 Regression requirements: REG-032, REG-055
 '''
 wave = 2

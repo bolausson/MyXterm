@@ -19,6 +19,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use myxterm_l10n::{tr, trn};
+use myxterm_sshterm::broker::Still;
 
 /// What the editor says when the first field is empty.
 pub(crate) fn empty_text() -> &'static str {
@@ -105,6 +106,186 @@ pub(crate) fn server_of(e: &myxterm_sessions::Entry) -> Option<String> {
     server.filter(|host| !host.is_empty())
 }
 
+/// What a login made for session `e` is called: `user@host`, and the port if it isn't the usual one.
+fn label_for(e: &myxterm_sessions::Entry, user: Option<&str>) -> String {
+    let usual = match e.kind == myxterm_sessions::Kind::Rdp {
+        true => myxterm_sessions::RDP_PORT,
+        false => 22,
+    };
+    let port = e.port.filter(|p| *p != usual);
+    myxterm_vault::credentials::default_label(user, &e.host, port)
+}
+
+/// Whether `label` is one that MyXterm made for `user` at one of `hosts`: with any port, because the session can have
+/// another one by now, and with the number of [`free_label`].
+fn made_here(label: &str, user: Option<&str>, hosts: [&str; 2]) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let label = match label.rsplit_once(" (") {
+        Some((name, n)) if n.strip_suffix(')').is_some_and(digits) => name,
+        _ => label,
+    };
+    hosts.iter().any(|host| {
+        let name = myxterm_vault::credentials::default_label(user, host, None);
+        let rest = label.strip_prefix(name.as_str());
+        rest.is_some_and(|r| r.is_empty() || r.strip_prefix(':').is_some_and(digits))
+    })
+}
+
+/// `name`, or with a number: two logins for one server are told apart in the list.
+fn free_label(store: &crate::credentials_view::Store, name: &str) -> String {
+    let taken = |l: &String| store.list().iter().any(|c| c.label == *l);
+    std::iter::once(name.to_string())
+        .chain((2..).map(|n| format!("{name} ({n})")))
+        .find(|l| !taken(l))
+        .unwrap_or_else(|| name.to_string())
+}
+
+/// A new login for exactly `host`: (id, label).
+fn store_new(
+    store: &mut crate::credentials_view::Store,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+    name: &str,
+) -> Result<(String, String), String> {
+    let label = free_label(store, name);
+    myxterm_vault::remember::Held::new(secret, user, host, &label, false)
+        .store(store)
+        .map_err(|e| e.to_string())
+}
+
+/// The same for a password that no server has accepted yet: it stays marked as imported.
+fn store_unproven(
+    store: &mut crate::credentials_view::Store,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+    name: &str,
+) -> Result<(String, String), String> {
+    let label = myxterm_vault::credentials::short_label(&free_label(store, name));
+    let mut c = myxterm_vault::Credential::new(&label, myxterm_vault::Kind::Password);
+    c.username = user.map(str::to_string);
+    c.hosts = vec![host.trim().to_string()];
+    let batch = crate::moba_passwords::batch_id("same")?;
+    let stored = store.add_import(&batch, &[(c, secret)]);
+    match stored.map_err(|e| e.to_string())? {
+        (ids, None) if !ids.is_empty() => Ok((ids[0].clone(), label)),
+        (_, why) => Err(why.map_or_else(|| crate::vault_io::lost().into(), |e| e.to_string())),
+    }
+}
+
+/// The servers that get the password of session `e` at `host`: a Remote Desktop gateway that signs in as the same user
+/// gets it, too, as with "Remember this password" on the tab's card.
+fn servers(e: &myxterm_sessions::Entry, host: &str) -> Vec<String> {
+    let gateway = (e.desktop.gateway.as_ref())
+        .filter(|g| e.kind == myxterm_sessions::Kind::Rdp && g.same_user)
+        .map(|g| g.host.trim());
+    let host = host.trim();
+    let other = gateway
+        .filter(|g| myxterm_vault::credentials::is_exact_host(g) && !g.eq_ignore_ascii_case(host));
+    std::iter::once(host)
+        .chain(other)
+        .map(str::to_string)
+        .collect()
+}
+
+/// The login `id`, just made for `servers[0]`, is for all of `servers`, and asks as the one it comes from (`presence`).
+fn complete(
+    store: &mut crate::credentials_view::Store,
+    id: &str,
+    servers: Vec<String>,
+    presence: bool,
+) -> Result<(), String> {
+    if servers.len() < 2 && !presence {
+        return Ok(());
+    }
+    let mut c = store.details(id).map_err(|e| e.to_string())?;
+    c.hosts = servers;
+    c.require_presence |= presence;
+    store.update(id, c).map_err(|e| e.to_string())
+}
+
+/// Stores the password typed for session `e`, for `user` at exactly `host` (and its gateway, [`servers`]): (id, label).
+/// Blocking.
+pub(crate) fn add_blocking(
+    e: &myxterm_sessions::Entry,
+    secret: myxterm_vault::Secret,
+    user: Option<&str>,
+    host: &str,
+) -> Result<(String, String), String> {
+    let _one_at_a_time = crate::vault_io::write_lock();
+    let mut store = crate::credentials_view::open_store()?;
+    let made = store_new(&mut store, secret, user, host, &label_for(e, user))?;
+    complete(&mut store, &made.0, servers(e, host), false)?;
+    Ok(made)
+}
+
+/// Session `e` has another user now, with the same password as `login`: (id, label) of the login for it. `alone`: nothing
+/// else uses `login`: if it is for exactly this host, too, it gets the new name. Otherwise it stays, and there is a new one. Blocking.
+pub(crate) fn same_for_blocking(
+    e: &myxterm_sessions::Entry,
+    login: &str,
+    alone: bool,
+    user: Option<&str>,
+    host: &str,
+    still: &Still,
+) -> Result<(String, String), String> {
+    let _one_at_a_time = crate::vault_io::write_lock();
+    unmoved(still)?;
+    let mut store = crate::credentials_view::open_store()?;
+    let name = label_for(e, user);
+    let mut c = store.details(login).map_err(|e| e.to_string())?;
+    // One for more servers was made for more than this session.
+    let servers = servers(e, host);
+    let here = |h: &String| servers.iter().any(|s| s.eq_ignore_ascii_case(h));
+    let only_here =
+        c.hosts.iter().any(|h| h.eq_ignore_ascii_case(host)) && c.hosts.iter().all(here);
+    if !alone || !only_here {
+        let to = myxterm_vault::Destination {
+            host,
+            encrypted: true,
+            prod: false,
+            exact_scope: false,
+            // "Keep the same password" was the answer: an imported one waits for no other.
+            confirmed: true,
+            // It was the former user's until now.
+            user: None,
+        };
+        let held = store.release_to(login, &to);
+        let secret = held.map_err(|e| e.to_string())?.secret;
+        let unproven = store.get(login).is_some_and(|c| c.imported.is_some());
+        // `store_new` refuses a host that isn't one exact name.
+        let add = match unproven && myxterm_vault::credentials::is_exact_host(host.trim()) {
+            true => store_unproven,
+            false => store_new,
+        };
+        let (id, label) = add(&mut store, secret, user, host, &name)?;
+        complete(&mut store, &id, servers, c.require_presence)?;
+        return Ok((id, label));
+    }
+    // A name that the user gave it stays. One from "Remember this password" has the server as ssh names it.
+    if made_here(&c.label, c.username.as_deref(), [&e.host, host]) {
+        c.label = free_label(&store, &name);
+    }
+    c.username = user.map(str::to_string);
+    c.hosts = servers;
+    let label = c.label.clone();
+    store.update(login, c.clone()).map_err(|e| e.to_string())?;
+    crate::vault_io::remember_details(&c);
+    // The server refused it for the former user.
+    crate::ssh_tab::clear_rejected(login);
+    Ok((login.to_string(), label))
+}
+
+/// The session whose login is read or renamed now still leads where it led, and still has that login
+/// (GHSA-46cm-f6wh-mw2h).
+fn unmoved(still: &Still) -> Result<(), String> {
+    match still.holds() {
+        true => Ok(()),
+        false => Err(tr!("the session was changed meanwhile").into()),
+    }
+}
+
 /// The store write of a password change (blocking: run it with [`run_job`]). The same credential gets the new
 /// secret; it may be released again (its rejected mark is cleared everywhere in this run). `of`: the session it was
 /// typed for. A copy of a session can lead to another server and still have the login of the first one, which is refused.
@@ -149,12 +330,12 @@ pub(crate) fn not_saved_text(e: &str) -> String {
 /// Runs a store `job` on the vault thread for view `T`. If the store hasn't answered after
 /// [`crate::vault_io::STORE_TIMEOUT`], `slow` runs once (say so) and the wait goes on; `done` gets the result on the
 /// UI thread (a job that panicked reports [`crate::vault_io::lost()`]).
-pub(crate) fn run_job<T: 'static>(
+pub(crate) fn run_job<T: 'static, R: Send + 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
-    job: impl FnOnce() -> Result<(), String> + Send + 'static,
+    job: impl FnOnce() -> Result<R, String> + Send + 'static,
     slow: impl FnOnce(&mut T, &mut Context<T>) + 'static,
-    done: impl FnOnce(&mut T, Result<(), String>, &mut Window, &mut Context<T>) + 'static,
+    done: impl FnOnce(&mut T, Result<R, String>, &mut Window, &mut Context<T>) + 'static,
 ) -> Task<()> {
     let rx = crate::vault_io::spawn(job);
     cx.spawn_in(window, async move |this, cx| {

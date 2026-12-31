@@ -372,6 +372,16 @@ pub fn default_label(username: Option<&str>, host: &str, port: Option<u16>) -> S
     s
 }
 
+/// `label` as a credential may have it: no control characters, and not too long.
+pub fn short_label(label: &str) -> String {
+    let label: String = label
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_LABEL)
+        .collect();
+    label.trim().to_string()
+}
+
 /// A release that passed the cheap, synchronous checks (rejected mark, record, scope, executable identity) and may
 /// now be fetched ([`CredentialStore::fetch`]) and finished ([`CredentialStore::finish_release`]).
 ///
@@ -445,6 +455,11 @@ fn valid_pattern(p: &str) -> bool {
             b.is_ascii_alphanumeric()
                 || matches!(b, b'.' | b'-' | b'_' | b':' | b'[' | b']' | b'%' | b'*')
         })
+}
+
+/// Whether `host` names one host and can be the scope of a credential.
+pub fn is_exact_host(host: &str) -> bool {
+    !host.contains('*') && valid_pattern(host)
 }
 
 fn scope_allows(hosts: &[String], host: &str) -> bool {

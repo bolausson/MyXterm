@@ -5,6 +5,7 @@
 
 mod code;
 mod from_folder;
+pub(crate) use from_folder::Shown;
 mod gateway;
 mod keyboard;
 mod monitors;
@@ -116,6 +117,30 @@ fn beside(label: &str, hosts: &[String]) -> Option<gpui::SharedString> {
         n => text.push_str(&format!(" +{n}")),
     }
     Some(text.into())
+}
+
+/// A password typed in the editor. The workspace stores it once the session itself is saved: until then the saved session
+/// can still name another server ([`SessionEditor::take_typed`]).
+pub enum Typed {
+    /// For a session without a saved login: it gets one of its own.
+    New(myxterm_vault::Secret),
+    /// The password of this login, which is another user's: the user said that it is the same.
+    SameAs(String),
+}
+
+/// Whether two user names are one account. A Windows account is written in several ways: `CORP\ann`, `ann@corp.example`,
+/// `ann`.
+fn same_user(windows: bool, a: &str, b: &str) -> bool {
+    if !windows {
+        return a.trim() == b.trim();
+    }
+    let parts = |user: &str| {
+        let (domain, name) = crate::rdp_view::split_domain(user.trim());
+        let name = name.split('@').next().unwrap_or_default().to_lowercase();
+        (domain.to_lowercase(), name)
+    };
+    let (a, b) = (parts(a), parts(b));
+    a.1 == b.1 && (a.0 == b.0 || a.0.is_empty() || b.0.is_empty())
 }
 
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
@@ -276,6 +301,8 @@ enum Field {
     SerialPort,
     Baud,
     ViaQuery,
+    /// A new session's password, stored on Save.
+    Password,
     PwSecret,
     PwAgain,
     /// The setup key of a one-time code (OTP-001).
@@ -586,6 +613,8 @@ struct Shape {
     ports_listed: bool,
     /// RDP/VNC: no tunnel host chosen, so the search field shows.
     via_search: bool,
+    /// No saved login, and the session can sign in with one: the password field shows.
+    password: bool,
     /// The chosen credential is in the index: Change / Forget password show.
     pw_listed: bool,
     /// "Use the folder's" shows under the login (SESS-002).
@@ -815,6 +844,9 @@ fn every_stop(s: &Shape) -> Vec<Stop> {
         o.push(B::SignIn.into());
         if s.use_folders {
             o.push(B::UseFolders.into());
+        }
+        if s.password {
+            o.push(F::Password.into());
         }
         if s.kind == Kind::Ssh {
             o.extend([Stop::from(F::Key), B::PickKey.into()]);
@@ -1418,6 +1450,8 @@ pub struct SessionEditor {
     tls_forget_armed: bool,
     /// See [`Self::set_vnc_tab_possible`].
     vnc_tab_possible: bool,
+    /// RDP "As in Settings" opens in a tab.
+    rdp_tab: bool,
     /// The saved session is PROD (Forget is never offered for it, whatever the unsaved chip says).
     saved_prod: bool,
     /// The result of "Forget TLS record…" (text, error).
@@ -1485,6 +1519,18 @@ pub struct SessionEditor {
     from_folder: from_folder::FromFolder,
     /// "Change password" fields for the chosen credential, while open.
     pw_change: Option<PasswordChange>,
+    /// "Password", for a session without a saved login.
+    password: Entity<SecureInput>,
+    /// The login whose details were asked for ([`Self::read_login`]).
+    login_read: Option<String>,
+    /// The session as it was saved has a login that isn't for its server (it is a copy, or its host was changed before).
+    login_misfits: bool,
+    /// The store hasn't answered yet.
+    login_reading: bool,
+    /// Save was pressed again meanwhile: it doesn't wait for this one any more.
+    read_given_up: bool,
+    /// Save was pressed before that (`true`: to connect, too).
+    save_waits: Option<bool>,
     /// "Forget password" pressed once: the next press deletes it.
     pw_forget_armed: bool,
     /// A Change / Forget running on the vault thread (BUG-019): what it is doing.
@@ -1934,9 +1980,40 @@ impl SessionEditor {
             input
         };
         let e = &base;
+        let password = cx.new(|cx| {
+            let optional = tr!(ctx = "password field", "optional");
+            let name = tr!(ctx = "session editor", "Password");
+            SecureInput::new(optional, cx).accessible(name, optional)
+        });
+        let mut typed = 0;
+        cx.observe(&password, move |this: &mut Self, password, cx| {
+            // It notifies for Ctrl and Shift, too: what Ctrl+Enter just said has to stay.
+            let now = password.read(cx).char_count();
+            if std::mem::replace(&mut typed, now) != now {
+                this.error = None;
+            }
+            cx.notify();
+        })
+        .detach();
         let host = field(tr!("server.example or 192.0.2.10"), &e.host, true, 253, cx);
         // Bytes, not characters: an RDP name may be 256 characters of any script (SSH still checks its own 64).
         let user = field(tr!("login (optional)"), opt(&e.user), true, 1024, cx);
+        for input in [&host, &user] {
+            cx.subscribe(input, |this: &mut Self, _, _: &InputEvent, cx| {
+                // A locked keyring would ask in the middle of a word: one that isn't known is read once the field is left.
+                let known = (this.credential.as_deref()).is_some_and(crate::vault_io::is_cached);
+                if known {
+                    this.read_login(cx)
+                }
+            })
+            .detach();
+            cx.on_blur(&input.focus_handle(cx), window, |this: &mut Self, _, cx| {
+                if this.led_elsewhere(cx) {
+                    this.read_login(cx)
+                }
+            })
+            .detach();
+        }
         let port = field("22", &num(e.port), true, 5, cx);
         // Characters, not bytes, are checked at Save (2048); the field takes the bytes of that many.
         let url = field(
@@ -2325,6 +2402,7 @@ impl SessionEditor {
             }),
             tls_forget_armed: false,
             vnc_tab_possible: false,
+            rdp_tab: true,
             saved_prod: base
                 .environment
                 .as_deref()
@@ -2374,6 +2452,12 @@ impl SessionEditor {
                 ..Default::default()
             },
             pw_change: None,
+            password,
+            login_read: None,
+            login_misfits: false,
+            login_reading: false,
+            read_given_up: false,
+            save_waits: None,
             pw_forget_armed: false,
             pw_busy: None,
             code: code::CodeRow::load(),
@@ -2571,6 +2655,11 @@ impl SessionEditor {
     /// Whether update checks run by themselves (gate R2, SHOULD 3).
     pub(crate) fn set_update_checks(&mut self, on: bool) {
         self.update_checks = on;
+    }
+
+    /// Where an RDP session "As in Settings" opens: in a tab, or in the system's client.
+    pub fn set_rdp_tab(&mut self, tab: bool) {
+        self.rdp_tab = tab;
     }
 
     /// Issue #335: the network listeners already allowed on this computer.
@@ -2817,6 +2906,7 @@ impl SessionEditor {
     pub fn touched(&self, cx: &App) -> bool {
         let typed = |f: &Entity<SecureInput>| !f.read(cx).is_empty();
         let secret = (self.pw_change.as_ref()).is_some_and(|p| typed(&p.secret) || typed(&p.again))
+            || typed(&self.password)
             || self.code_open_with_text(cx);
         self.typed || secret || (self.opened.as_ref()).is_some_and(|was| *was != self.chosen(cx))
     }
@@ -3460,6 +3550,255 @@ impl SessionEditor {
         true
     }
 
+    /// The session can sign in with a saved password and has none (any more), or only one for another user or server. (System
+    /// OpenSSH on Windows and the system's RDP client ask for it themselves.)
+    fn takes_password(&self, cx: &App) -> bool {
+        let sent = match self.kind {
+            Kind::Ssh => cfg!(unix) || self.engine == Engine::Builtin,
+            Kind::Rdp => self.embed.unwrap_or(self.rdp_tab),
+            // Telnet and serial send one unencrypted: that is a choice of its own, made in Credentials.
+            Kind::Telnet | Kind::Serial => false,
+            // So does plain FTP; there the sign-in card asks for that choice.
+            Kind::Ftp => !self.ftp_anonymous && self.ftp_encrypted(),
+            Kind::Local | Kind::Mosh | Kind::Vnc | Kind::Web | Kind::S3 => false,
+        };
+        // Asked for each time, or an account without one: there is nothing to save.
+        let never = (self.kind == Kind::Ssh && self.ask_sign_in)
+            || (self.kind == Kind::Rdp && self.blank_password);
+        // One that was deleted isn't in the list.
+        let has = (self.credential.as_ref())
+            .is_some_and(|id| self.credentials.iter().any(|(i, _)| i == id));
+        sent && !never && (!has || self.not_this_login(cx).is_some())
+    }
+
+    /// FTPS: a saved password is sent only after the server's certificate is verified.
+    fn ftp_encrypted(&self) -> bool {
+        self.ftp_mode == myxterm_sessions::ftp::FtpMode::ExplicitTls
+    }
+
+    /// The form names another server or user than the saved session.
+    fn led_elsewhere(&self, cx: &App) -> bool {
+        self.text(&self.host, cx).trim() != self.base.host.trim()
+            || self.text(&self.user, cx).trim() != opt(&self.base.user).trim()
+    }
+
+    /// Save can't tell yet whether the chosen login is for the user in the form: it wasn't read.
+    fn login_unknown(&self, cx: &App) -> bool {
+        self.led_elsewhere(cx)
+            && !self.read_given_up
+            && self.chosen_password().is_some_and(|id| {
+                !crate::vault_io::is_cached(&id)
+                    && (self.login_reading || self.login_read.as_ref() != Some(&id))
+            })
+    }
+
+    /// FTPS signs in with the login's own name. The one that the session has couldn't be read, and another user was typed: it
+    /// would sign in as the former one without a word. Without it the session asks.
+    fn ftp_login_of_another(&self, cx: &App) -> bool {
+        let user = self.text(&self.user, cx);
+        let user = user.trim();
+        self.kind == Kind::Ftp
+            && !user.is_empty()
+            && user != opt(&self.base.user).trim()
+            && self.credential == self.base.credential
+            && (self.credential.as_deref()).is_some_and(|id| !crate::vault_io::is_cached(id))
+    }
+
+    fn being_read() -> &'static str {
+        tr!("The saved login is being read. Wait for that, or save again to go on.")
+    }
+
+    /// Host or user name changed, or the login's password is about to be: whose the chosen login is has to be known now
+    /// ([`Self::not_this_login`]).
+    fn read_login(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.credential.clone() else {
+            return;
+        };
+        if self.login_read.as_ref() == Some(&id) {
+            return;
+        }
+        self.login_read = Some(id.clone());
+        self.login_reading = true;
+        self.read_given_up = false;
+        self.login_misfits = false;
+        let its = self.base.credential.as_ref() == Some(&id) && !self.base.host.is_empty();
+        let saved = its.then(|| self.base.clone());
+        let read = crate::vault_io::spawn({
+            let id = id.clone();
+            move || {
+                if !crate::vault_io::is_cached(&id) {
+                    // Not readable: the form stays as it is, and connecting says why.
+                    let _ = crate::vault_io::read_details_blocking(std::slice::from_ref(&id));
+                }
+                let (Some(login), Some(saved)) = (crate::vault_io::cached(&id), saved) else {
+                    return false;
+                };
+                let server = crate::password_change::server_of(&saved);
+                server.is_some_and(|host| !login.allows_host(&host))
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let misfits = read.await.unwrap_or(false);
+            let _ = this.update(cx, |this, cx| {
+                if this.login_read.as_ref() == Some(&id) {
+                    this.login_misfits = misfits;
+                    this.login_reading = false;
+                    // Save waited for it, and nothing was typed since.
+                    let waited = this.save_waits.take();
+                    if this.error.take_if(|e| e == Self::being_read()).is_some()
+                        && let Some(connect) = waited
+                    {
+                        this.save(connect, cx);
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Why the chosen login isn't the one for this session, if it is for another user than the form names, or the session
+    /// has it from another server than the form names now.
+    fn not_this_login(&self, cx: &App) -> Option<String> {
+        let id = self.credential.as_deref()?;
+        let login = crate::vault_io::cached(id)?;
+        let user = self.text(&self.user, cx);
+        let user = user.trim();
+        if let Some(whose) = &login.username
+            && self.is_another_user(user, whose)
+        {
+            // As in `other_users_login`: Save asks about those that it can copy.
+            if self.chosen_password().is_some() && self.same_server(&login, cx) {
+                return Some(tr!(
+                    "The saved login is for {whose}. Type the password of {user} here. Left empty, Save asks if {user} has the same one.",
+                    whose = whose,
+                    user = user
+                ));
+            }
+            return Some(tr!(
+                "The saved login is for {whose}. Type the password of {user} here to give the session a login of its own.",
+                whose = whose,
+                user = user
+            ));
+        }
+        let host = self.text(&self.host, cx);
+        let host = host.trim();
+        let had = !self.base.host.is_empty() && self.base.credential.as_deref() == Some(id);
+        let moved = self.login_misfits || !host.eq_ignore_ascii_case(self.base.host.trim());
+        if !had || !moved || host.is_empty() || login.allows_host(host) {
+            return None;
+        }
+        // The new login is for the user in the form, else for the same one.
+        let whose = match user.is_empty() {
+            true => login.username.as_deref().unwrap_or(user),
+            false => user,
+        };
+        Some(match whose.is_empty() {
+            true => tr!(
+                "The saved login isn't for {host}. Type the password here to give the session a login of its own.",
+                host = host
+            ),
+            false => tr!(
+                "The saved login isn't for {host}. Type the password of {user} here to give the session a login of its own.",
+                host = host,
+                user = whose
+            ),
+        })
+    }
+
+    /// `user` in the form isn't the one that the chosen login is for. With FTP and S3 the login's own name signs in, whatever
+    /// the session says: there only a name that was changed here means another user.
+    fn is_another_user(&self, user: &str, whose: &str) -> bool {
+        let logins_own = matches!(self.kind, Kind::Ftp | Kind::S3);
+        let as_saved = user == opt(&self.base.user).trim();
+        !user.is_empty()
+            && !(logins_own && as_saved)
+            && !same_user(self.kind == Kind::Rdp, user, whose)
+    }
+
+    /// The form names a server that the chosen login is for.
+    fn same_server(&self, login: &myxterm_vault::Credential, cx: &App) -> bool {
+        let host = self.text(&self.host, cx);
+        let host = host.trim();
+        if self.base.credential.as_ref() == Some(&login.id) && !self.base.host.is_empty() {
+            // The saved name can be an alias that only ssh knows: then `login_misfits` has the answer.
+            return !self.login_misfits && host.eq_ignore_ascii_case(self.base.host.trim());
+        }
+        !host.is_empty() && login.allows_host(host)
+    }
+
+    /// The chosen login, if it is a password that can be given to another user, too: one of a password manager can't be
+    /// copied.
+    fn chosen_password(&self) -> Option<String> {
+        let (id, _, password, external) = self.chosen_credential()?;
+        (password && !external).then_some(id)
+    }
+
+    /// Save would leave the session with another user's login and no password for the user in the form: (the login, whose
+    /// it is, the user in the form). Then Save asks if the password is the same.
+    pub fn other_users_login(&self, cx: &App) -> Option<(String, String, String)> {
+        if !self.takes_password(cx) || !self.password.read(cx).is_empty() {
+            return None;
+        }
+        let id = self.chosen_password()?;
+        let login = crate::vault_io::cached(&id)?;
+        let user = self.text(&self.user, cx).trim().to_string();
+        let whose = login.username.clone()?;
+        let other = self.is_another_user(&user, &whose);
+        (other && self.same_server(&login, cx)).then_some((id, whose, user))
+    }
+
+    /// Back in the form, at the user name.
+    pub fn focus_user(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(h) = self.stop_handle(Field::User.into(), cx) {
+            window.focus(&h, cx);
+        }
+    }
+
+    /// Why "Change password..." must not change the chosen login: it isn't this session's. One line, as Save shows it.
+    fn not_this_password(&self, cx: &App) -> Option<String> {
+        self.not_this_login(cx)?;
+        let what = match self.takes_password(cx) {
+            true => tr!(
+                "That login is for another user or server. Type this session's password under \u{201c}Password\u{201d}."
+            ),
+            false => tr!(
+                "That login is for another user or server. Choose another one under \u{201c}Sign in with\u{201d}."
+            ),
+        };
+        Some(what.into())
+    }
+
+    /// Why the password typed under "Password" can't be stored.
+    fn typed_problem(&self, cx: &App) -> Option<String> {
+        let typed = self.password.read(cx);
+        if typed.is_empty() || !self.takes_password(cx) {
+            return None;
+        }
+        if let Some(why) = typed.input_problem() {
+            return Some(crate::secure_input::problem_text(why).into());
+        }
+        // FTP has no user name to fall back on: a login without one could never sign in. That of a remote desktop would be
+        // sent for whoever is named on the card later. Neither is the user of a folder's login meant without a word.
+        let login = self.credential.as_deref().and_then(crate::vault_io::cached);
+        let named = !self.text(&self.user, cx).trim().is_empty()
+            || login.is_some_and(|c| c.username.is_some_and(|u| !u.trim().is_empty()));
+        let nobody = !named
+            && (matches!(self.kind, Kind::Ftp | Kind::Rdp) || self.login_from_folder(cx).is_some());
+        nobody.then(|| tr!("Type the user name first.").into())
+    }
+
+    /// The password typed here, once the session is saved. Its field is wiped.
+    pub fn take_typed(&mut self, cx: &mut Context<Self>) -> Option<Typed> {
+        if !self.takes_password(cx) || self.password.read(cx).is_empty() {
+            return None;
+        }
+        let secret = self.password.update(cx, |t, cx| {
+            t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
+        });
+        Some(Typed::New(secret))
+    }
+
     /// The session can have got a login since this form was opened with it ("Remember this password"): the saved one, `now`,
     /// keeps it in `new`, what the form saves, if nobody chose another login here and it still leads to the same place. The
     /// same for "Never for this session", said about its folder's sign-in.
@@ -3537,7 +3876,8 @@ impl SessionEditor {
             return Some(Self::being_stored().into());
         }
         let (pw, code) = (self.password_typed(cx), self.code_typed(cx));
-        if !pw && !code {
+        let unused = !self.password.read(cx).is_empty() && !self.takes_password(cx);
+        if !pw && !code && !unused {
             return None;
         }
         // What is wrong with the form comes first.
@@ -3545,7 +3885,7 @@ impl SessionEditor {
         let shape = self.shape(cx);
         let pw_shown = shape.pw_fields && signs_in(self.kind, self.ftp_anonymous);
         let code_shown = self.code_shown(cx);
-        if pw && !pw_shown || code && !code_shown {
+        if pw && !pw_shown || code && !code_shown || unused {
             // The type or the way to sign in was changed: their buttons aren't there any more.
             if !said(self, Self::not_used()) {
                 return Some(Self::not_used().into());
@@ -3555,6 +3895,9 @@ impl SessionEditor {
             }
             if let Some(s) = self.code.setup.take_if(|_| !code_shown) {
                 s.key.update(cx, |k, cx| k.clear(cx));
+            }
+            if unused {
+                self.password.update(cx, |p, cx| p.clear(cx));
             }
         }
         if pw && pw_shown {
@@ -3566,7 +3909,8 @@ impl SessionEditor {
                     cancel = pw_cancel_label()
                 )
             } else {
-                Self::password_unsaved()
+                // Its own button wouldn't change another user's login either.
+                (self.not_this_password(cx)).unwrap_or_else(Self::password_unsaved)
             });
         }
         (code && code_shown).then(|| self.code_unsaved(cx))
@@ -3590,11 +3934,22 @@ impl SessionEditor {
             });
             return;
         }
-        if let Some(why) = self.typed_unsaved(cx) {
+        // Pressed again, it doesn't wait for the store any longer.
+        self.read_given_up |= self.error.as_deref() == Some(Self::being_read());
+        if self.login_unknown(cx) {
+            self.save_waits = Some(connect);
+            self.failed(Self::being_read().into(), cx);
+            return self.read_login(cx);
+        }
+        self.save_waits = None;
+        if let Some(why) = self.typed_unsaved(cx).or_else(|| self.typed_problem(cx)) {
             return self.failed(why, cx);
         }
         match self.build(cx) {
-            Ok(entry) => {
+            Ok(mut entry) => {
+                if self.ftp_login_of_another(cx) {
+                    entry.credential = None;
+                }
                 let risky = self.risky_changes(&entry);
                 if needs_confirm(&risky, self.confirm.as_deref()) {
                     // The first Save shows exactly what changes; only a second Save of the same changes goes through
@@ -3663,6 +4018,7 @@ impl SessionEditor {
                 .tunnel_via
                 .as_deref()
                 .is_some_and(|id| self.tunnel_hosts.iter().any(|h| h.id == *id)),
+            password: self.takes_password(cx),
             pw_listed,
             use_folders: self.may_use_folders(cx),
             pw_fields: pw_shown && self.pw_change.is_some(),
@@ -3921,7 +4277,7 @@ impl SessionEditor {
             Field::Baud => &self.baud,
             Field::ViaQuery => &self.via_query,
             // Secret fields are not text inputs: see `secret_entity`.
-            Field::PwSecret | Field::PwAgain | Field::CodeKey => return None,
+            Field::Password | Field::PwSecret | Field::PwAgain | Field::CodeKey => return None,
             Field::Name => &self.name,
             Field::EnvCustom => &self.env_text,
             Field::Key => &self.key,
@@ -3955,6 +4311,9 @@ impl SessionEditor {
     fn secret_entity(&self, f: Field) -> Option<&Entity<SecureInput>> {
         if f == Field::CodeKey {
             return self.code.setup.as_ref().map(|s| &s.key);
+        }
+        if f == Field::Password {
+            return Some(&self.password);
         }
         let p = self.pw_change.as_ref()?;
         match f {
@@ -5542,6 +5901,7 @@ impl SessionEditor {
         let change = PasswordChange::new(cx);
         window.focus(&change.secret.focus_handle(cx), cx);
         self.pw_change = Some(change);
+        self.read_login(cx);
         self.pw_forget_armed = false;
         self.pw_notice = None;
         cx.notify();
@@ -5605,6 +5965,10 @@ impl SessionEditor {
         }
         let of = self.leads_to(cx);
         let Some(p) = &self.pw_change else { return };
+        if let Some(why) = self.not_this_password(cx) {
+            self.pw_notice = Some((why, true));
+            return cx.notify();
+        }
         // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
         let secret = match p.take(cx) {
             Ok(s) => s,
@@ -6102,7 +6466,12 @@ impl SessionEditor {
             // "SSH keys / agent" is an answer only where the folder has another one.
             self.from_folder.own_sign_in = id.is_none() && self.folder_with(cx).is_some();
             self.from_folder.touched = true;
+            if id.is_some() {
+                // The picked one signs in, not the typed one.
+                self.password.update(cx, |t, cx| t.clear(cx));
+            }
             self.credential = id;
+            self.read_login(cx);
             self.read_key_name(cx);
         }
         cx.notify();
@@ -6128,6 +6497,7 @@ impl SessionEditor {
                     .child(row),
             )
             .children(self.folder_line(cx))
+            .when(self.takes_password(cx), |d| d.child(self.password_field(cx)))
             .when(ssh, |d| {
                 d.child(self.key_row(cx)).child(self.checkbox(
                     Check::AskSignIn,
@@ -6330,6 +6700,59 @@ impl SessionEditor {
                     })),
                 ),
         )
+    }
+
+    /// What is said under "Password".
+    pub(crate) fn password_note(&self, cx: &App) -> Option<String> {
+        match self.password.read(cx).is_empty() {
+            true => self.not_this_login(cx).or_else(|| {
+                let (_, with) = self.folder_with(cx).filter(|_| !self.own_sign_in(cx))?;
+                Some(match with {
+                    myxterm_sessions::SignInWith::Login(_) if !self.shares_password() => tr!(
+                        "The folder's login signs in. A password typed here gives this session a login of its own; the folder's stays as it is."
+                    ),
+                    _ => tr!(
+                        "A password typed here gives this session a login of its own, instead of what its folder says."
+                    ),
+                }.to_owned())
+            }),
+            false if self.kind == Kind::Rdp && self.gateway.on && self.gateway.same_user => {
+                Some(tr!(
+                    "Save stores it in the {store}, for this computer and its gateway, and the session signs in with it.",
+                    store = crate::credentials_view::store_name()
+                ))
+            }
+            false if matches!(self.kind, Kind::Rdp | Kind::Ftp) => Some(tr!(
+                "Save stores it in the {store}, for this server only, and the session signs in with it.",
+                store = crate::credentials_view::store_name()
+            )),
+            false => Some(tr!(
+                "Save stores it in the {store}, for this server only. The session signs in with it; only the first connection to a new server asks once more.",
+                store = crate::credentials_view::store_name()
+            )),
+        }
+    }
+
+    /// "Password", under "Sign in with" ([`Self::takes_password`]).
+    fn password_field(&self, cx: &App) -> gpui::Div {
+        let note = self.password_note(cx);
+        div()
+            .pt_1()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(
+                div()
+                    .w(px(320.0))
+                    .max_w_full()
+                    .child(self.field(tr!(ctx = "session editor", "Password"), Field::Password)),
+            )
+            .children(note.map(|note| {
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(note)
+            }))
     }
 
     /// "Proxy" (SSH-010): None / SOCKS5 / HTTP / Command, then the fields that apply. In front of the first hop.
@@ -8247,6 +8670,12 @@ impl SessionEditor {
 
 impl Render for SessionEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Empty, it must not look as if nothing were set.
+        let hint = match self.folder_with(cx).is_some() && !self.own_sign_in(cx) {
+            true => tr!(ctx = "password field", "set by the folder"),
+            false => tr!(ctx = "password field", "optional"),
+        };
+        self.password.update(cx, |p, _| p.set_placeholder(hint));
         self.rendered.get_mut().clear();
         let fit = editor_fit(f32::from(window.viewport_size().width));
         // While a change to a PROD session waits for its second press, all three buttons are one question.
@@ -9060,6 +9489,7 @@ mod tests {
             },
             ports_listed: false,
             via_search: true,
+            password: matches!(kind, Kind::Ssh | Kind::Rdp),
             pw_listed: false,
             use_folders: false,
             pw_fields: false,
@@ -9166,6 +9596,7 @@ mod tests {
                     f(F::Port),
                     g(G::OpenAs),
                     b(B::SignIn),
+                    f(F::Password),
                     f(F::Key),
                     b(B::PickKey),
                     c(C::AskSignIn),
@@ -9268,6 +9699,7 @@ mod tests {
                     g(G::KeepAlive),
                     b(B::ShareAdd),
                     b(B::SignIn),
+                    f(F::Password),
                     c(C::Blank),
                     f(F::Name),
                     g(G::Env),
@@ -9477,6 +9909,7 @@ mod tests {
 
         // Sign-in: a stored credential's buttons, then the Change password fields in place of Change.
         let mut s = new_shape(Kind::Ssh);
+        s.password = false;
         s.pw_listed = true;
         assert_eq!(
             after(&s, Stop::Check(C::Monitor))[..2],
@@ -9545,6 +9978,8 @@ mod tests {
                             page,
                             ports_listed: bit(0),
                             via_search: bit(1),
+                            // With a saved login it shows only for another user.
+                            password: !bit(2),
                             pw_listed: bit(2),
                             pw_fields: bit(3),
                             engine_hint: bit(4),
@@ -9637,6 +10072,7 @@ mod tests {
             F::SerialPort,
             F::Baud,
             F::ViaQuery,
+            F::Password,
             F::PwSecret,
             F::PwAgain,
             F::Name,
@@ -10622,10 +11058,9 @@ mod env_custom_ui_tests {
             }
             let (said, wrong) = ed.read_with(cx, |e, _| e.pw_notice.clone()).expect("said");
             assert_eq!(wrong, want == "pw-one", "{said}");
-            assert!(
-                !wrong || said.contains(&format!("isn't for {host}")),
-                "{said}"
-            );
+            // By what the form knows of the login, or by its record.
+            let why = [format!("isn't for {host}"), "another user or server".into()];
+            assert!(!wrong || why.iter().any(|w| said.contains(w)), "{said}");
             let store = crate::credentials_view::open_store().expect("store");
             let held = store.release_for_host(&login, "192.0.2.1").expect("there");
             assert_eq!(held.secret.expose(), want.as_bytes(), "{host}");
@@ -11071,6 +11506,8 @@ mod env_custom_ui_tests {
         };
         let backup = add("Backup", "bk", &["nas.example", "tape.example"]);
         let tape = add("ops@tape", "ops", &["web.example"]);
+        // Never picked: the form itself reads the one that is (its user and servers).
+        let spare = add("Spare", "sp", &["spare.example"]);
         let e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
         let (ed, cx) = cx.add_window_view(|window, cx| {
             let logins = crate::credentials_view::labels();
@@ -11098,7 +11535,7 @@ mod env_custom_ui_tests {
             }
             for _ in 0..300 {
                 cx.run_until_parked();
-                let there = |e: &SessionEditor| matches!(&e.login_servers, LoginServers::Read(all, None) if all.len() == 2);
+                let there = |e: &SessionEditor| matches!(&e.login_servers, LoginServers::Read(all, None) if all.len() == 3);
                 if !reads || ed.read_with(cx, |e, _| there(e)) {
                     break;
                 }
@@ -11124,15 +11561,16 @@ mod env_custom_ui_tests {
             Some(tape.clone()),
             "a name is enough"
         );
-        assert_eq!(beside(cx), [None, None, None]);
-        assert!(!crate::vault_io::is_cached(&backup));
+        assert_eq!(beside(cx), [None, None, None, None]);
+        assert!(!crate::vault_io::is_cached(&spare));
         assert_eq!(search("nas", true, cx), Some(backup.clone()));
         let said = Some("nas.example +1".to_string());
-        assert_eq!(beside(cx), [None, said, Some("web.example".into())]);
+        let hosts = ["web.example", "spare.example"].map(|h| Some(h.to_string()));
+        assert_eq!(beside(cx), [vec![None, said], hosts.to_vec()].concat());
         assert_eq!(search("bk nas", true, cx), Some(backup.clone()));
         assert_eq!(search("tape", true, cx), Some(tape), "the name comes first");
         // Not into what connecting goes by: it could be out of date by then.
-        assert!(!crate::vault_io::is_cached(&backup));
+        assert!(!crate::vault_io::is_cached(&spare));
     }
 
     #[test]
@@ -12563,5 +13001,239 @@ mod s3_form_tests {
         new = old.clone();
         new.s3.bucket = Some("other".into());
         assert_eq!(risky_changes(&old, &new, false).len(), 1);
+    }
+}
+
+/// Tests of the workspace: the form as the user fills it in.
+#[cfg(test)]
+impl SessionEditor {
+    /// Host and user name, port 1.
+    pub(crate) fn fill_for_test(&mut self, host: &str, user: &str, cx: &mut Context<Self>) {
+        for (field, text) in [(&self.host, host), (&self.user, user), (&self.port, "1")] {
+            field.update(cx, |t, cx| t.set_text(text, cx));
+        }
+        // As if the fields were left.
+        if self.led_elsewhere(cx) {
+            self.read_login(cx)
+        }
+    }
+
+    /// The store answers neither for the login nor for "Change password...".
+    pub(crate) fn store_hangs_for_test(&mut self) {
+        self.login_read = self.credential.clone();
+        (self.login_reading, self.pw_busy) = (true, Some("busy".into()));
+    }
+
+    pub(crate) fn password_hint_for_test(&self, cx: &App) -> &'static str {
+        self.password.read(cx).placeholder_for_test()
+    }
+
+    pub(crate) fn has_password_field(&self, cx: &App) -> bool {
+        self.shape(cx).password
+    }
+
+    pub(crate) fn password_for_new_session(&mut self, text: &str, cx: &mut Context<Self>) {
+        assert!(self.has_password_field(cx));
+        self.password.update(cx, |t, cx| t.type_for_test(text, cx));
+    }
+
+    /// "Change password..." doesn't open its fields: what the form says instead.
+    pub(crate) fn password_change_refused(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
+        self.open_password_change(window, cx);
+        assert!(self.pw_change.is_none());
+        self.pw_notice.clone().map(|(n, _)| n).unwrap_or_default()
+    }
+
+    /// "Change password...", with both entries.
+    pub(crate) fn change_password_for_test(
+        &mut self,
+        entries: [&str; 2],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_password_change(window, cx);
+        let p = self.pw_change.as_ref().expect("its fields");
+        for (field, text) in [&p.secret, &p.again].into_iter().zip(entries) {
+            field.update(cx, |f, cx| f.type_for_test(text, cx));
+        }
+    }
+
+    /// "Save new password", or Enter in its fields. Returns what the form says then.
+    pub(crate) fn save_new_password_for_test(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
+        self.save_password(window, cx);
+        self.pw_notice.clone().map(|(n, _)| n).unwrap_or_default()
+    }
+
+    pub(crate) fn press_save_for_test(&mut self, cx: &mut Context<Self>) {
+        self.save(false, cx);
+    }
+
+    pub(crate) fn save_for_test_and_connect(&mut self, cx: &mut Context<Self>) {
+        self.save(true, cx);
+    }
+}
+
+/// VAULT-101: when the password field shows, in the real form.
+#[cfg(test)]
+mod password_field_ui_tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn the_password_field_shows_where_a_password_is_sent(cx: &mut TestAppContext) {
+        let shows = |e: &Entry, cx: &mut TestAppContext| {
+            let (ed, cx) = cx.add_window_view(|window, cx| {
+                let logins = vec![("c-1".to_string(), "ops@db".to_string())];
+                SessionEditor::new(Some(e), Vec::new(), Vec::new(), logins, window, cx)
+            });
+            cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+            cx.run_until_parked();
+            ed.read_with(cx, |ed, cx| {
+                let drawn = ed.rendered.borrow().contains(&Field::Password.into());
+                assert_eq!(ed.shape(cx).password, drawn, "{:?}", ed.kind);
+                drawn
+            })
+        };
+        let mut e = myxterm_sessions::entry("db", "192.0.2.1", Some("ops"), None);
+        for kind in KINDS {
+            e.kind = kind;
+            let sends = matches!(kind, Kind::Ssh | Kind::Rdp | Kind::Ftp);
+            assert_eq!(shows(&e, cx), sends, "{kind:?}");
+        }
+        // Without encryption a password is saved on the sign-in card only, which asks whether it may be sent like that. The
+        // public login has none.
+        e.kind = Kind::Ftp;
+        e.ftp.mode = myxterm_sessions::ftp::FtpMode::Plain;
+        assert!(!shows(&e, cx));
+        e.ftp.mode = myxterm_sessions::ftp::FtpMode::ExplicitTls;
+        e.ftp.anonymous = true;
+        assert!(!shows(&e, cx));
+        e.ftp.anonymous = false;
+        assert!(shows(&e, cx));
+        e.kind = Kind::S3;
+        assert!(!shows(&e, cx));
+        // A saved login is chosen: that one signs in.
+        e.kind = Kind::Ssh;
+        e.credential = Some("c-1".into());
+        assert!(!shows(&e, cx));
+        e.credential = None;
+        e.ssh.engine = Some(Engine::System);
+        assert_eq!(shows(&e, cx), cfg!(unix), "Windows OpenSSH asks itself");
+        e.ssh.engine = Some(Engine::Builtin);
+        // So does the system's RDP client.
+        e.kind = Kind::Rdp;
+        e.desktop.embed = Some(false);
+        assert!(!shows(&e, cx));
+        e.desktop.embed = None;
+        // An account without a password, and a session that asks each time, have none to save.
+        e.desktop.blank_password = true;
+        assert!(!shows(&e, cx));
+        e.desktop.blank_password = false;
+        assert!(shows(&e, cx));
+        // Through a saved SSH session it opens in a tab too.
+        e.desktop.tunnel_via = Some("jump".into());
+        assert!(shows(&e, cx));
+        e.desktop.tunnel_via = None;
+        e.kind = Kind::Ssh;
+        e.ssh.ask_sign_in = true;
+        assert!(!shows(&e, cx));
+    }
+
+    /// FTP: no password without a user name, and none for a connection without encryption.
+    #[gpui::test]
+    fn a_password_for_ftp_needs_a_user_and_encryption(cx: &mut TestAppContext) {
+        use myxterm_sessions::ftp::FtpMode;
+        let mut e = myxterm_sessions::entry("files", "ftp.example", None, None);
+        e.kind = Kind::Ftp;
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| {
+            // A saved login is sent under the session's user name: Save asks for one.
+            ed.ftp_mode = FtpMode::ExplicitTls;
+            ed.password
+                .update(cx, |t, cx| t.type_for_test("pw-for-tests", cx));
+            ed.save(false, cx);
+            assert_eq!(ed.error.as_deref(), Some("Type the user name first."));
+            ed.user.update(cx, |u, cx| u.set_text("deploy", cx));
+            assert_eq!(ed.typed_problem(cx), None);
+            ed.typed = false;
+            assert!(ed.touched(cx), "another form doesn't take its place");
+            assert!(ed.take_typed(cx).is_some());
+            // Without encryption what was typed is not stored.
+            ed.password
+                .update(cx, |t, cx| t.type_for_test("pw-for-tests", cx));
+            ed.ftp_mode = FtpMode::Plain;
+            assert!(ed.typed_problem(cx).is_none() && ed.take_typed(cx).is_none());
+            // Nor lost without a word.
+            ed.save(false, cx);
+            assert_eq!(ed.error.as_deref(), Some(SessionEditor::not_used()));
+            ed.save(false, cx);
+            assert!(ed.error.is_none() && ed.password.read(cx).is_empty());
+        });
+    }
+
+    /// A remote desktop's card names somebody later: a password typed here is for the user who is named here.
+    #[gpui::test]
+    fn a_password_for_a_remote_desktop_needs_a_user(cx: &mut TestAppContext) {
+        let mut e = myxterm_sessions::entry("pc", "192.0.2.10", None, None);
+        e.kind = Kind::Rdp;
+        e.desktop.embed = Some(true);
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| {
+            ed.password
+                .update(cx, |t, cx| t.type_for_test("pw-for-tests", cx));
+            ed.save(false, cx);
+            assert_eq!(ed.error.as_deref(), Some("Type the user name first."));
+            ed.user.update(cx, |u, cx| u.set_text("ann", cx));
+            assert_eq!(ed.typed_problem(cx), None);
+        });
+    }
+
+    /// Ctrl+Enter in the password field says what is wrong, and that stays when Ctrl is let go.
+    #[gpui::test]
+    fn what_save_says_stays_until_something_is_typed(cx: &mut TestAppContext) {
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            let mut ed = SessionEditor::new(None, Vec::new(), Vec::new(), Vec::new(), window, cx);
+            ed.set_rdp_tab(false);
+            ed
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+        ed.update(cx, |ed, cx| {
+            ed.password.update(cx, |t, cx| t.type_for_test("pw", cx))
+        });
+        cx.run_until_parked();
+        ed.update(cx, |ed, cx| ed.save(false, cx));
+        let says = |cx: &mut gpui::VisualTestContext| {
+            ed.read_with(cx, |ed, _| ed.error.clone().unwrap_or_default())
+        };
+        let why = says(cx);
+        assert!(!why.is_empty(), "there is no host");
+        ed.update(cx, |ed, cx| ed.password.update(cx, |_, cx| cx.notify()));
+        cx.run_until_parked();
+        assert_eq!(says(cx), why);
+        ed.update(cx, |ed, cx| {
+            ed.password.update(cx, |t, cx| t.type_for_test("x", cx))
+        });
+        cx.run_until_parked();
+        assert_eq!(says(cx), "");
+        // Settings > RDP client: the system's one, which asks itself.
+        ed.update(cx, |ed, cx| ed.set_kind(Kind::Rdp, cx));
+        assert!(!ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
+        ed.update(cx, |ed, _| ed.embed = Some(true));
+        assert!(ed.read_with(cx, |ed, cx| ed.has_password_field(cx)));
     }
 }

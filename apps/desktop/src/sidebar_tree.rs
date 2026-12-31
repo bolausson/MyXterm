@@ -103,6 +103,12 @@ pub(super) enum ConfirmAction {
         folders: Vec<Vec<String>>,
         label: String,
     },
+    /// Save an edited session whose login is for another user: with the same password, or (second choice) without one.
+    SamePassword {
+        entry: Box<Entry>,
+        connect: bool,
+        login: String,
+    },
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
     /// Import, first card: read the settings file found on this computer, or choose a file.
@@ -134,6 +140,7 @@ impl ConfirmAction {
             | ConfirmAction::Import(_)
             | ConfirmAction::PickImport(..)
             | ConfirmAction::LeftDetail(_)
+            | ConfirmAction::SamePassword { .. }
             | ConfirmAction::MouseHabits => ButtonKind::Primary,
         }
     }
@@ -157,6 +164,7 @@ impl ConfirmAction {
             | ConfirmAction::DeleteRecording(_)
             | ConfirmAction::OpenAll(_)
             | ConfirmAction::OpenWithLogin(..)
+            | ConfirmAction::SamePassword { .. }
             | ConfirmAction::OpenSplit { .. } => tr!(button, ctx = "session tree", "Cancel"),
             ConfirmAction::LeftDetail(_) => tr!(button, ctx = "changed detail", "Discard"),
         }
@@ -1219,7 +1227,7 @@ impl Workspace {
     }
 
     /// The sheet's answer: Cancel does nothing, the confirm button runs its action, the second choice runs the
-    /// action's other way ("Open second connections", "Another encoding").
+    /// action's other way ("Open second connections", "Another encoding", "Use the same password").
     pub(super) fn close_confirm(
         &mut self,
         answer: Stop,
@@ -1232,6 +1240,14 @@ impl Workspace {
         window.focus(&self.tree.focus, cx);
         if let ConfirmAction::LeftDetail(left) = c.action {
             return self.left_answered(*left, answer == Stop::Confirm, window, cx);
+        }
+        if let ConfirmAction::SamePassword {
+            entry,
+            connect,
+            login,
+        } = c.action
+        {
+            return self.save_with_password(*entry, connect, login, answer, window, cx);
         }
         if answer == Stop::Alt {
             match c.action {
@@ -1249,6 +1265,7 @@ impl Workspace {
                 | ConfirmAction::Restore(_)
                 | ConfirmAction::ForgetRemoved
                 | ConfirmAction::DeleteRecording(_)
+                | ConfirmAction::SamePassword { .. }
                 | ConfirmAction::DeleteWorkspace(_)
                 | ConfirmAction::MouseHabits
                 | ConfirmAction::LeftDetail(_)
@@ -1278,7 +1295,7 @@ impl Workspace {
                 ConfirmAction::PickImport(source, Some(path)) => self.read_import(source, path, cx),
                 ConfirmAction::MouseHabits => self.use_mouse_habits(cx),
                 // Answered above.
-                ConfirmAction::LeftDetail(_) => {}
+                ConfirmAction::LeftDetail(_) | ConfirmAction::SamePassword { .. } => {}
             }
         }
         cx.notify();
@@ -1291,10 +1308,12 @@ impl Workspace {
     }
 
     /// Such a question comes up over what was clicked, a terminal for example: a key that is pressed before typing pauses is
-    /// for that, and answers nothing.
+    /// for that, and answers nothing. Nor does a second press of Save say that two users have the same password.
     fn typed_for_another(&mut self, cx: &App) -> bool {
         let now = cx.background_executor().now();
-        self.asks_about_left() && self.tree.confirm_came_up.takes_no_key(now)
+        let after_save = (self.tree.confirm.as_ref())
+            .is_some_and(|c| matches!(c.action, ConfirmAction::SamePassword { .. }));
+        (self.asks_about_left() || after_save) && self.tree.confirm_came_up.takes_no_key(now)
     }
 
     /// A button of the question was pressed, with the mouse or a key.

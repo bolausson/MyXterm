@@ -365,7 +365,9 @@ mod tests {
             // What `signs` gave; counts; a login just remembered; Telnet's own password; what the window shows.
             ("workspace.rs", "assign_credential", LOGIN, 1),
             ("workspace.rs", "credential_usage_of", LOGIN, 3),
-            ("workspace.rs", "edit", LOGIN, 2),
+            ("workspace.rs", "save_edited", LOGIN, 2),
+            ("workspace.rs", "without_login", LOGIN, 1),
+            ("workspace.rs", "store_typed", LOGIN, 2),
             ("workspace.rs", "new_rdp_view", LOGIN, 1),
             ("workspace.rs", "open_entry_ready", ASKS, 1),
             ("workspace.rs", "open_terminal_here", COMMAND, 2),
@@ -471,8 +473,8 @@ mod tests {
             // "Use for N sessions" of the sheet.
             ("folder_sheet.rs", "save", "Op::Agree"),
             // Save in the session editor, for what the form showed; and the card of a remote desktop.
-            ("workspace.rs", "edit", "folder_agree("),
             ("workspace.rs", "new_rdp_view", "folder_agree("),
+            ("workspace.rs", "save_edited", "folder_agree("),
         ];
         let mut found = Vec::new();
         for (file, text) in sources() {

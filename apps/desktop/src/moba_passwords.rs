@@ -519,6 +519,15 @@ impl Stored {
     }
 }
 
+/// A name for what is marked as imported at one time.
+pub(crate) fn batch_id(from: &str) -> Result<String, String> {
+    let secs = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH))
+        .map_or(0, |d| d.as_secs());
+    let mut unique = [0u8; 4];
+    getrandom::fill(&mut unique).map_err(|e| e.to_string())?;
+    Ok(format!("{from}-{secs}-{:08x}", u32::from_le_bytes(unique)))
+}
+
 /// Writes the passwords of `plan` (blocking: the vault thread). The rows and the keychain items are separate steps, so
 /// that a keychain dialog left open doesn't hold up every other credential write.
 fn store(plan: &Plan, prod: bool, key: &Opener) -> Result<Stored, String> {
@@ -531,15 +540,11 @@ fn store(plan: &Plan, prod: bool, key: &Opener) -> Result<Stored, String> {
             sessions.push((targets, i.user.clone()));
         }
     }
-    let secs = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH))
-        .map_or(0, |d| d.as_secs());
-    let mut unique = [0u8; 4];
-    getrandom::fill(&mut unique).map_err(|e| e.to_string())?;
     let from = match key {
         Opener::MobaXterm(_) => "moba",
         Opener::Xshell(_) => "xshell",
     };
-    let batch = format!("{from}-{secs}-{:08x}", u32::from_le_bytes(unique));
+    let batch = batch_id(from)?;
     let text = |e: myxterm_vault::Error| e.to_string();
     let open = crate::credentials_view::open_store;
     let (items, s) = {
