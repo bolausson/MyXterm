@@ -32691,6 +32691,11 @@ src = "Started on {host}: {thing}."
 tgt = "已在 {host} 上启动：{thing}。"
 draft = "machine"
 
+[msg.de9e82ab585d0ed5]
+src = "the saved login isn't for {host}. Edit the session to give it another one"
+tgt = "保存的登录信息不适用于 {host}。请编辑会话，为其指定另一个"
+draft = "machine"
+
 [msg.dea4b63cdc4165bc]
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""
 tgt = "在 Windows 上，文件功能会共用使用内置引擎的标签页的连接：请在此会话的“高级 SSH”设置中勾选“内置 SSH 引擎”。终端照常工作。"

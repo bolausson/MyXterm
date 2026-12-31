@@ -32653,6 +32653,11 @@ kind = "plain"
 src = "Started on {host}: {thing}."
 files = ["apps/desktop/src/stock_view.rs"]
 
+[msg.de9e82ab585d0ed5]
+kind = "plain"
+src = "the saved login isn't for {host}. Edit the session to give it another one"
+files = ["apps/desktop/src/password_change.rs"]
+
 [msg.dea4b63cdc4165bc]
 kind = "plain"
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""

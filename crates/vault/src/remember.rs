@@ -58,10 +58,12 @@ pub fn shared_text(sessions: usize) -> Option<String> {
 
 /// Replaces the secret of the keychain-stored login password `id` in place and returns its label. The id stays the
 /// same, so every session that uses it signs in with the new password; the rejected mark goes with the old secret.
-/// Refused (nothing written) for an unknown id, a key passphrase, and a secret that lives in a password manager.
+/// Refused (nothing written) for an unknown id, a key passphrase, a secret that lives in a password manager, and if the
+/// credential isn't for `host`, the server that took the new password.
 pub fn replace_password<S: SecretStore>(
     store: &mut CredentialStore<S>,
     id: &str,
+    host: &str,
     secret: &Secret,
 ) -> Result<String> {
     let row = store
@@ -79,6 +81,12 @@ pub fn replace_password<S: SecretStore>(
         )));
     }
     let label = row.label.clone();
+    if !store.allows_host(id, host)? {
+        return Err(Error::HostNotAllowed {
+            id: id.to_string(),
+            host: host.to_string(),
+        });
+    }
     // `rotate` also refuses a keychain record whose secret lives in a password manager.
     store.rotate(id, secret)?;
     Ok(label)
@@ -90,6 +98,7 @@ pub struct HeldUpdate {
     id: String,
     label: String,
     user: Option<String>,
+    host: String,
     secret: Secret,
 }
 
@@ -103,13 +112,20 @@ impl std::fmt::Debug for HeldUpdate {
 }
 
 impl HeldUpdate {
-    /// Holds `secret`, typed as the new password of credential `id` (shown as `label`) by `user`: a login of another
-    /// user is never replaced with it. `None`: the caller compared them.
-    pub fn new(id: &str, label: &str, user: Option<&str>, secret: Secret) -> HeldUpdate {
+    /// Holds `secret`, typed as the new password of credential `id` (shown as `label`) by `user` for `host`: a login of
+    /// another user (`None`: the caller compared them) or for other servers is never replaced with it.
+    pub fn new(
+        id: &str,
+        label: &str,
+        user: Option<&str>,
+        host: &str,
+        secret: Secret,
+    ) -> HeldUpdate {
         HeldUpdate {
             id: id.to_string(),
             label: label.to_string(),
             user: user.map(str::to_string),
+            host: host.to_string(),
             secret,
         }
     }
@@ -131,7 +147,7 @@ impl HeldUpdate {
         {
             return Err(Error::Invalid(format!("it is the password of user {of}")));
         }
-        let label = replace_password(store, &self.id, &self.secret)?;
+        let label = replace_password(store, &self.id, &self.host, &self.secret)?;
         Ok((self.id.clone(), label))
     }
 }
@@ -681,6 +697,7 @@ mod tests {
             &id,
             "ops@db1",
             Some("root"),
+            "db1",
             Secret::from_slice(b"new-pw-7"),
         );
         assert!(other.store(&mut s).is_err());
@@ -692,7 +709,15 @@ mod tests {
             s.release_to(&id, &root),
             Err(Error::OtherUser { of, .. }) if of == "ops"
         ));
-        let held = HeldUpdate::new(&id, "ops@db1", Some("ops"), Secret::from_slice(b"new-pw-7"));
+        // Nor is one that another server took: a copy of the session can lead elsewhere.
+        let elsewhere = Secret::from_slice(b"new-pw-8");
+        let elsewhere = HeldUpdate::new(&id, "ops@db1", Some("ops"), "db2", elsewhere);
+        assert!(matches!(
+            elsewhere.store(&mut s),
+            Err(Error::HostNotAllowed { .. })
+        ));
+        let new = Secret::from_slice(b"new-pw-7");
+        let held = HeldUpdate::new(&id, "ops@db1", Some("ops"), "db1", new);
         assert!(!format!("{held:?}").contains("new-pw"));
         let (same, label) = held.store(&mut s).expect("update");
         assert_eq!((same.as_str(), label.as_str()), (id.as_str(), "ops@db1"));
@@ -719,7 +744,7 @@ mod tests {
         let mut s = CredentialStore::load(&p, MemoryStore::new()).expect("load");
         // Unknown id: nothing is created.
         assert!(matches!(
-            HeldUpdate::new("c-missing", "x", None, Secret::from_slice(b"pw")).store(&mut s),
+            HeldUpdate::new("c-missing", "x", None, "h", Secret::from_slice(b"pw")).store(&mut s),
             Err(Error::NotFound(_))
         ));
         assert!(s.list().is_empty() && s.secrets().is_empty());
@@ -731,7 +756,7 @@ mod tests {
             )
             .expect("add");
         assert!(matches!(
-            replace_password(&mut s, &key, &Secret::from_slice(b"new")),
+            replace_password(&mut s, &key, "h", &Secret::from_slice(b"new")),
             Err(Error::Invalid(_))
         ));
         assert_eq!(s.secret(&key).expect("kept").expose(), b"kp");
@@ -742,7 +767,7 @@ mod tests {
                 &Secret::from_slice(b"old"),
             )
             .expect("add");
-        assert!(replace_password(&mut s, &pw, &Secret::from_slice(b"")).is_err());
+        assert!(replace_password(&mut s, &pw, "h", &Secret::from_slice(b"")).is_err());
         assert_eq!(
             s.release_for_host(&pw, "h").expect("kept").secret.expose(),
             b"old"

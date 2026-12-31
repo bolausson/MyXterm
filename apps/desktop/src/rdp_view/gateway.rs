@@ -284,8 +284,9 @@ impl Gateway {
     }
 
     fn refused(&self) -> Option<(String, String)> {
+        let host = self.cfg.as_ref().map_or("", |g| g.host.trim());
         self.login()
-            .filter(|c| crate::ssh_tab::is_rejected(&c.0))
+            .filter(|c| crate::ssh_tab::is_rejected_at(&c.0, host))
             .map(|(id, label, _)| (id.clone(), label.clone()))
     }
 
@@ -874,7 +875,7 @@ pub(super) fn save_gateway_password<S: myxterm_vault::SecretStore>(
         if let Some(of) = other_user(&of, &g.user, &p.username) {
             return Err(other_user_text(label, &of, &p.username));
         }
-        return save_held(store, "", "", p);
+        return save_held(store, "", g.host.trim(), p);
     }
     // l10n: not-ui the name of a credential, as "RDP <session>"
     let label = format!("RD Gateway {}", g.shown());

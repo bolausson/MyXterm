@@ -13111,14 +13111,11 @@ impl Workspace {
             cx.notify();
             return;
         };
-        let name = self
-            .entry_by_id(id)
-            .map(|e| e.name.clone())
-            .unwrap_or_default();
+        let session = self.entry_by_id(id).cloned().unwrap_or_default();
         let shared = self.credential_usage().get(&cred).copied().unwrap_or(0);
         let ret = window.focused(cx).filter(|h| *h != self.menu_focus);
         let sheet = cx.new(|cx| {
-            crate::password_change::PasswordSheet::new(cred, label, name, shared, window, cx)
+            crate::password_change::PasswordSheet::new(cred, label, session, shared, window, cx)
         });
         let sub = self.hub_subscribe(
             &sheet,
@@ -17645,6 +17642,111 @@ pub(crate) mod hosts_ui_tests {
         choose(&id, &ops, cx);
         assert_eq!(chosen(cx), None, "refused in this run: the card asks");
         crate::ssh_tab::clear_rejected(&ops);
+    }
+
+    #[test]
+    fn a_new_password_isnt_saved_for_another_server() {
+        in_profile_with(
+            "workspace::hosts_ui_tests::other_server_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// A copy of a session was sent to another server and still has the login of the first one. "Change saved
+    /// password\u{2026}" there must not replace the first server's password.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_new_password_isnt_saved_for_another_server"]
+    fn other_server_child(cx: &mut TestAppContext) {
+        use myxterm_vault::{Credential, Secret};
+        cx.executor().allow_parking();
+        let (ws, cx) = open(cx, 0);
+        cx.update(|window, _| window.activate_window());
+        let password = |login: &str, host: &str| {
+            let store = crate::credentials_view::open_store().expect("store");
+            let to = myxterm_vault::Destination {
+                host,
+                encrypted: true,
+                prod: false,
+                exact_scope: false,
+                confirmed: true,
+                user: None,
+            };
+            let held = store.release_to(login, &to).expect("the password");
+            String::from_utf8(held.secret.expose().to_vec()).expect("text")
+        };
+        let at = |host: &str| {
+            let mut e = myxterm_sessions::entry(host, host, Some("root"), None);
+            e.ssh.engine = Some(myxterm_sessions::Engine::Builtin);
+            e
+        };
+        // These have no host of their own.
+        let mut serial = at("");
+        serial.kind = Kind::Serial;
+        serial.serial.port = "/dev/ttyUSB7".into();
+        let mut s3 = at("");
+        s3.kind = Kind::S3;
+        s3.s3.region = "eu-central-1".into();
+        let amazon = "s3.eu-central-1.amazonaws.com";
+        for (mut e, login_for, saves) in [
+            (at("192.0.2.2"), "192.0.2.1", false),
+            (at("192.0.2.1"), "192.0.2.1", true),
+            (serial.clone(), "serial:ttyUSB7", true),
+            (serial, "serial:ttyUSB8", false),
+            (s3, amazon, true),
+        ] {
+            let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+            c.hosts = vec![login_for.into()];
+            let mut store = crate::credentials_view::open_store().expect("store");
+            let login = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+            e.name = format!("for {login_for}");
+            e.credential = Some(login.clone());
+            ws.update_in(cx, |ws, window, cx| {
+                let id = ws.store.as_mut().expect("store").add(e).expect("added");
+                ws.open_password_sheet(&id, window, cx);
+            });
+            cx.run_until_parked();
+            let sheet = ws.read_with(cx, |ws, _| ws.pw_sheet.clone().expect("open").0);
+            cx.simulate_input("pw-new");
+            cx.simulate_keystrokes("tab");
+            cx.simulate_input("pw-new");
+            cx.simulate_keystrokes("enter");
+            for _ in 0..500 {
+                cx.run_until_parked();
+                if !sheet.read_with(cx, |s, _| s.busy_for_test()) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let want = if saves { "pw-new" } else { "pw-one" };
+            assert_eq!(password(&login, login_for), want, "{login_for}");
+            let open = ws.read_with(cx, |ws, _| ws.pw_sheet.is_some());
+            assert_eq!(open, !saves, "{login_for}: it says why");
+            ws.update(cx, |ws, _| ws.pw_sheet = None);
+        }
+        // A folder's login is nobody's own: its password isn't changed from one of the sessions (SESS-002).
+        ws.update_in(cx, |ws, window, cx| {
+            use myxterm_sessions::{FolderSignIn, Op, SignInWith};
+            let mut c = Credential::new("ops", myxterm_vault::Kind::Password);
+            c.hosts = vec!["192.0.2.3".into()];
+            let mut store = crate::credentials_view::open_store().expect("store");
+            let login = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+            let mut e = at("192.0.2.3");
+            e.folder = vec!["Lab".into()];
+            let store = ws.store.as_mut().expect("store");
+            let id = store.add(e).expect("added");
+            let with = Some(SignInWith::Login(login));
+            let sign_in = Some(FolderSignIn {
+                with,
+                ..Default::default()
+            });
+            let path = vec!["Lab".into()];
+            store
+                .apply(Op::SetFolderSignIn { path, sign_in })
+                .expect("set");
+            assert!(ws.session_password(&id).is_none());
+            ws.open_password_sheet(&id, window, cx);
+            assert!(ws.pw_sheet.is_none());
+        });
     }
 
     #[test]

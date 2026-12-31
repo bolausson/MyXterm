@@ -33328,6 +33328,11 @@ src = "Started on {host}: {thing}."
 tgt = "Запущено на {host}: {thing}."
 draft = "machine"
 
+[msg.de9e82ab585d0ed5]
+src = "the saved login isn't for {host}. Edit the session to give it another one"
+tgt = "сохранённая учётная запись не для {host}. Измените сеанс, чтобы задать другую"
+draft = "machine"
+
 [msg.dea4b63cdc4165bc]
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""
 tgt = "В Windows «Файлы» используют подключение вкладок со встроенным движком: включите «Встроенный движок SSH» в расширенных настройках SSH этой сессии. Терминал работает как обычно."

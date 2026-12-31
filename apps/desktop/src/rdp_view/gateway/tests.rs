@@ -533,6 +533,38 @@ fn a_gateway_does_not_reject_the_computers_credential(cx: &mut TestAppContext) {
     view(&tab, cx, |v, _| assert!(!v.gateway.use_credential));
 }
 
+/// A copy of a session has the login of the first computer and gateway, which refused it: its card doesn't offer to replace
+/// that password with the copy's.
+#[gpui::test]
+fn a_refused_login_of_another_computer_is_not_updated(cx: &mut TestAppContext) {
+    let (tab, cx) = card(gateway("gw.lab.example", false), cx);
+    let logins = ["first-pc", "first-gw"].map(|id| {
+        let mut c = myxterm_vault::Credential::new(id, myxterm_vault::Kind::Password);
+        c.id = id.into();
+        crate::ssh_tab::mark_rejected(id);
+        c
+    });
+    let host = view(&tab, cx, |v, _| {
+        v.credential = Some(("first-pc".into(), "PC".into(), None));
+        v.gateway.credential = Some(("first-gw".into(), "Gateway".into(), None));
+        v.host.clone()
+    });
+    for (pc, gw, own) in [
+        (host.as_str(), "gw.lab.example", true),
+        ("first.lab.example", "first-gw.lab.example", false),
+    ] {
+        for (login, at) in logins.iter().zip([pc, gw]) {
+            let mut c = login.clone();
+            c.hosts = vec![at.into()];
+            crate::vault_io::remember_details(&c);
+        }
+        view(&tab, cx, |v, _| {
+            assert_eq!(v.refused_credential().is_some(), own, "{pc}");
+            assert_eq!(v.gateway.refused().is_some(), own, "{gw}");
+        });
+    }
+}
+
 /// An attempt that ends before the gateway asks leaves nothing in the hidden field.
 #[gpui::test]
 fn a_password_nobody_asked_for_is_wiped(cx: &mut TestAppContext) {

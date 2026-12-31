@@ -37,6 +37,12 @@ pub fn is_rejected(id: &str) -> bool {
         .contains(id)
 }
 
+/// A server refused login `id` in this run, and it is for `host`, as far as its record was read: only then does the card
+/// there offer to replace it. A copy of a session can lead elsewhere and still have the first one's login.
+pub fn is_rejected_at(id: &str, host: &str) -> bool {
+    is_rejected(id) && crate::vault_io::cached(id).is_none_or(|c| c.allows_host(host))
+}
+
 /// The user rotated or replaced the secret of `id`: it may be released again (also to keyboard-interactive).
 pub fn clear_rejected(id: &str) {
     rejected()
@@ -653,6 +659,38 @@ fn askpass_helper() -> Option<std::path::PathBuf> {
     let m = std::fs::metadata(path).ok()?;
     (m.is_file() && m.dev() == *dev && m.ino() == *ino && m.mode() & 0o111 != 0)
         .then(|| path.clone())
+}
+
+/// The `ssh` that signs in for session `e`, to ask it for the user and server it will use. None if the session uses the
+/// built-in engine or its options can't be shared.
+#[cfg(unix)]
+pub fn probe_for(e: &Entry) -> Option<myxterm_sshterm::system::OpenSsh> {
+    let system = e.kind == Kind::Ssh && e.ssh.engine() == myxterm_sessions::Engine::System;
+    let target = crate::workspace::target_from_entry(e)
+        .ok()
+        .filter(|_| system)?;
+    let remote = target.files_remote()?;
+    Some(myxterm_sshterm::system::OpenSsh {
+        program: crate::platform::ssh_program(),
+        options: remote.options,
+        destination: remote.destination,
+    })
+}
+
+/// The user and the server that system OpenSSH will name for session `e`, which knows ~/.ssh/config. None for every other
+/// session, and if ssh doesn't answer. Blocking.
+pub fn named_by_ssh(e: &Entry) -> Option<(String, String)> {
+    #[cfg(unix)]
+    {
+        use myxterm_sshterm::system::Probe;
+        let r = probe_for(e)?.resolve().ok()?;
+        Some((r.user, r.host))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = e;
+        None
+    }
 }
 
 /// Prepares "saved password" and "Remember this password" for a system-OpenSSH pane: adds the askpass variables to
