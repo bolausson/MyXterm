@@ -14078,6 +14078,11 @@ src = "Save tabs as template"
 tgt = "将标签页保存为模板"
 draft = "machine"
 
+[msg.5f030845db528f5c]
+src = "Only names were searched. If none fits, the servers are searched, too."
+tgt = "仅搜索了名称。如果没有匹配的名称，也会搜索服务器。"
+draft = "machine"
+
 [msg.5f1e80cad88049cf]
 src = "The SSH keys were left out: the sessions can't be saved."
 tgt = "已略过 SSH 密钥：无法保存会话。"
@@ -17090,6 +17095,11 @@ draft = "machine"
 [msg.73eb448b66fa07ff]
 src = "ZMODEM: the remote program is waiting for files"
 tgt = "ZMODEM：远程程序正在等待文件"
+draft = "machine"
+
+[msg.73eb777723830321]
+src = "Not every login can be found by its server: {why}"
+tgt = "并非所有凭据都能按服务器查找：{why}"
 draft = "machine"
 
 [msg.740a1e8dd64020f9]
@@ -22514,6 +22524,11 @@ draft = "machine"
 src_one = "Quit with {n} edited file not uploaded?"
 src_other = "Quit with {n} edited files not uploaded?"
 tgt_other = "仍有 {n} 个已编辑的文件未上传，确定退出？"
+draft = "machine"
+
+[msg.98e058854d6806c5]
+src = "Looking for a login for this server…"
+tgt = "正在查找适用于此服务器的凭据…"
 draft = "machine"
 
 [msg.98f039df2336d147]

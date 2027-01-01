@@ -14360,6 +14360,11 @@ src = "Save tabs as template"
 tgt = "Salvar abas como modelo"
 draft = "machine"
 
+[msg.5f030845db528f5c]
+src = "Only names were searched. If none fits, the servers are searched, too."
+tgt = "Só os nomes foram pesquisados. Se nenhum servir, os servidores também são pesquisados."
+draft = "machine"
+
 [msg.5f1e80cad88049cf]
 src = "The SSH keys were left out: the sessions can't be saved."
 tgt = "As chaves SSH ficaram de fora: não é possível salvar as sessões."
@@ -17442,6 +17447,11 @@ draft = "machine"
 [msg.73eb448b66fa07ff]
 src = "ZMODEM: the remote program is waiting for files"
 tgt = "ZMODEM: o programa remoto está aguardando arquivos"
+draft = "machine"
+
+[msg.73eb777723830321]
+src = "Not every login can be found by its server: {why}"
+tgt = "Nem toda credencial pode ser encontrada pelo servidor: {why}"
 draft = "machine"
 
 [msg.740a1e8dd64020f9]
@@ -22956,6 +22966,11 @@ src_other = "Quit with {n} edited files not uploaded?"
 tgt_one = "Sair com {n} arquivo editado não enviado?"
 tgt_many = "Sair com {n} arquivos editados não enviados?"
 tgt_other = "Sair com {n} arquivos editados não enviados?"
+draft = "machine"
+
+[msg.98e058854d6806c5]
+src = "Looking for a login for this server…"
+tgt = "Procurando credenciais para este servidor…"
 draft = "machine"
 
 [msg.98f039df2336d147]

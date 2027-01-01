@@ -597,9 +597,8 @@ impl Record {
     }
 
     fn decode(id: &str, blob: &Secret) -> Result<Record> {
-        let bad = |what: &str| {
-            Error::Backend(format!("keychain record for `{id}` is malformed ({what})"))
-        };
+        let bad =
+            |what: &str| Error::Backend(format!("{}`{id}` is malformed ({what})", crate::RECORD));
         let mut r = Reader(blob.expose());
         let (v2, v3) = match r.take(4).ok_or_else(|| bad("short"))? {
             m if m == RECORD_MAGIC => (false, false),
@@ -3249,6 +3248,10 @@ mod tests {
             }),
             Err(Error::Backend(_))
         ));
+        // The store has answered: nothing against the others in it.
+        assert!(s.details(&id).is_err_and(|e| e.of_one_record()));
+        assert!(!Error::Backend("access denied".into()).of_one_record());
+        assert!(!Error::Unavailable("no bus".into()).of_one_record());
         let tag_at = good.expose().len() - 4 - 2 - "op://Network/core-sw/password".len() - 1;
         assert!(matches!(tamper(&|b| b[tag_at] = 9), Err(Error::Backend(_))));
         assert!(matches!(

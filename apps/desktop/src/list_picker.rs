@@ -94,6 +94,8 @@ pub struct ListPicker {
     removes: Option<Removes>,
     /// The question before a row goes, which is drawn in place of the list.
     asked: Option<Asked>,
+    /// See [`Self::set_search_notes`].
+    looking: Option<SharedString>,
     scroll: UniformListScrollHandle,
     width: f32,
     focus: FocusHandle,
@@ -111,24 +113,21 @@ impl Focusable for ListPicker {
     }
 }
 
-/// Indexes of the items whose label, detail or search words hold every word of `query` (case ignored).
+/// Indexes of the items whose label, detail or search words hold every word of `query` (case ignored); those whose label
+/// alone does come first.
 pub fn filter(items: &[PickItem], query: &str) -> Vec<usize> {
     let q = query.trim().to_lowercase();
-    items
-        .iter()
-        .enumerate()
+    let has = |text: String| q.split_whitespace().all(|w| text.contains(w));
+    let mut found: Vec<usize> = (items.iter().enumerate())
         .filter(|(_, it)| {
-            let hay = format!(
-                "{} {} {}",
-                it.label,
-                it.detail.as_deref().unwrap_or_default(),
-                it.words.as_deref().unwrap_or_default()
-            )
-            .to_lowercase();
-            q.split_whitespace().all(|w| hay.contains(w))
+            let detail = it.detail.as_deref().unwrap_or_default();
+            let words = it.words.as_deref().unwrap_or_default();
+            has(format!("{} {detail} {words}", it.label).to_lowercase())
         })
         .map(|(i, _)| i)
-        .collect()
+        .collect();
+    found.sort_by_key(|&i| !has(items[i].label.to_lowercase()));
+    found
 }
 
 /// The highlight after a key: `None` for keys the list doesn't take. `len` rows, `at` the current one.
@@ -184,6 +183,7 @@ impl ListPicker {
             footer: None,
             removes: None,
             asked: None,
+            looking: None,
             scroll: UniformListScrollHandle::new(),
             width: WIDTH,
             focus: cx.focus_handle(),
@@ -247,6 +247,33 @@ impl ListPicker {
     pub fn set_only_note(&mut self, note: Option<SharedString>, cx: &mut Context<Self>) {
         self.only_note = note;
         cx.notify();
+    }
+
+    pub fn searches(&self, cx: &App) -> bool {
+        !self.query(cx).trim().is_empty()
+    }
+
+    /// Something is typed, and no row has it. The row `but` doesn't count.
+    pub fn finds_nothing(&self, but: &str, cx: &App) -> bool {
+        (self.shown.iter()).all(|i| self.items[*i].id == but) && self.searches(cx)
+    }
+
+    /// `looking`: more rows may come, said instead of "Nothing matches". `below`: a line under the list.
+    pub fn set_search_notes(
+        &mut self,
+        looking: Option<SharedString>,
+        below: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.looking != looking || self.footer != below {
+            (self.looking, self.footer) = (looking, below);
+            cx.notify();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn search_notes(&self) -> [Option<String>; 2] {
+        [&self.looking, &self.footer].map(|t| t.as_ref().map(|t| t.to_string()))
     }
 
     pub fn set_footer(&mut self, footer: Option<SharedString>) {
@@ -605,10 +632,13 @@ impl Render for ListPicker {
             .as_ref()
             .map(|a| self.question(a, list_h, cx).into_any_element());
         let empty = if n == 0 {
-            Some(tr!(
-                "Nothing matches \u{201c}{query}\u{201d}.",
-                query = query.trim()
-            ))
+            Some(self.looking.clone().unwrap_or_else(|| {
+                tr!(
+                    "Nothing matches \u{201c}{query}\u{201d}.",
+                    query = query.trim()
+                )
+                .into()
+            }))
         } else {
             None
         };

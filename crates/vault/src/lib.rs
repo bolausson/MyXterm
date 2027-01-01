@@ -224,6 +224,20 @@ pub enum Error {
     },
 }
 
+/// How [`Error::Backend`] begins when the store has answered and one record is damaged.
+pub(crate) const RECORD: &str = "keychain record for ";
+
+impl Error {
+    /// Something is wrong with this one credential; the store itself answers.
+    pub fn of_one_record(&self) -> bool {
+        match self {
+            Error::NotFound(_) | Error::MissingSecret(_) | Error::Inconsistent(_) => true,
+            Error::Backend(m) => m.starts_with(RECORD),
+            _ => false,
+        }
+    }
+}
+
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
