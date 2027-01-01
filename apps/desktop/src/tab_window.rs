@@ -3368,6 +3368,46 @@ pub(super) mod ui_tests {
         }
     }
 
+    // With Command macOS reports neither a repeat nor a release.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_held_close_shortcut_closes_one_tab() {
+        in_profile("workspace::tab_window::ui_tests::held_close_child");
+    }
+
+    /// Tabs whose session has ended close without a question: held a moment too long, the shortcut took one after another.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_held_close_shortcut_closes_one_tab"]
+    fn held_close_child(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(|cx| {
+            crate::bindings(cx);
+            crate::held_key::watch_keys(cx);
+        });
+        let (ws, cx) = open(cx, 0);
+        cx.update(|window, _| window.activate_window());
+        let tabs: Vec<_> = (0..4).map(|_| scripted_tab(&ws, cx)).collect();
+        for t in &tabs {
+            t.view.update(cx, |v, cx| {
+                v.end_for_test(myxterm_terminal::end::EndKind::Exited, "", cx)
+            });
+        }
+        cx.run_until_parked();
+        let left =
+            |cx: &mut VisualTestContext| tabs.iter().filter(|t| is_open(&ws, &t.view, cx)).count();
+        let close = "ctrl-shift-w";
+        crate::held_key::hold(close, true, cx);
+        assert_eq!(left(cx), 3);
+        // Nobody is faster (X11 can send a release right before a repeat).
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        crate::held_key::hold(close, false, cx);
+        assert_eq!(left(cx), 2, "a new press, on X11");
+        // Two quick presses are two.
+        crate::held_key::hold(close, true, cx);
+        crate::held_key::hold(close, true, cx);
+        assert_eq!(left(cx), 0);
+    }
+
     /// SESS-138, discussion #464: a tab whose session the user leaves.
     mod leaving {
         use super::*;

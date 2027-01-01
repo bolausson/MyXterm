@@ -1433,6 +1433,8 @@ pub struct SessionEditor {
     error: Option<String>,
     /// Risky PROD changes awaiting a second, explicit Save (DES-005 M9 / UI_SPEC §5).
     confirm: Option<Vec<String>>,
+    /// They were just put on screen: the second press of two quick ones doesn't confirm them.
+    confirm_came_up: crate::held_key::CameUp,
     /// Logging page (TERM-014): `None` = the app setting.
     log_mode: LogMode,
     /// REC-001: "Record every connection".
@@ -2336,6 +2338,7 @@ impl SessionEditor {
             shell_path,
             error: None,
             confirm: None,
+            confirm_came_up: Default::default(),
             log_mode: base_log.mode,
             record: base_log.record,
             log_folder,
@@ -3466,6 +3469,15 @@ impl SessionEditor {
         (code && code_shown).then(|| self.code_unsaved(cx))
     }
 
+    /// Save, by a key or a button. Pressed twice in a row it was one Save, not the answer to what the first press put on
+    /// screen.
+    fn press_save(&mut self, connect: bool, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        if self.confirm.is_none() || !self.confirm_came_up.takes_no_key(now) {
+            self.save(connect, cx)
+        }
+    }
+
     fn save(&mut self, connect: bool, cx: &mut Context<Self>) {
         if self.split_host(cx) {
             // Once the fields have told of their change: that takes away an error or a question that is shown.
@@ -3486,6 +3498,8 @@ impl SessionEditor {
                     // (UI_SPEC §5). The buttons then read "Confirm …" so the second step is visible (S13.02).
                     self.error = None;
                     self.confirm = Some(risky);
+                    let now = cx.background_executor().now();
+                    self.confirm_came_up.shown(true, now);
                     cx.notify();
                     return;
                 }
@@ -3515,7 +3529,7 @@ impl SessionEditor {
                 self.save_password(window, cx)
             }
             "escape" => cx.emit(EditorEvent::Cancel),
-            "enter" if k.modifiers.secondary(cx) => self.save(k.modifiers.shift, cx),
+            "enter" if k.modifiers.secondary(cx) => self.press_save(k.modifiers.shift, cx),
             "tab" => self.move_focus(!k.modifiers.shift, window, cx),
             _ => return,
         }
@@ -8527,7 +8541,9 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(false, cx)),
+                                            cx.listener(|this, _, _, cx| {
+                                                this.press_save(false, cx)
+                                            }),
                                         ),
                                     )
                                     .child(
@@ -8543,7 +8559,7 @@ impl Render for SessionEditor {
                                         )
                                         .flex_none()
                                         .on_click(
-                                            cx.listener(|this, _, _, cx| this.save(true, cx)),
+                                            cx.listener(|this, _, _, cx| this.press_save(true, cx)),
                                         ),
                                     ),
                             ),
@@ -11138,6 +11154,77 @@ mod env_custom_ui_tests {
         ed.read_with(cx, |e, _| {
             assert!(e.pw_change.is_some() && e.pw_busy.is_none() && e.pw_notice.is_some())
         });
+    }
+
+    /// Save in a PROD session first says what changes, and a second Save confirms it. Ctrl+Enter pressed twice, because the
+    /// first seemed to do nothing, or a double click, confirmed what nobody had read.
+    #[gpui::test]
+    fn two_quick_saves_never_confirm_a_prod_change(cx: &mut TestAppContext) {
+        let mut e = myxterm_sessions::entry("db", "192.0.2.10", Some("ops"), None);
+        e.environment = Some("prod".into());
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        let saved = std::rc::Rc::new(std::cell::Cell::new(0));
+        let seen = saved.clone();
+        cx.update(|window, cx| {
+            window.activate_window();
+            cx.subscribe(&ed, move |_, ev: &EditorEvent, _| {
+                seen.set(seen.get() + usize::from(matches!(ev, EditorEvent::Save { .. })));
+            })
+            .detach();
+        });
+        cx.simulate_resize(gpui::size(px(1000.0), px(800.0)));
+        let host = |to: &str, cx: &mut VisualTestContext| {
+            let field = ed.read_with(cx, |e, _| e.host.clone());
+            cx.update(|_, cx| field.update(cx, |f, cx| f.set_text(to, cx)));
+            cx.run_until_parked();
+        };
+        let asks = |cx: &mut VisualTestContext| ed.read_with(cx, |e, _| e.confirm.is_some());
+        let save = crate::platform::key("cmd-enter", "ctrl-enter");
+        host("192.0.2.66", cx);
+        cx.simulate_keystrokes(&format!("{save} {save}"));
+        cx.run_until_parked();
+        assert_eq!((saved.get(), asks(cx)), (0, true));
+        // Once it can have been read, it counts.
+        cx.executor()
+            .advance_clock(crate::auth_card::TYPE_AHEAD_GRACE * 2);
+        cx.simulate_keystrokes(save);
+        cx.run_until_parked();
+        assert_eq!(saved.get(), 1);
+        // The same with the mouse: a double click, also a slow one that counts as two.
+        ed.update(cx, |e, _| e.confirm = None);
+        host("192.0.2.67", cx);
+        let at = ed.read_with(cx, |e, _| {
+            e.stop_bounds.borrow()[&Stop::from(Button::Save)].center()
+        });
+        let click = |n: usize, cx: &mut VisualTestContext| {
+            cx.simulate_event(gpui::MouseDownEvent {
+                position: at,
+                button: gpui::MouseButton::Left,
+                modifiers: Default::default(),
+                click_count: n,
+                first_mouse: false,
+            });
+            cx.simulate_event(gpui::MouseUpEvent {
+                position: at,
+                button: gpui::MouseButton::Left,
+                modifiers: Default::default(),
+                click_count: n,
+            });
+            cx.run_until_parked();
+        };
+        click(1, cx);
+        click(2, cx);
+        assert_eq!((saved.get(), asks(cx)), (1, true));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        click(1, cx);
+        assert_eq!((saved.get(), asks(cx)), (1, true));
+        cx.executor()
+            .advance_clock(crate::auth_card::TYPE_AHEAD_GRACE * 2);
+        click(1, cx);
+        assert_eq!(saved.get(), 2);
     }
 
     /// Typed under "Change password…", but not stored by its own button: Save would close the form, and the old password
