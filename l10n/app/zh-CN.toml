@@ -3098,6 +3098,11 @@ src = "This client has requests waiting or running. Remove it and end them?"
 tgt = "此客户端有等待中或正在运行的请求。要移除它并结束这些请求吗？"
 draft = "machine"
 
+[msg.15cdc593d2d8e112]
+src = "Passwords not imported, the session has no user name: {names}."
+tgt = "未导入密码，该会话没有用户名：{names}。"
+draft = "machine"
+
 [msg.15e68f9a960dd563]
 src = "Proxy"
 tgt = "代理"
@@ -4814,6 +4819,11 @@ draft = "machine"
 [msg.213d050543f79691]
 src = "Devices may also send files here"
 tgt = "设备也可以向此处发送文件"
+draft = "machine"
+
+[msg.213ed88183fab61d]
+src = "Passwords that Xshell saved without a master password can't be read here."
+tgt = "Xshell 在没有主密码时保存的密码无法在此读取。"
 draft = "machine"
 
 [msg.21434d09acfe0269]
@@ -11182,11 +11192,6 @@ src = "PROD sessions that are left as they are: {n}."
 tgt = "保持原样的 PROD 会话：{n}。"
 draft = "machine"
 
-[msg.4be3b0a0c9b2620e]
-src = "Saved passwords: from MobaXterm only, with its master password."
-tgt = "已保存的密码：仅限 MobaXterm，需要其主密码。"
-draft = "machine"
-
 [msg.4be713cc48d26ae3]
 src = "In it: {contents}. These replace what you have now; anything else stays."
 tgt = "其中包含：{contents}。这些将替换您现有的内容；其他内容保持不变。"
@@ -11970,6 +11975,11 @@ draft = "machine"
 [msg.50e85b2fa068ac87]
 src = "It would become a lab session, where fewer questions are asked."
 tgt = "它将变为实验室会话，询问会更少。"
+draft = "machine"
+
+[msg.50f8f49217fd768f]
+src = "Passwords not imported, the file has two or something else in their place: {names}."
+tgt = "未导入密码，文件中有两个密码，或该处是其他内容：{names}。"
 draft = "machine"
 
 [msg.5105329881c74f14]
@@ -13435,6 +13445,11 @@ draft = "machine"
 [msg.5a4de02454930b4c]
 src = "This folder isn't remembered: your Mac runs programs from it or takes commands from it. macOS leaves it open to MyXterm until you quit. For an SSH key, choose the key file itself."
 tgt = "未记住此文件夹：您的 Mac 会从中运行程序或读取命令。在您退出 MyXterm 之前，macOS 会一直对它开放此文件夹。如需 SSH 密钥，请直接选择密钥文件。"
+draft = "machine"
+
+[msg.5a5021fcd2d7712b]
+src = "Passwords from Xshell"
+tgt = "来自 Xshell 的密码"
 draft = "machine"
 
 [msg.5a5a7aa364e150e2]
@@ -15263,6 +15278,11 @@ src_other = "Saved {n} files to {dir}."
 tgt_other = "已将 {n} 个文件保存到 {dir}。"
 draft = "machine"
 
+[msg.67659b9d8e087149]
+src = "Left out, this master password doesn't open them: {names}"
+tgt = "已略过，此主密码无法打开它们：{names}"
+draft = "machine"
+
 [msg.676d0283b60aee2d]
 src = "PROD: allow network listeners for this app run first"
 tgt = "PROD：请先允许本次运行的网络监听"
@@ -15635,6 +15655,11 @@ src = "Saved by a newer MyXterm: read-only here"
 tgt = "由较新版本的 MyXterm 保存：此处只读"
 draft = "machine"
 
+[msg.69eb6d437a8fb1df]
+src = "Passwords not imported, the session goes through a proxy or jump host in Xshell, and without it the same address can be another computer: {names}."
+tgt = "未导入密码，该会话在 Xshell 中经过代理或跳板机，没有它，同一地址可能是另一台计算机：{names}。"
+draft = "machine"
+
 [msg.6a20f7d351c99640]
 ctx = "palette search words"
 src = "template workspace new"
@@ -15883,6 +15908,11 @@ draft = "machine"
 [msg.6c271e2ad0c4a1a6]
 src = "Moved {what} to {place}."
 tgt = "已将 {what} 移动到 {place}。"
+draft = "machine"
+
+[msg.6c2d78768f06ff3e]
+src = "Skipped passwords can come later: import the same file or folder again."
+tgt = "跳过的密码以后仍可导入：再次导入同一文件或文件夹即可。"
 draft = "machine"
 
 [msg.6c2e49bcf6023995]
@@ -16396,6 +16426,11 @@ draft = "machine"
 [msg.6f91c2853c636d2b]
 src = "app log folder   (or a folder inside it, e.g. DC-East/Core)"
 tgt = "应用日志文件夹（或其中的子文件夹，如 DC-East/Core）"
+draft = "machine"
+
+[msg.6fb40a2af9dac515]
+src = "Sessions saved earlier that also get a password: {n}."
+tgt = "之前已保存、同样会获得密码的会话：{n}。"
 draft = "machine"
 
 [msg.6fc0643df9d941da]
@@ -18836,6 +18871,11 @@ src = "This is a production host: MyXterm asks before every connection."
 tgt = "这是一台生产主机：MyXterm 在每次连接前都会询问。"
 draft = "machine"
 
+[msg.7f154de551843b2d]
+src = "Some of these sessions use passwords that Xshell saved. Type Xshell's master password to copy them to the {store}, or skip this."
+tgt = "其中一些会话使用 Xshell 保存的密码。输入 Xshell 主密码即可复制这些密码（保存到：{store}），也可以跳过。"
+draft = "machine"
+
 [msg.7f1c952164335bf5]
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
 tgt = "请先连接一次 {host}。验证码会绑定到主机密钥，而这台计算机还不知道该密钥。"
@@ -19381,6 +19421,11 @@ src = "Mark"
 tgt = "标记"
 draft = "machine"
 
+[msg.82febe1686593ce8]
+src = "The saved passwords from Xshell weren't imported: no session takes one now, or another card is open."
+tgt = "未导入 Xshell 保存的密码：现在没有会话使用它们，或另一张卡片已打开。"
+draft = "machine"
+
 [msg.8309f534c8b2343e]
 src = "There are more files in the folder than MyXterm looks at. Some sessions may be missing."
 tgt = "文件夹中的文件数超出 MyXterm 查看的上限。可能缺少某些会话。"
@@ -19659,6 +19704,16 @@ draft = "machine"
 [msg.84dd3a5e375e9c09]
 src = "The key in the settings file can’t be read. Choose one."
 tgt = "无法读取设置文件中的按键。请选择一个。"
+draft = "machine"
+
+[msg.84ef500db36ede1a]
+src = "Passwords not imported, sign-in with a password is off in the session: {names}."
+tgt = "未导入密码，该会话已关闭密码登录：{names}。"
+draft = "machine"
+
+[msg.84f2f808af4febf5]
+src = "Passwords not imported, Telnet has no sign-in for them: {names}."
+tgt = "未导入密码，Telnet 没有对应的登录方式：{names}。"
 draft = "machine"
 
 [msg.84f4b2588441a01f]
@@ -20987,6 +21042,11 @@ src = "Favorites"
 tgt = "收藏"
 draft = "machine"
 
+[msg.8f52aee1ede5c770]
+src = "Saved passwords: from MobaXterm and Xshell, with the master password."
+tgt = "已保存的密码：来自 MobaXterm 和 Xshell，需要主密码。"
+draft = "machine"
+
 [msg.8f7bc094cdb790c5]
 ctx = "update frequency"
 src = "Weekly"
@@ -21203,6 +21263,11 @@ draft = "machine"
 [msg.90ed0f4e69a00d5b]
 src = "Dismiss"
 tgt = "关闭"
+draft = "machine"
+
+[msg.90f091d9f0d80c85]
+src = "Sessions that have a password from Xshell now: {n}."
+tgt = "现在使用 Xshell 密码的会话：{n}。"
 draft = "machine"
 
 [msg.90fe168604a38dc8]
@@ -23588,6 +23653,11 @@ draft = "machine"
 [msg.a01ee46561b59f06]
 src = "Written by a newer MyXterm. Update this one."
 tgt = "由更新版本的 MyXterm 写入。请更新此版本。"
+draft = "machine"
+
+[msg.a0378164b0375c52]
+src = "Xshell's session files keep their copies, and those are weakly protected: delete the files when you don't need them any more."
+tgt = "Xshell 的会话文件仍保留这些密码的副本，而且保护较弱：不再需要时请删除这些文件。"
 draft = "machine"
 
 [msg.a03961c0976dfec0]
@@ -27198,6 +27268,11 @@ src = "The folder can't be listed, so nothing was saved: {why}"
 tgt = "无法列出该文件夹，因此未保存任何内容：{why}"
 draft = "machine"
 
+[msg.b7e9fe9b80a22d56]
+src = "This master password opens none of them. Passwords that Xshell saved without a master password can't be read here."
+tgt = "此主密码无法解开其中任何一个密码。Xshell 在未设主密码时保存的密码无法在此读取。"
+draft = "machine"
+
 [msg.b80ca2608f8354bf]
 ctx = "palette search words"
 src = "password login secret vault"
@@ -28227,6 +28302,11 @@ draft = "machine"
 ctx = "tab title setting"
 src = "Program's title"
 tgt = "程序的标题"
+draft = "machine"
+
+[msg.bf3cd55693653e2e]
+src = "Passwords not imported, the session signs in by an authentication profile of Xshell: {names}."
+tgt = "未导入密码，该会话使用 Xshell 的身份验证配置文件登录：{names}。"
 draft = "machine"
 
 [msg.bf5215ce871240ca]
@@ -36917,6 +36997,11 @@ src = "Add a client first: there is no one to grant to."
 tgt = "请先添加客户端：目前没有可授权的对象。"
 draft = "machine"
 
+[msg.f7284720198b427e]
+src = "Xshell's master password"
+tgt = "Xshell 主密码"
+draft = "machine"
+
 [msg.f730b084bc3153ff]
 ctx = "card button"
 src = "Cancel"
@@ -37119,6 +37204,11 @@ draft = "machine"
 [msg.f84db318fcf639c3]
 src = "SHA-1 is broken for signatures; use only for equipment that offers nothing newer"
 tgt = "SHA-1 作为签名已不安全；仅用于没有更新算法可用的设备"
+draft = "machine"
+
+[msg.f85bb5e7e3648a20]
+src = "Left out, the password has a character that MyXterm can't use, such as a tab: {names}"
+tgt = "已略过，密码中有 MyXterm 无法使用的字符，例如制表符：{names}"
 draft = "machine"
 
 [msg.f86428a0f4542932]

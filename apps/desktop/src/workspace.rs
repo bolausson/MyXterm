@@ -14321,7 +14321,7 @@ impl Workspace {
                             .text_size(px(size::CAPTION))
                             .text_color(c(color::TEXT_TERTIARY))
                             .child(tr!(
-                                "Saved passwords: from MobaXterm only, with its master password."
+                                "Saved passwords: from MobaXterm and Xshell, with the master password."
                             )),
                     )
                     .child(

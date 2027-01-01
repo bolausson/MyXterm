@@ -18,6 +18,7 @@ use super::notices::{Closed, sheet_frame};
 use super::*;
 use crate::secure_input::{Again, SecureInput, problem_text};
 use crate::select_text::{list_text, page_text};
+use crate::type_ahead::Pause;
 use gpui::{ScrollHandle, Task};
 use myxterm_ssh::keys::{MIN_PASSPHRASE_CHARS, NotRemoved, display_safe};
 use myxterm_ssh::nsssh::{self, Found, NotFound, Problem, Protect, Stop};
@@ -364,9 +365,7 @@ struct KeySheet {
     asks: bool,
     /// When what is on the card now appeared: an Enter meant for what was there before doesn't answer it.
     since: std::time::Instant,
-    opened: std::time::Instant,
-    /// The last key that reached the card and no field or button of it: typed for a terminal, perhaps.
-    last_key: Option<std::time::Instant>,
+    pause: Pause,
     focus: FocusHandle,
     /// The buttons: folder, skip, use.
     buttons: [FocusHandle; 3],
@@ -419,8 +418,7 @@ impl KeySheet {
             ],
             asks: false,
             since: cx.background_executor().now(),
-            opened: cx.background_executor().now(),
-            last_key: None,
+            pause: Pause::new(cx.background_executor().now()),
             focus: cx.focus_handle(),
             buttons: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             scroll: ScrollHandle::new(),
@@ -432,25 +430,13 @@ impl KeySheet {
         }
         let from = offer.from.clone();
         sheet.look(move || nsssh::find_dir(&from), window, cx);
-        // The card can come up in the middle of a word for a terminal: the field gets the keyboard after a pause.
-        cx.spawn_in(window, async move |sheet, cx| {
-            loop {
-                (cx.background_executor()
-                    .timer(crate::auth_card::TYPE_AHEAD_GRACE))
-                .await;
-                let waits = sheet.update_in(cx, |s, window, cx| {
-                    let waits = s.busy.is_some() || !s.quiet(cx);
-                    if !waits && s.focus.is_focused(window) {
-                        s.take_keyboard(window, cx);
-                    }
-                    waits
-                });
-                if !waits.unwrap_or(false) {
-                    break;
-                }
+        crate::type_ahead::after_pause(window, cx, |s, window, cx| {
+            let quiet = s.busy.is_none() && s.quiet(cx);
+            if quiet && s.focus.is_focused(window) {
+                s.take_keyboard(window, cx);
             }
-        })
-        .detach();
+            quiet
+        });
         sheet
     }
 
@@ -584,11 +570,8 @@ impl KeySheet {
         now.duration_since(self.since) < crate::auth_card::TYPE_AHEAD_GRACE
     }
 
-    /// Whether nobody has typed at the card for a moment, nor could have when it came up ([`crate::auth_card`]).
     fn quiet(&self, cx: &App) -> bool {
-        let now = cx.background_executor().now();
-        now.duration_since(self.last_key.unwrap_or(self.opened))
-            >= crate::auth_card::TYPE_AHEAD_GRACE
+        self.pause.quiet(cx.background_executor().now())
     }
 
     fn count(&self, f: impl Fn(&Row) -> bool) -> usize {
@@ -1009,11 +992,7 @@ impl Render for KeySheet {
             let k = &ev.keystroke;
             if s.focus.is_focused(window) {
                 let now = cx.background_executor().now();
-                let settled = now.duration_since(s.opened) >= crate::auth_card::TYPE_AHEAD_GRACE;
-                let harmless = matches!(k.key.as_str(), "escape" | "pageup" | "pagedown");
-                let passes = s.quiet(cx) || settled && harmless;
-                s.last_key = Some(now);
-                if !passes {
+                if !s.pause.key(now, &k.key) {
                     return cx.stop_propagation();
                 }
             }
@@ -1106,32 +1085,37 @@ impl Render for KeySheet {
 }
 
 impl Workspace {
-    /// Opens the sheet when a saved session can take one of the keys. Otherwise says why there is none.
+    /// Opens the sheet when a saved session can take one of the keys, and offers `passwords` when it is closed. Otherwise
+    /// says why there is none, if there is a reason to name.
     pub(super) fn offer_xshell_keys(
         &mut self,
         offer: Option<Offer>,
+        passwords: Option<std::sync::Arc<crate::moba_passwords::Offer>>,
         cx: &mut Context<Self>,
-    ) -> Option<String> {
-        let (offer, dest) = (offer?, myxterm_ssh::default_ssh_dir()?);
-        let store = self.store.as_ref()?;
+    ) -> Result<(), Option<String>> {
+        let offer = offer.ok_or(None)?;
+        let dest = myxterm_ssh::default_ssh_dir().ok_or(None)?;
+        let store = self.store.as_ref().ok_or(None)?;
         if offer.several {
-            return Some(crate::lang::sentences(
+            return Err(Some(crate::lang::sentences(
                 several_text(),
                 tr!(
                     "To be asked about the keys, delete these sessions first and import one Sessions folder at a time."
                 ),
-            ));
+            )));
         }
         // The sessions couldn't point at the copies.
         if store.read_only() || myxterm_sessions::data_writable().is_err() {
-            return Some(tr!("The SSH keys were left out: the sessions can't be saved.").into());
+            return Err(Some(
+                tr!("The SSH keys were left out: the sessions can't be saved.").into(),
+            ));
         }
         let wanted = offer.wanted(store);
         if wanted.keys.is_empty() {
-            return Some(tr!("No session takes an SSH key from Xshell: they already have a key or another login, lead elsewhere by now, or are PROD.").into());
+            return Err(Some(tr!("No session takes an SSH key from Xshell: they already have a key or another login, lead elsewhere by now, or are PROD.").into()));
         }
         if self.sheet.is_some() {
-            return Some(tr!("MyXterm didn't ask about the SSH keys, because another card is open. Close it and import the same file or folder again.").into());
+            return Err(Some(tr!("MyXterm didn't ask about the SSH keys, because another card is open. Close it and import the same file or folder again.").into()));
         }
         self.in_main(cx, move |ws, window, cx| {
             let sheet = cx.new(|cx| KeySheet::new(wanted, &offer, dest, window, cx));
@@ -1140,10 +1124,17 @@ impl Workspace {
                 ws.xshell_keys_ready(&offer, done, &mut linked, cx);
             });
             ws._subs.push(sub);
+            let sub = cx.subscribe(&sheet, move |ws, _, _: &Closed, cx| {
+                // Promised by the import, and not possible any more.
+                if passwords.is_some() && !ws.offer_passwords(passwords.as_ref(), cx) {
+                    ws.info = Some(tr!("The saved passwords from Xshell weren't imported: no session takes one now, or another card is open.").into());
+                }
+            });
+            ws._subs.push(sub);
             let focus = sheet.read(cx).focus.clone();
             ws.open_sheet(sheet, &focus, window, cx);
         });
-        None
+        Ok(())
     }
 
     /// `linked`: how many sessions got a key from this card so far.
@@ -1693,7 +1684,8 @@ mod tests {
             assert!(info.contains("no session takes them"), "{info}");
             // Both have one now.
             let why = ws
-                .offer_xshell_keys(Some(used.clone()), cx)
+                .offer_xshell_keys(Some(used.clone()), None, cx)
+                .unwrap_err()
                 .expect("a reason");
             assert!(why.contains("already have a key"), "{why}");
             // Everything is saved by now: once more from another folder would be every session twice.
@@ -1702,7 +1694,8 @@ mod tests {
                 ..used.clone()
             };
             assert!(!several.summary().contains("elete"));
-            let why = ws.offer_xshell_keys(Some(several), cx).expect("a reason");
+            let why = ws.offer_xshell_keys(Some(several), None, cx).unwrap_err();
+            let why = why.expect("a reason");
             assert!(why.contains("delete these sessions first"), "{why}");
             let store = ws.store.as_mut().expect("store");
             store
@@ -1719,7 +1712,8 @@ mod tests {
         });
         ws.update(cx, |ws, cx| {
             let why = ws
-                .offer_xshell_keys(Some(used.clone()), cx)
+                .offer_xshell_keys(Some(used.clone()), None, cx)
+                .unwrap_err()
                 .expect("a reason");
             assert!(why.contains("another card is open"), "{why}");
         });
