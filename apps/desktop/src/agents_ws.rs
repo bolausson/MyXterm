@@ -9,6 +9,7 @@ use crate::agents_desk::{Desk, Effect, PairKey};
 use futures::StreamExt;
 use myxterm_agent_service::Event as AgentEvent;
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -77,6 +78,9 @@ impl ReviewSheet {
 /// At quit, the audit records of the cancelled work get this long to reach the disk.
 const AUDIT_FLUSH_AT_QUIT: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// An id made for agents, and the session's own; `None`: more than one session has it.
+type MadeIds = HashMap<String, Option<String>>;
+
 #[derive(Default)]
 pub(crate) struct AgentsUi {
     pub(crate) desk: Desk,
@@ -84,6 +88,8 @@ pub(crate) struct AgentsUi {
     pub(crate) host: Option<Host>,
     pub(crate) not_serving: Option<NotServing>,
     pub(crate) review: Option<ReviewSheet>,
+    /// The sessions by the ids that were made for agents, as of this revision of the store.
+    made_ids: std::cell::RefCell<(Option<u64>, MadeIds)>,
     /// The first-frame start ran (with the switch on at launch).
     started: bool,
     /// The service is being prepared off the UI thread.
@@ -354,10 +360,30 @@ impl Workspace {
 
     /// At quit (step-3d review S9): cancelled work is recorded and the records reach the disk (bounded), the endpoint
     /// closes and the lock is freed.
-    /// A saved session by id, from the store only: never an ssh-config import or a session deleted while its tab is
+    /// A saved session by its id for agents, from the store only: never an ssh-config import or a session deleted while its tab is
     /// open (review 3e S12). Every agent path resolves through this.
     pub(super) fn agents_entry(&self, id: &str) -> Option<&myxterm_sessions::Entry> {
-        self.store.as_ref()?.get(id)
+        use myxterm_agent_policy::grants::{MADE, profile_id};
+        let store = self.store.as_ref()?;
+        if !id.starts_with(MADE) {
+            return store.get(id);
+        }
+        // Asked for each grant that is drawn: all ids are made once, after a change of the sessions.
+        let mut made = self.agents.made_ids.borrow_mut();
+        if made.0 != Some(store.revision()) {
+            let mut ids = MadeIds::new();
+            for e in store.entries() {
+                let made = profile_id(&e.id);
+                if made.starts_with(MADE) {
+                    // Two of one id (a file can name a session so): neither.
+                    ids.entry(made.into_owned())
+                        .and_modify(|is| *is = None)
+                        .or_insert_with(|| Some(e.id.clone()));
+                }
+            }
+            *made = (Some(store.revision()), ids);
+        }
+        store.get(made.1.get(id)?.as_deref()?)
     }
 
     pub(super) fn agents_quit(&mut self) {
@@ -440,8 +466,8 @@ impl Workspace {
         let mut map = std::collections::HashMap::new();
         for id in granted {
             // One that sync brought is nobody's to use before a person has looked at it (SYNC-001, code review S2).
-            if (self.sync_mark(myxterm_sync::item::What::Session, &id)).is_none()
-                && let Some(e) = self.agents_entry(&id)
+            if let Some(e) = self.agents_entry(&id)
+                && (self.sync_mark(myxterm_sync::item::What::Session, &e.id)).is_none()
                 && self.team_lets_agents(e)
                 && let Ok(live) = crate::agents_profiles::live_profile(e, state, user.as_deref())
             {
@@ -454,7 +480,10 @@ impl Workspace {
     /// A person has taken a new place for these sessions: what agents still do at the old one ends.
     pub(crate) fn agents_rerouted(&self, ids: &[String]) {
         if let Some(h) = &self.agents.host {
-            ids.iter().for_each(|id| h.service.end_profile(id));
+            let ids = ids
+                .iter()
+                .map(|id| myxterm_agent_policy::grants::profile_id(id));
+            ids.for_each(|id| h.service.end_profile(&id));
         }
     }
 
@@ -2121,12 +2150,16 @@ mod ui_tests {
             ..myxterm_sessions::Entry::default()
         };
         e.ssh.engine = Some(myxterm_sessions::Engine::Builtin);
-        store.add(e.clone()).unwrap();
+        let id = store.add(e.clone()).unwrap();
         let mut prod = e.clone();
         prod.name = "prod-db".into();
         prod.host = "db.prod.example".into();
         prod.environment = Some("prod".into());
         store.add(prod).unwrap();
+        // As from a CSV file: with a space, an umlaut and the address in it.
+        let sid = "csv:B\u{fc}ro/lab web|SSH|agent@web.lab.example:22".to_string();
+        let text = std::fs::read_to_string(store.path()).unwrap();
+        std::fs::write(store.path(), text.replace(&id, &sid)).unwrap();
         let (ws, cx) = open(cx, 0);
         cx.simulate_resize(gpui::size(px(1024.0), px(1400.0)));
         cx.update(|window, _| window.activate_window());
@@ -2214,7 +2247,10 @@ mod ui_tests {
         );
         let (pid, prod_id) = ws.read_with(cx, |ws, _| {
             let e = ws.store.as_ref().unwrap().entries();
-            let id = |n: &str| e.iter().find(|x| x.name == n).unwrap().id.clone();
+            let id = |n: &str| {
+                let e = e.iter().find(|x| x.name == n).unwrap();
+                myxterm_agent_policy::grants::profile_id(&e.id).into_owned()
+            };
             (id("lab-web"), id("prod-db"))
         });
         click(cx, format!("agents-draft-profile-{prod_id}"));
@@ -2336,7 +2372,7 @@ mod ui_tests {
             let mut e = store
                 .entries()
                 .iter()
-                .find(|e| e.id == pid)
+                .find(|e| e.id == sid)
                 .unwrap()
                 .clone();
             e.user = Some("other".into());
@@ -2369,7 +2405,7 @@ mod ui_tests {
                 use myxterm_agent_service::Profiles as _;
                 let fresh = (
                     myxterm_sync::item::What::Session,
-                    pid.clone(),
+                    sid.clone(),
                     "Laptop".into(),
                 );
                 let r = myxterm_sync::engine::Report {
@@ -2381,6 +2417,16 @@ mod ui_tests {
                 h.profiles.live(&pid).is_some()
             })
         };
+        // Another session that a file named like the made id: neither is the one that was meant.
+        ws.update(cx, |ws, _| {
+            assert_eq!(ws.agents_entry(&pid).expect("found").id, sid);
+            let mut twin = ws.agents_entry(&pid).expect("found").clone();
+            twin.id = pid.clone();
+            ws.store.as_mut().unwrap().import(vec![twin]).unwrap();
+            assert!(ws.agents_entry(&pid).is_none());
+            ws.store.as_mut().unwrap().remove(&pid).unwrap();
+            assert_eq!(ws.agents_entry(&pid).expect("again").id, sid);
+        });
         assert!(!live(true, &ws, cx));
         assert!(live(false, &ws, cx));
         // Step 3e (design 7.3, review 3e M1): the session changes under a grant; the page lists the suspension, and
@@ -2392,7 +2438,7 @@ mod ui_tests {
                 let mut e = store
                     .entries()
                     .iter()
-                    .find(|e| e.id == pid)
+                    .find(|e| e.id == sid)
                     .unwrap()
                     .clone();
                 e.user = Some(user.into());
