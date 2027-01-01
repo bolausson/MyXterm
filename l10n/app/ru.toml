@@ -5847,6 +5847,11 @@ src = "{name} (read only)"
 tgt = "{name} (только чтение)"
 draft = "machine"
 
+[msg.26f64849ac1e8d81]
+src = "A password or setup key is still being stored. Wait for that, or save again to go on."
+tgt = "Пароль или ключ настройки ещё сохраняется. Дождитесь окончания или сохраните ещё раз, чтобы продолжить."
+draft = "machine"
+
 [msg.26f8c70ffa966241]
 src = "Also a shell on this computer"
 tgt = "Ещё и оболочка на этом компьютере"
@@ -9326,6 +9331,11 @@ draft = "machine"
 [msg.3eec831c7defc252]
 src = "Save output with colours…"
 tgt = "Сохранить вывод с цветами…"
+draft = "machine"
+
+[msg.3ef13761dff6f724]
+src = "A password or setup key was typed that this session doesn't use any more. Save again to go on without it."
+tgt = "Введён пароль или ключ настройки, который эта сессия больше не использует. Сохраните ещё раз, чтобы продолжить без него."
 draft = "machine"
 
 [msg.3f001bc5fbf27d60]
@@ -20888,6 +20898,11 @@ src = 'the address of "{via}" could not be found'
 tgt = "адрес «{via}» не найден"
 draft = "machine"
 
+[msg.8b00cd9470e91095]
+src = "The host or the user name was changed, too. Press “{cancel}” beside the setup key and save the session. Then set the code up again."
+tgt = "Хост или имя пользователя тоже изменены. Нажмите «{cancel}» рядом с ключом настройки и сохраните сессию. Затем настройте код заново."
+draft = "machine"
+
 [msg.8b13abe1fef4851a]
 ctx = "no remote command"
 src = "No"
@@ -29767,6 +29782,11 @@ tgt_few = "{n} элемента отличаются или требуют вн�
 tgt_many = "{n} элементов отличаются или требуют внимания. Здесь они остаются как есть и ждут вашего решения."
 draft = "machine"
 
+[msg.c504048b050a67ca]
+src = "The address, user name, type or route was changed, too. Press “{cancel}” beside the new password and save the session. Then change its password."
+tgt = "Адрес, имя пользователя, тип или маршрут тоже изменён. Нажмите «{cancel}» рядом с новым паролем и сохраните сессию. Затем смените её пароль."
+draft = "machine"
+
 [msg.c5105273bf74f5a0]
 src = "App setting (on)"
 tgt = "Из настроек приложения (вкл.)"
@@ -35039,6 +35059,11 @@ src = "There's no private control-socket directory, so Files can't share the ter
 tgt = "Нет закрытого каталога для управляющих сокетов, поэтому «Файлы» не могут использовать вход терминала. Терминал работает как обычно."
 draft = "machine"
 
+[msg.e64797e6def84511]
+src = "The setup key of the one-time code isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "Ключ настройки одноразового кода ещё не сохранён. Сначала нажмите «{save}» или «{cancel}» рядом."
+draft = "machine"
+
 [msg.e653b6ffdbb40afe]
 src = "Runs on connect: {cmd}"
 tgt = "Выполняется при подключении: {cmd}"
@@ -36339,6 +36364,11 @@ draft = "machine"
 [msg.ee3b934b9111b50b]
 src = "PROD: “{name}” would accept connections from the network into a PROD host. Press Start again to allow network listeners for this app run and start it; Esc cancels."
 tgt = "PROD: «{name}» будет принимать подключения из сети к PROD-хосту. Нажмите «Запустить» ещё раз, чтобы разрешить сетевые прослушиватели до перезапуска приложения и запустить его; Esc — отмена."
+draft = "machine"
+
+[msg.ee3fd2ad03b2dd3d]
+src = "The new password isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "Новый пароль ещё не сохранён. Сначала нажмите «{save}» или «{cancel}» рядом."
 draft = "machine"
 
 [msg.ee57854df27dc078]

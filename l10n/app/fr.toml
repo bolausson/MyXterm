@@ -5864,6 +5864,11 @@ src = "{name} (read only)"
 tgt = "{name} (lecture seule)"
 draft = "machine"
 
+[msg.26f64849ac1e8d81]
+src = "A password or setup key is still being stored. Wait for that, or save again to go on."
+tgt = "Un mot de passe ou une clé de configuration est encore en cours d’enregistrement. Attendez la fin, ou enregistrez de nouveau pour continuer."
+draft = "machine"
+
 [msg.26f8c70ffa966241]
 src = "Also a shell on this computer"
 tgt = "Aussi un shell sur cet ordinateur"
@@ -9343,6 +9348,11 @@ draft = "machine"
 [msg.3eec831c7defc252]
 src = "Save output with colours…"
 tgt = "Enregistrer avec les couleurs…"
+draft = "machine"
+
+[msg.3ef13761dff6f724]
+src = "A password or setup key was typed that this session doesn't use any more. Save again to go on without it."
+tgt = "Un mot de passe ou une clé de configuration a été saisi, mais cette session ne l’utilise plus. Enregistrez de nouveau pour continuer sans cette saisie."
 draft = "machine"
 
 [msg.3f001bc5fbf27d60]
@@ -20905,6 +20915,11 @@ src = 'the address of "{via}" could not be found'
 tgt = "l’adresse de « {via} » est introuvable"
 draft = "machine"
 
+[msg.8b00cd9470e91095]
+src = "The host or the user name was changed, too. Press “{cancel}” beside the setup key and save the session. Then set the code up again."
+tgt = "L’hôte ou le nom d’utilisateur a aussi été modifié. Cliquez sur « {cancel} » à côté de la clé de configuration et enregistrez la session. Configurez ensuite le code à nouveau."
+draft = "machine"
+
 [msg.8b13abe1fef4851a]
 ctx = "no remote command"
 src = "No"
@@ -29784,6 +29799,11 @@ tgt_many = "{n} éléments diffèrent ou méritent un coup d’œil. Ils restent
 tgt_other = "{n} éléments diffèrent ou méritent un coup d’œil. Ils restent ici tels quels et attendent votre décision."
 draft = "machine"
 
+[msg.c504048b050a67ca]
+src = "The address, user name, type or route was changed, too. Press “{cancel}” beside the new password and save the session. Then change its password."
+tgt = "L’adresse, le nom d’utilisateur, le type ou le chemin a aussi été modifié. Cliquez sur « {cancel} » à côté du nouveau mot de passe et enregistrez la session. Changez ensuite son mot de passe."
+draft = "machine"
+
 [msg.c5105273bf74f5a0]
 src = "App setting (on)"
 tgt = "Paramètre de l’app (activé)"
@@ -35056,6 +35076,11 @@ src = "There's no private control-socket directory, so Files can't share the ter
 tgt = "Il n’y a pas de répertoire privé pour les sockets de contrôle, donc Fichiers ne peut pas partager l’authentification du terminal. Le terminal fonctionne comme d’habitude."
 draft = "machine"
 
+[msg.e64797e6def84511]
+src = "The setup key of the one-time code isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "La clé de configuration du code à usage unique n’est pas encore enregistrée. Cliquez d’abord sur « {save} », ou sur « {cancel} » à côté."
+draft = "machine"
+
 [msg.e653b6ffdbb40afe]
 src = "Runs on connect: {cmd}"
 tgt = "S’exécute à la connexion : {cmd}"
@@ -36356,6 +36381,11 @@ draft = "machine"
 [msg.ee3b934b9111b50b]
 src = "PROD: “{name}” would accept connections from the network into a PROD host. Press Start again to allow network listeners for this app run and start it; Esc cancels."
 tgt = "PROD : « {name} » accepterait des connexions du réseau vers un hôte PROD. Appuyez de nouveau sur Démarrer pour autoriser les écoutes réseau pendant cette exécution de l’app et le démarrer ; Échap annule."
+draft = "machine"
+
+[msg.ee3fd2ad03b2dd3d]
+src = "The new password isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "Le nouveau mot de passe n’est pas encore enregistré. Cliquez d’abord sur « {save} », ou sur « {cancel} » à côté."
 draft = "machine"
 
 [msg.ee57854df27dc078]

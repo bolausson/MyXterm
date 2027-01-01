@@ -5864,6 +5864,11 @@ src = "{name} (read only)"
 tgt = "{name} (лише читання)"
 draft = "machine"
 
+[msg.26f64849ac1e8d81]
+src = "A password or setup key is still being stored. Wait for that, or save again to go on."
+tgt = "Пароль або ключ налаштування ще зберігається. Дочекайтеся завершення або збережіть ще раз, щоб продовжити."
+draft = "machine"
+
 [msg.26f8c70ffa966241]
 src = "Also a shell on this computer"
 tgt = "Ще й оболонка на цьому комп’ютері"
@@ -9343,6 +9348,11 @@ draft = "machine"
 [msg.3eec831c7defc252]
 src = "Save output with colours…"
 tgt = "Зберегти вивід із кольорами…"
+draft = "machine"
+
+[msg.3ef13761dff6f724]
+src = "A password or setup key was typed that this session doesn't use any more. Save again to go on without it."
+tgt = "Введено пароль або ключ налаштування, який цей сеанс більше не використовує. Збережіть ще раз, щоб продовжити без нього."
 draft = "machine"
 
 [msg.3f001bc5fbf27d60]
@@ -20905,6 +20915,11 @@ src = 'the address of "{via}" could not be found'
 tgt = "адресу «{via}» не знайдено"
 draft = "machine"
 
+[msg.8b00cd9470e91095]
+src = "The host or the user name was changed, too. Press “{cancel}” beside the setup key and save the session. Then set the code up again."
+tgt = "Хост або ім’я користувача також змінено. Натисніть «{cancel}» поруч із ключем налаштування і збережіть сеанс. Потім налаштуйте код знову."
+draft = "machine"
+
 [msg.8b13abe1fef4851a]
 ctx = "no remote command"
 src = "No"
@@ -29784,6 +29799,11 @@ tgt_few = "{n} елементи відрізняються або потребу
 tgt_many = "{n} елементів відрізняються або потребують уваги. Тут вони залишаються як є і чекають вашого рішення."
 draft = "machine"
 
+[msg.c504048b050a67ca]
+src = "The address, user name, type or route was changed, too. Press “{cancel}” beside the new password and save the session. Then change its password."
+tgt = "Адресу, ім’я користувача, тип або маршрут також змінено. Натисніть «{cancel}» поруч із новим паролем і збережіть сеанс. Потім змініть його пароль."
+draft = "machine"
+
 [msg.c5105273bf74f5a0]
 src = "App setting (on)"
 tgt = "Налаштування застосунку (увімкнено)"
@@ -35056,6 +35076,11 @@ src = "There's no private control-socket directory, so Files can't share the ter
 tgt = "Немає приватної папки для керувальних сокетів, тому «Файли» не можуть використати вхід терміналу. Термінал працює як зазвичай."
 draft = "machine"
 
+[msg.e64797e6def84511]
+src = "The setup key of the one-time code isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "Ключ налаштування одноразового коду ще не збережено. Спершу натисніть «{save}» або «{cancel}» поруч."
+draft = "machine"
+
 [msg.e653b6ffdbb40afe]
 src = "Runs on connect: {cmd}"
 tgt = "Виконується під час підключення: {cmd}"
@@ -36356,6 +36381,11 @@ draft = "machine"
 [msg.ee3b934b9111b50b]
 src = "PROD: “{name}” would accept connections from the network into a PROD host. Press Start again to allow network listeners for this app run and start it; Esc cancels."
 tgt = "PROD: «{name}» прийматиме з’єднання з мережі до PROD-хоста. Натисніть «Запустити» ще раз, щоб дозволити мережеві прослуховувачі до перезапуску застосунку й запустити його; Esc — скасувати."
+draft = "machine"
+
+[msg.ee3fd2ad03b2dd3d]
+src = "The new password isn't saved yet. Press “{save}” first, or “{cancel}” beside it."
+tgt = "Новий пароль ще не збережено. Спершу натисніть «{save}» або «{cancel}» поруч."
 draft = "machine"
 
 [msg.ee57854df27dc078]

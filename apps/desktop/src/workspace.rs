@@ -12019,15 +12019,25 @@ impl Workspace {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
                 EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
                 EditorEvent::Save { entry, connect } => {
-                    let entry = (**entry).clone();
+                    let mut entry = (**entry).clone();
                     let shown = ed.read(cx).agrees(&entry, cx);
                     let Some(store) = ws.store.as_mut() else {
                         return;
                     };
+                    if let Some(now) = store.get(&entry.id) {
+                        ed.read(cx).keep_late_logins(&mut entry, now);
+                    }
                     let result = if entry.id.is_empty() {
-                        store.add(entry.clone())
+                        store.add(entry.clone()).map_err(|e| e.to_string())
                     } else {
-                        store.update(entry.clone()).map(|_| entry.id.clone())
+                        match store.update(entry.clone()) {
+                            // Deleted by another MyXterm meanwhile: the form stays, with what was typed.
+                            Ok(_) if store.get(&entry.id).is_none() => {
+                                Err(tr!("the session no longer exists").to_owned())
+                            }
+                            Ok(_) => Ok(entry.id.clone()),
+                            Err(e) => Err(e.to_string()),
+                        }
                     };
                     match result {
                         Ok(id) => {
@@ -12065,8 +12075,9 @@ impl Workspace {
                             }
                         }
                         Err(e) => {
-                            ws.banner = Some(tr!("Couldn't save the session: {e}", e = e));
-                            cx.notify();
+                            // In the form, which covers the banner.
+                            let why = tr!("Couldn't save the session: {e}", e = e);
+                            ed.update(cx, |ed, cx| ed.failed(why, cx));
                         }
                     }
                 }
@@ -17499,6 +17510,230 @@ pub(crate) mod hosts_ui_tests {
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         (ws, cx)
+    }
+
+    #[test]
+    fn save_says_that_the_session_is_gone() {
+        in_profile("workspace::hosts_ui_tests::gone_child");
+    }
+
+    /// Another MyXterm deleted the session while its form was open. Closed as if all was saved, it took what was typed along.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_says_that_the_session_is_gone"]
+    fn gone_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 1);
+        ws.update_in(cx, |ws, window, cx| {
+            let id = ws.saved_entries()[0].id.clone();
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+            let path = ws.store.as_ref().expect("store").path().to_path_buf();
+            let mut other = Store::load(path).expect("the other MyXterm");
+            assert!(other.remove(&id).expect("deleted there"));
+        });
+        cx.run_until_parked();
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+        // The first one finds the changed file and reads it, the second one has it.
+        for _ in 0..2 {
+            ed.update(cx, |ed, cx| ed.save_new_for_test("192.0.2.77", cx));
+            cx.run_until_parked();
+            assert!(ws.read_with(cx, |ws, _| ws.editor.is_some()));
+            // In the form, which covers the banner.
+            assert!(ed.read_with(cx, |ed, _| ed.error_for_test().is_some()));
+        }
+    }
+
+    #[test]
+    fn save_and_connect_without_a_change_says_that_the_session_is_gone() {
+        in_profile("workspace::hosts_ui_tests::gone_unchanged_child");
+    }
+
+    /// Nothing was changed, so nothing clashes with the other MyXterm: the file is just read again.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by save_and_connect_without_a_change_says_that_the_session_is_gone"]
+    fn gone_unchanged_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 1);
+        cx.update(|window, _| window.activate_window());
+        ws.update_in(cx, |ws, window, cx| {
+            let id = ws.saved_entries()[0].id.clone();
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+            let path = ws.store.as_ref().expect("store").path().to_path_buf();
+            let mut other = Store::load(path).expect("the other MyXterm");
+            assert!(other.remove(&id).expect("deleted there"));
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(crate::platform::key("cmd-shift-enter", "ctrl-shift-enter"));
+        cx.run_until_parked();
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+        let said = ed.read_with(cx, |ed, _| ed.error_for_test());
+        assert!(said.is_some_and(|w| w.contains("no longer exists")));
+    }
+
+    #[test]
+    fn a_form_left_open_keeps_the_login_the_session_got() {
+        in_profile("workspace::hosts_ui_tests::late_login_child");
+    }
+
+    /// "Remember this password" on a sign-in card, or a step that stores passwords, gives a session its login while its
+    /// form is open. Save must not take it away again; for another address, or taken out by hand, it does.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_form_left_open_keeps_the_login_the_session_got"]
+    fn late_login_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 1);
+        let id = ws.read_with(cx, |ws, _| ws.saved_entries()[0].id.clone());
+        let entry = |cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().expect("saved"))
+        };
+        let host = entry(cx).host;
+        for (to, want) in [(host.as_str(), Some("c-1")), ("192.0.2.77", None)] {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+                let place = crate::place::of(ws.entry_by_id(&id).expect("saved"));
+                ws.assign_remembered(&id, &place, "c-1", "db", cx);
+            });
+            assert_eq!(entry(cx).credential.as_deref(), Some("c-1"));
+            let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+            ed.update(cx, |ed, cx| ed.save_new_for_test(to, cx));
+            cx.run_until_parked();
+            assert!(ws.read_with(cx, |ws, _| ws.editor.is_none()), "saved");
+            assert_eq!(entry(cx).credential.as_deref(), want, "{to}");
+            ws.update(cx, |ws, _| {
+                let store = ws.store.as_mut().expect("store");
+                let mut e = store.get(&id).expect("saved").clone();
+                e.credential = None;
+                store.update(e).expect("back");
+            });
+        }
+    }
+
+    #[test]
+    fn a_form_left_open_keeps_what_was_answered_about_the_folder() {
+        in_profile("workspace::hosts_ui_tests::late_answer_child");
+    }
+
+    /// The session's folder has a login. "Never for this session", said on a tab's card while the form is open, is an
+    /// answer that Save must not take back. Chosen in the form, "SSH keys / agent" counts more than a login that came later.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_form_left_open_keeps_what_was_answered_about_the_folder"]
+    fn late_answer_child(cx: &mut TestAppContext) {
+        use myxterm_sessions::{FolderSignIn, Op, SignInWith};
+        let (ws, cx) = open(cx, 0);
+        let mut e = myxterm_sessions::entry("db", "192.0.2.10", Some("lab"), None);
+        e.folder = vec!["Lab".into()];
+        let id = ws.update(cx, |ws, _| {
+            let store = ws.store.as_mut().expect("store");
+            let id = store.add(e).expect("add");
+            let with = Some(SignInWith::Login("c-folder".into()));
+            let sign_in = FolderSignIn {
+                with,
+                ..Default::default()
+            };
+            let path = vec!["Lab".into()];
+            store
+                .apply(Op::SetFolderSignIn {
+                    path,
+                    sign_in: Some(sign_in),
+                })
+                .expect("set");
+            id
+        });
+        let form = |cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| {
+                ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+                ws.editor.clone().expect("open")
+            })
+        };
+        let now = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().expect("saved"));
+            (e.own.sign_in, e.credential)
+        };
+        let ed = form(cx);
+        ws.update(cx, |ws, _| {
+            let offer = ws.folder_offer(&id).expect("asks");
+            ws.folder_never(&offer).expect("kept");
+        });
+        ed.update(cx, |ed, cx| ed.save_new_for_test("192.0.2.10", cx));
+        cx.run_until_parked();
+        assert_eq!(now(cx), (true, None), "never");
+        // The other way round: the form says it.
+        ws.update(cx, |ws, _| {
+            let store = ws.store.as_mut().expect("store");
+            let mut e = store.get(&id).expect("saved").clone();
+            e.own.sign_in = false;
+            store.update(e).expect("as at first");
+        });
+        let ed = form(cx);
+        ed.update_in(cx, |ed, window, cx| {
+            ed.pick_login_for_test(None, window, cx)
+        });
+        ws.update(cx, |ws, cx| {
+            let place = crate::place::of(ws.entry_by_id(&id).expect("saved"));
+            ws.assign_remembered(&id, &place, "c-1", "db", cx);
+        });
+        assert_eq!(now(cx).1.as_deref(), Some("c-1"));
+        ed.update(cx, |ed, cx| ed.save_new_for_test("192.0.2.10", cx));
+        cx.run_until_parked();
+        assert_eq!(now(cx), (true, None), "chosen in the form");
+    }
+
+    #[test]
+    fn a_form_left_open_keeps_the_logins_of_a_desktop() {
+        in_profile("workspace::hosts_ui_tests::late_desktop_child");
+    }
+
+    /// The same for the password of a Remote Desktop gateway, and for an account that was said to have no password.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_form_left_open_keeps_the_logins_of_a_desktop"]
+    fn late_desktop_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let mut e = myxterm_sessions::entry("desk", "desk01.lab.example", Some("me"), None);
+        e.kind = Kind::Rdp;
+        e.desktop.blank_password = true;
+        e.desktop.gateway = Some(myxterm_sessions::RdpGateway {
+            host: "rdgw.lab.example".into(),
+            user: Some("gate".into()),
+            ..Default::default()
+        });
+        let place = crate::place::of(&e);
+        let id = ws.update_in(cx, |ws, window, cx| {
+            let id = ws.store.as_mut().expect("store").add(e).expect("add");
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+            let entry = ws.entry_by_id(&id).expect("saved");
+            let at = entry.desktop.gateway.as_ref().expect("a gateway").address();
+            ws.assign_remembered(&id, &place, "c-1", "desk", cx);
+            ws.assign_login(&id, &place, "c-2", "gate", Some(&at), cx);
+            id
+        });
+        let logins = |cx: &mut VisualTestContext| {
+            let e = ws.read_with(cx, |ws, _| ws.entry_by_id(&id).cloned().expect("saved"));
+            let gateway = e.desktop.gateway.and_then(|g| g.credential);
+            (e.credential, gateway, e.desktop.blank_password)
+        };
+        let both = (Some("c-1".to_string()), Some("c-2".to_string()), false);
+        assert_eq!(logins(cx), both);
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+        ed.update(cx, |ed, cx| ed.save_new_for_test("desk01.lab.example", cx));
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.editor.is_none()), "saved");
+        assert_eq!(logins(cx), both);
+        // The gateway's password is the gateway's, also when the form leads to another computer behind it.
+        ws.update_in(cx, |ws, window, cx| {
+            let store = ws.store.as_mut().expect("store");
+            let mut e = store.get(&id).expect("saved").clone();
+            let with = e.clone();
+            if let Some(g) = &mut e.desktop.gateway {
+                g.credential = None;
+            }
+            store.update(e).expect("without");
+            ws.open_editor(Some(id.clone()), Vec::new(), window, cx);
+            ws.store
+                .as_mut()
+                .expect("store")
+                .update(with)
+                .expect("with");
+        });
+        let ed = ws.read_with(cx, |ws, _| ws.editor.clone().expect("open"));
+        ed.update(cx, |ed, cx| ed.save_new_for_test("desk02.lab.example", cx));
+        cx.run_until_parked();
+        assert_eq!(logins(cx).1.as_deref(), Some("c-2"));
     }
 
     #[test]
