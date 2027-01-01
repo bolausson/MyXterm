@@ -1520,6 +1520,11 @@ src = "Open tab"
 tgt = "Tab öffnen"
 draft = "machine"
 
+[msg.09de1d77c617a5bf]
+src = "Close a tab with a middle click"
+tgt = "Tab mit einem Mittelklick schließen"
+draft = "machine"
+
 [msg.09e102d953c6f99a]
 src = "this computer has no folder for MyXterm's data"
 tgt = "dieser Computer hat keinen Ordner für die Daten von MyXterm"
@@ -16399,6 +16404,12 @@ src = "New session…"
 tgt = "Neue Sitzung…"
 draft = "machine"
 
+[msg.6e2828153b3e9053]
+ctx = "setting search words"
+src = "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+tgt = "mittlere Taste, Mausrad, Mausradklick, Tab schließen, Maus, versehentlich"
+draft = "machine"
+
 [msg.6e2a516e0bed7f14]
 src = "Couldn't record the network forwards on this computer: {e}"
 tgt = "Die Netzwerk-Weiterleitungen konnten auf diesem Computer nicht aufgezeichnet werden: {e}"
@@ -24753,6 +24764,11 @@ draft = "machine"
 [msg.a56bba52ea3068ae]
 src = "Check the link address shown, then click again"
 tgt = "Prüfen Sie die angezeigte Linkadresse und klicken Sie dann erneut"
+draft = "machine"
+
+[msg.a56f0bf255fbdae2]
+src = "On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab."
+tgt = "Ein: Ein Mittelklick auf einen Tab schließt ihn, wie im Browser. Aus: Er bewirkt nichts, sodass ein für das Terminal gedachter Klick keinen Tab schließt."
 draft = "machine"
 
 [msg.a584fff7ee348981]

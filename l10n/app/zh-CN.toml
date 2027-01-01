@@ -1503,6 +1503,11 @@ src = "Open tab"
 tgt = "打开标签页"
 draft = "machine"
 
+[msg.09de1d77c617a5bf]
+src = "Close a tab with a middle click"
+tgt = "用鼠标中键关闭标签页"
+draft = "machine"
+
 [msg.09e102d953c6f99a]
 src = "this computer has no folder for MyXterm's data"
 tgt = "此计算机没有用于存放 MyXterm 数据的文件夹"
@@ -16233,6 +16238,12 @@ src = "New session…"
 tgt = "新建会话…"
 draft = "machine"
 
+[msg.6e2828153b3e9053]
+ctx = "setting search words"
+src = "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+tgt = "中键, 鼠标滚轮, 滚轮单击, 关闭标签页, 鼠标, 误触"
+draft = "machine"
+
 [msg.6e2a516e0bed7f14]
 src = "Couldn't record the network forwards on this computer: {e}"
 tgt = "无法在此计算机上记录网络转发：{e}"
@@ -24514,6 +24525,11 @@ draft = "machine"
 [msg.a56bba52ea3068ae]
 src = "Check the link address shown, then click again"
 tgt = "请检查所显示的链接地址，然后再次点击"
+draft = "machine"
+
+[msg.a56f0bf255fbdae2]
+src = "On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab."
+tgt = "开：用鼠标中键单击标签页会将其关闭，与浏览器相同。关：不执行任何操作，因此本想点在终端上的单击不会关闭标签页。"
 draft = "machine"
 
 [msg.a584fff7ee348981]

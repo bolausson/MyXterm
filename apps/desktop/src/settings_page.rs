@@ -849,6 +849,21 @@ pub(crate) const SETTINGS: [SettingDef; 97] = [
         }),
         needs: Needs::Now,
     },
+    SettingDef {
+        id: "middle_click_closes_tab",
+        section: "Terminal", // l10n: not-ui section key; shown through section_title()
+        label: Msg(|| tr!("Close a tab with a middle click").into()),
+        help: Msg(|| {
+            tr!("On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab.").into()
+        }),
+        synonyms: Syns(|| {
+            tr!(
+                ctx = "setting search words",
+                "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+            )
+        }),
+        needs: Needs::Now,
+    },
     // TERM-127 (issue #302): Windows Terminal-style Ctrl+C / Ctrl+V, opt-in, Windows and Linux only (on macOS ⌘C / ⌘V
     // copy and paste, and Ctrl+C / Ctrl+V always reach the program).
     SettingDef {
@@ -2002,6 +2017,7 @@ impl Workspace {
             "shift_arrows" => self.shift_arrows != d.shift_arrows,
             "confirm_close" => self.confirm_close != d.confirm_close_live,
             "close_on_exit" => self.close_on_exit != d.close_tab_on_exit,
+            "middle_click_closes_tab" => self.middle_click_closes_tab != d.middle_click_closes_tab,
             "click_goes_to_tab" => self.click_goes_to_tab != d.click_goes_to_tab,
             "ctrl_c_copies" => self.ctrl_c_copies != d.ctrl_c_copies,
             "ctrl_v_pastes" => self.ctrl_v_pastes != d.ctrl_v_pastes,
@@ -2147,6 +2163,7 @@ impl Workspace {
             }
             "confirm_close" => self.confirm_close = d.confirm_close_live,
             "close_on_exit" => self.close_on_exit = d.close_tab_on_exit,
+            "middle_click_closes_tab" => self.middle_click_closes_tab = d.middle_click_closes_tab,
             "click_goes_to_tab" => self.click_goes_to_tab = d.click_goes_to_tab,
             "ctrl_c_copies" => {
                 self.ctrl_c_copies = d.ctrl_c_copies;
@@ -2825,6 +2842,19 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.close_on_exit = !ws.close_on_exit;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "middle_click_closes_tab" => self
+                .switch(
+                    "set-middle-click-closes-tab",
+                    self.middle_click_closes_tab,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.middle_click_closes_tab = !ws.middle_click_closes_tab;
                         ws.save_settings();
                         cx.notify();
                     },
@@ -4417,6 +4447,7 @@ impl Workspace {
         toggle: fn(&mut Workspace, &mut Window, &mut Context<Workspace>),
     ) -> gpui::Stateful<gpui::Div> {
         focusable(div().id(id))
+            .debug_selector(move || id.into())
             .w(px(36.0))
             .h(px(20.0))
             .flex_none()
@@ -4532,6 +4563,7 @@ const SETTING_RESET_IDS: [&str; 97] = [
     "reset-shift-arrows",
     "reset-confirm-close",
     "reset-close-on-exit",
+    "reset-middle-click-closes-tab",
     "reset-ctrl-c-copies",
     "reset-ctrl-v-pastes",
     "reset-option-meta",
