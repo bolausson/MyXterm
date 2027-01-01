@@ -5560,6 +5560,31 @@ impl SessionEditor {
         cx.notify();
     }
 
+    /// The session as the form has it. While something else in it is missing or wrong, as much as says which server it leads
+    /// to.
+    fn leads_to(&self, cx: &App) -> Entry {
+        if let Ok(e) = self.build(cx) {
+            return e;
+        }
+        let text = |f: &Entity<TextInput>| self.text(f, cx).trim().to_string();
+        let mut e = self.base.clone();
+        e.kind = self.kind;
+        e.host = text(&self.host);
+        e.ssh.engine = Some(self.engine);
+        e.serial.port = text(&self.serial_port);
+        if self.kind == Kind::S3 {
+            (e.port, e.s3) = (None, Default::default());
+            e.s3.service = self.s3.service;
+            e.s3.region = text(&self.s3.region);
+            // With Amazon it says which server; another one doesn't need it.
+            if e.s3.region.is_empty() && self.s3.service != S3Service::Aws {
+                e.s3.region = S3_USUAL_REGION.into();
+            }
+            e.host = typed_server(&e.host).map_or_else(String::new, |s| s.host);
+        }
+        e
+    }
+
     /// Saves the typed password as the chosen credential's new secret, on the vault thread (BUG-019). The fields are
     /// wiped at once, whatever happens. A secret marked rejected may be sent again afterwards.
     fn save_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -5571,6 +5596,7 @@ impl SessionEditor {
             cx.notify();
             return;
         }
+        let of = self.leads_to(cx);
         let Some(p) = &self.pw_change else { return };
         // "Type it again" is compared inside the fields; the value leaves only as the vault's zeroizing secret.
         let secret = match p.take(cx) {
@@ -5602,7 +5628,7 @@ impl SessionEditor {
                 label = label,
                 store = store
             ),
-            move || crate::password_change::rotate_blocking(&id, &secret),
+            move || crate::password_change::rotate_blocking(&id, &secret, &of),
             move |this, r, window, cx| match r {
                 Ok(()) => {
                     this.close_password_change(window, cx);
@@ -10478,6 +10504,78 @@ mod shell_ui_tests {
 mod env_custom_ui_tests {
     use super::*;
     use gpui::{Entity, TestAppContext, VisualTestContext};
+
+    #[test]
+    fn a_saved_copy_leaves_the_first_servers_password_alone() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "session_editor::env_custom_ui_tests::copy_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// The copy leads to another server and was saved so; it still has the login of the first one. "Change password\u{2026}"
+    /// in its form is refused, and works in the form of the first session.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_saved_copy_leaves_the_first_servers_password_alone"]
+    fn copy_child(cx: &mut TestAppContext) {
+        use myxterm_vault::{Credential, Secret};
+        cx.executor().allow_parking();
+        let mut c = Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.hosts = vec!["192.0.2.1".into()];
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let login = store.add(c, &Secret::from_slice(b"pw-one")).expect("added");
+        let logins = crate::credentials_view::labels();
+        // The last two are forms of a new session: one that names a server and has something else to repair, and one that
+        // names none yet.
+        for (host, new, want) in [
+            ("192.0.2.2", false, "pw-one"),
+            ("192.0.2.2", true, "pw-one"),
+            ("", true, "pw-new"),
+            ("192.0.2.1", false, "pw-new"),
+        ] {
+            store
+                .rotate(&login, &Secret::from_slice(b"pw-one"))
+                .expect("as at first");
+            let mut e = myxterm_sessions::entry("db", host, Some("root"), None);
+            e.id = "s-1".into();
+            e.ssh.engine = Some(Engine::Builtin);
+            e.credential = Some(login.clone());
+            let (ed, cx) = cx.add_window_view(|window, cx| {
+                SessionEditor::new(Some(&e), Vec::new(), Vec::new(), logins.clone(), window, cx)
+            });
+            cx.update(|window, _| window.activate_window());
+            ed.update_in(cx, |e, window, cx| {
+                if new {
+                    e.mark_new();
+                    e.port.update(cx, |p, cx| p.set_text("99999", cx));
+                    assert!(e.build(cx).is_err());
+                }
+                e.open_password_change(window, cx)
+            });
+            cx.run_until_parked();
+            cx.simulate_input("pw-new");
+            let again = ed.read_with(cx, |e, _| e.pw_change.as_ref().expect("open").again.clone());
+            cx.update(|window, cx| window.focus(&again.focus_handle(cx), cx));
+            cx.simulate_input("pw-new");
+            ed.update_in(cx, |e, window, cx| e.save_password(window, cx));
+            for _ in 0..500 {
+                cx.run_until_parked();
+                if ed.read_with(cx, |e, _| e.pw_busy.is_none()) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let (said, wrong) = ed.read_with(cx, |e, _| e.pw_notice.clone()).expect("said");
+            assert_eq!(wrong, want == "pw-one", "{said}");
+            assert!(
+                !wrong || said.contains(&format!("isn't for {host}")),
+                "{said}"
+            );
+            let store = crate::credentials_view::open_store().expect("store");
+            let held = store.release_for_host(&login, "192.0.2.1").expect("there");
+            assert_eq!(held.secret.expose(), want.as_bytes(), "{host}");
+        }
+    }
 
     fn open<'a>(
         cx: &'a mut TestAppContext,

@@ -1120,7 +1120,8 @@ impl<S: SecretStore> CredentialStore<S> {
                 of: of.to_string(),
             });
         }
-        if !again && self.rejected.contains(id) {
+        // Not if it was another server's: a copy of a session can lead elsewhere and still have the first one's login.
+        if !again && self.rejected.contains(id) && scope_allows(&rec.hosts, host) {
             return Err(Error::Rejected(id.to_string()));
         }
         if rec.kind != Kind::Password {

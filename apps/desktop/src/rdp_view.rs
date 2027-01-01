@@ -1010,7 +1010,7 @@ pub(crate) fn save_held<S: myxterm_vault::SecretStore>(
     match &p.update {
         Some((id, _)) => {
             let secret = myxterm_vault::Secret::from_slice(p.password.as_bytes());
-            myxterm_vault::remember::replace_password(store, id, &secret)
+            myxterm_vault::remember::replace_password(store, id, host, &secret)
                 .map(|label| (id.clone(), label))
                 .map_err(|e| e.to_string())
         }
@@ -3553,7 +3553,8 @@ impl RdpView {
 
     /// The session's saved credential while a server refused it in this run (id, label, its user name).
     fn refused_credential(&self) -> Option<&(String, String, Option<String>)> {
-        self.login().filter(|c| crate::ssh_tab::is_rejected(&c.0))
+        self.login()
+            .filter(|c| crate::ssh_tab::is_rejected_at(&c.0, &self.host))
     }
 
     /// "Update the saved password" is ticked for the refused saved credential: (id, label).
@@ -6689,6 +6690,17 @@ mod tests {
         assert_eq!((same.as_str(), l.as_str()), (id.as_str(), "RDP win-lab"));
         assert_eq!(vault.list().len(), 1, "no duplicate credential");
         assert!(!vault.is_rejected(&id));
+        let rel = vault.release_for_host(&id, "win01.lab.example").unwrap();
+        assert_eq!(rel.secret.expose(), b"new-pw-9");
+        // Another server took this one: a copy of the session can lead elsewhere and still have the login.
+        let update = Some((id.clone(), label.clone()));
+        let elsewhere = PendingRemember {
+            username: "LAB\\alice".into(),
+            password: Zeroizing::new("pw-of-win02".into()),
+            update,
+            gateway: None,
+        };
+        assert!(save_held(&mut vault, "win-lab", "win02.lab.example", &elsewhere).is_err());
         let rel = vault.release_for_host(&id, "win01.lab.example").unwrap();
         assert_eq!(rel.secret.expose(), b"new-pw-9");
         // A credential that is gone is an error, never a new one.

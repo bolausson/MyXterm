@@ -33876,6 +33876,11 @@ src = "Started on {host}: {thing}."
 tgt = "Iniciado em {host}: {thing}."
 draft = "machine"
 
+[msg.de9e82ab585d0ed5]
+src = "the saved login isn't for {host}. Edit the session to give it another one"
+tgt = "o login salvo não é para {host}. Edite a sessão para dar a ela outro"
+draft = "machine"
+
 [msg.dea4b63cdc4165bc]
 src = """On Windows, Files share the connection of built-in-engine tabs: tick "Built-in SSH engine" in this session's Advanced SSH settings. The terminal works as usual."""
 tgt = "No Windows, Arquivos compartilha a conexão das abas com o motor integrado: marque “Motor SSH integrado” nas configurações de SSH avançado desta sessão. O terminal funciona normalmente."

@@ -1749,7 +1749,8 @@ impl UiBroker {
                 else {
                     return;
                 };
-                let held = HeldUpdate::new(credential, label, Some(&p.hop.user), typed());
+                let held =
+                    HeldUpdate::new(credential, label, Some(&p.hop.user), &p.hop.host, typed());
                 Keep::Update(held, plan.still.clone())
             }
             _ => return,
@@ -3448,6 +3449,44 @@ mod tests {
                 Err(myxterm_vault::Error::Rejected(_))
             ));
         }
+    }
+
+    /// The server that the login is for refused it, and a copy of the session leads elsewhere: its card doesn't offer to
+    /// replace that password, but to remember one of its own.
+    #[test]
+    fn a_login_of_another_server_is_not_updated() {
+        let (b, rx, store) = setup("upd-elsewhere");
+        let mut plan = b.plan.target.clone().expect("a plan");
+        let mut c = myxterm_vault::Credential::new("root@one", myxterm_vault::Kind::Password);
+        c.hosts = vec!["one.lab".into()];
+        let one = myxterm_vault::Secret::from_slice(b"pw-one");
+        plan.id = store.lock().unwrap().add(c, &one).unwrap();
+        store.lock().unwrap().mark_rejected(&plan.id);
+        drop((b, rx));
+        let t = Target::new(
+            Hop::new("db.lab", 22, "root"),
+            vec!["/nonexistent/kh".into()],
+        );
+        let slot = RememberSlot {
+            host: "db.lab".into(),
+            port: 22,
+            user: "root".into(),
+            hop: 0,
+            session: "s-copy".into(),
+            made_for: String::new(),
+            target: true,
+        };
+        let sign_in = SignIn {
+            target: Some(plan),
+            remember: vec![slot],
+            ..SignIn::default()
+        };
+        let (b, rx) = UiBroker::with_sign_in(&t, sign_in, Some(store.clone()));
+        let pane = answer_next(rx, |_| Reply::Answer(Answer::Cancel));
+        rt().block_on(b.prompt(prompt(0, 1, 1)));
+        let (note, offer, _) = pane.join().unwrap();
+        assert!(note.is_some_and(|n| n.contains("isn't allowed for db.lab")));
+        assert!(matches!(offer, RememberOffer::Offered { .. }), "{offer:?}");
     }
 
     /// Marked rejected earlier in this run (another tab, a reconnect): the first card already offers the update; on

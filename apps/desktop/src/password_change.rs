@@ -84,11 +84,46 @@ fn stored_password_in<S: myxterm_vault::SecretStore>(
     (row.kind == myxterm_vault::Kind::Password && row.provider.is_none()).then(|| row.label.clone())
 }
 
+/// The server that session `e` sends its saved password to, as the login names it. `None`: it sends or names none, or it isn't known
+/// (an alias of ~/.ssh/config, maybe, and ssh didn't say whose). Blocking.
+pub(crate) fn server_of(e: &myxterm_sessions::Entry) -> Option<String> {
+    use myxterm_sessions::Kind;
+    let server = match e.kind {
+        // `serial:` alone.
+        Kind::Serial if e.serial.port.trim().is_empty() => None,
+        Kind::Telnet | Kind::Serial => crate::terminal_view::saved_password_host(e),
+        Kind::Ftp | Kind::S3 => {
+            let target = myxterm_file_login::Target::of(e).ok()?;
+            Some(target.host_port().0)
+        }
+        Kind::Ssh if e.ssh.engine() == myxterm_sessions::Engine::System => {
+            crate::ssh_tab::named_by_ssh(e).map(|(_, host)| host)
+        }
+        Kind::Ssh | Kind::Rdp => Some(e.host.trim().to_string()),
+        Kind::Mosh | Kind::Vnc | Kind::Web | Kind::Local => None,
+    };
+    server.filter(|host| !host.is_empty())
+}
+
 /// The store write of a password change (blocking: run it with [`run_job`]). The same credential gets the new
-/// secret; it may be released again (its rejected mark is cleared everywhere in this run).
-pub(crate) fn rotate_blocking(id: &str, secret: &myxterm_vault::Secret) -> Result<(), String> {
+/// secret; it may be released again (its rejected mark is cleared everywhere in this run). `of`: the session it was
+/// typed for. A copy of a session can lead to another server and still have the login of the first one, which is refused.
+pub(crate) fn rotate_blocking(
+    id: &str,
+    secret: &myxterm_vault::Secret,
+    of: &myxterm_sessions::Entry,
+) -> Result<(), String> {
+    let server = server_of(of);
     let _one_at_a_time = crate::vault_io::write_lock();
     let mut s = crate::credentials_view::open_store()?;
+    if let Some(host) = server
+        && !s.allows_host(id, &host).map_err(|e| e.to_string())?
+    {
+        return Err(tr!(
+            "the saved login isn't for {host}. Edit the session to give it another one",
+            host = host
+        ));
+    }
     s.rotate(id, secret).map_err(|e| e.to_string())?;
     crate::ssh_tab::clear_rejected(id);
     Ok(())
@@ -171,7 +206,7 @@ fn next_stop(from: Option<Stop>, back: bool) -> Stop {
 pub(crate) struct PasswordSheet {
     id: String,
     label: String,
-    session: String,
+    session: myxterm_sessions::Entry,
     /// Saved sessions that use this credential.
     shared: usize,
     fields: PasswordFields,
@@ -197,7 +232,7 @@ impl PasswordSheet {
     pub(crate) fn new(
         id: String,
         label: String,
-        session: String,
+        session: myxterm_sessions::Entry,
         shared: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -217,6 +252,11 @@ impl PasswordSheet {
             error: None,
             _task: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn busy_for_test(&self) -> bool {
+        self.busy.is_some()
     }
 
     fn handle(&self, s: Stop, cx: &App) -> FocusHandle {
@@ -270,11 +310,11 @@ impl PasswordSheet {
             store = store
         ));
         self.error = None;
-        let id = self.id.clone();
+        let (id, session) = (self.id.clone(), self.session.clone());
         self._task = Some(run_job(
             window,
             cx,
-            move || rotate_blocking(&id, &secret),
+            move || rotate_blocking(&id, &secret, &session),
             |v: &mut Self, cx| {
                 v.busy = Some(crate::vault_io::slow_text(
                     crate::credentials_view::store_name(),
@@ -331,13 +371,13 @@ impl Render for PasswordSheet {
             Some(n) => tr!(
                 "Credential \u{201c}{label}\u{201d} of session \u{201c}{session}\u{201d}, {uses}: all of them sign in with the new password.",
                 label = self.label,
-                session = self.session,
+                session = self.session.name,
                 uses = n
             ),
             None => tr!(
                 "Credential \u{201c}{label}\u{201d} of session \u{201c}{session}\u{201d}.",
                 label = self.label,
-                session = self.session
+                session = self.session.name
             ),
         };
         let field = |e: &Entity<SecureInput>| div().w(px(200.0)).child(e.clone());
@@ -638,7 +678,7 @@ mod ui_tests {
             PasswordSheet::new(
                 "c-test".into(),
                 "lab admin".into(),
-                "fw".into(),
+                myxterm_sessions::entry("fw", "192.0.2.1", None, None),
                 2,
                 window,
                 cx,
@@ -771,7 +811,8 @@ mod ui_tests {
     #[gpui::test]
     fn the_sheet_refuses_while_an_input_method_composes(cx: &mut TestAppContext) {
         let (sheet, cx) = cx.add_window_view(|window, cx| {
-            PasswordSheet::new("c-test".into(), "lab".into(), "fw".into(), 1, window, cx)
+            let e = myxterm_sessions::entry("fw", "192.0.2.1", None, None);
+            PasswordSheet::new("c-test".into(), "lab".into(), e, 1, window, cx)
         });
         cx.run_until_parked();
         let (secret, again) =

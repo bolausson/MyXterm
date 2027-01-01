@@ -696,7 +696,8 @@ impl Core {
                 credential, label, ..
             } if remember => {
                 if let Some(plan) = self.plan.target.as_ref().filter(|p| p.id == *credential) {
-                    let held = HeldUpdate::new(credential, label, Some(&hop.user), typed());
+                    let held =
+                        HeldUpdate::new(credential, label, Some(&hop.user), &hop.host, typed());
                     self.held = Some(Keep::Update(held, plan.still.clone()));
                 }
             }
