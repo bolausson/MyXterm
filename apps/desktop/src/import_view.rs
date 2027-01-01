@@ -858,7 +858,9 @@ impl Workspace {
         }
         (p.keys.iter_mut()).for_each(|keys| keys.saved_before(store));
         // The card promises a question about passwords only if there is something to ask.
-        if (p.offer.as_ref()).is_some_and(|offer| !offer.any_after_import(store)) {
+        if (p.offer.as_ref()).is_some_and(|offer| {
+            !offer.any_after_import(store, crate::credentials_view::ids().as_ref())
+        }) {
             p.offer = None;
         }
         (p.offer.iter_mut()).for_each(|offer| Arc::make_mut(offer).saved_before(store));
@@ -1045,9 +1047,10 @@ impl Workspace {
         match self.offer_xshell_keys(keys, offer.clone(), cx) {
             Ok(()) => {
                 let store = self.store.as_ref();
-                let later = offer
-                    .zip(store)
-                    .is_some_and(|(o, store)| !o.targets(store).is_empty());
+                let later = offer.zip(store).is_some_and(|(o, store)| {
+                    !o.targets(store, crate::credentials_view::ids().as_ref())
+                        .is_empty()
+                });
                 (later, None)
             }
             Err(why) => (self.offer_passwords(offer.as_ref(), cx), why),
@@ -1063,7 +1066,7 @@ impl Workspace {
         let (Some(offer), Some(store)) = (offer.cloned(), self.store.as_ref()) else {
             return false;
         };
-        let targets = offer.targets(store);
+        let targets = offer.targets(store, crate::credentials_view::ids().as_ref());
         // One at a time: a second sheet would end with the first one's answer.
         if targets.is_empty() || self.moba_sheet.is_some() {
             return false;

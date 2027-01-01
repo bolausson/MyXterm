@@ -25,7 +25,7 @@ use myxterm_sessions::moba_saved::{self, RegError, Saved};
 use myxterm_sessions::{Entry, Source, is_prod_env, mobaxterm};
 use myxterm_vault::{Credential, Kind, Secret};
 use myxterm_xshell_secrets as xshell_secrets;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use zeroize::{Zeroize, Zeroizing};
 
@@ -164,18 +164,27 @@ impl Offer {
         self.earlier = ids.filter(|id| store.get(id).is_some()).cloned().collect();
     }
 
-    /// The saved sessions that could take a password now.
-    pub(crate) fn targets(&self, now: &myxterm_sessions::Store) -> Vec<Target> {
+    /// The saved sessions that could take a password now. `logins`: the ids of the saved ones; `None`: they can't be read, and
+    /// none counts as deleted.
+    pub(crate) fn targets(
+        &self,
+        now: &myxterm_sessions::Store,
+        logins: Option<&HashSet<String>>,
+    ) -> Vec<Target> {
         let all = self.refs.iter();
-        all.filter_map(|(file, name)| target(file, name, now.get(&file.id)?, now))
+        all.filter_map(|(file, name)| target(file, name, now.get(&file.id)?, now, logins))
             .collect()
     }
 
     /// Whether there will be [`Offer::targets`] once the import is saved: the sessions are there already, or will be as
     /// in the file.
-    pub(crate) fn any_after_import(&self, now: &myxterm_sessions::Store) -> bool {
+    pub(crate) fn any_after_import(
+        &self,
+        now: &myxterm_sessions::Store,
+        logins: Option<&HashSet<String>>,
+    ) -> bool {
         (self.refs.iter()).any(|(file, name)| {
-            target(file, name, now.get(&file.id).unwrap_or(file), now).is_some()
+            target(file, name, now.get(&file.id).unwrap_or(file), now, logins).is_some()
         })
     }
 }
@@ -192,6 +201,8 @@ pub(crate) struct Target {
     file: Entry,
     name: Named,
     prod: bool,
+    /// The login the session had, and that was deleted: it asks for its password again.
+    deleted: Option<String>,
 }
 
 /// `now`, saved as `file` has it, if it could take the password `name`.
@@ -200,20 +211,24 @@ fn target(
     name: &Named,
     now: &Entry,
     store: &myxterm_sessions::Store,
+    logins: Option<&HashSet<String>>,
 ) -> Option<Target> {
+    let gone = |id: &String| logins.is_some_and(|all| !all.contains(id));
     let t = Target {
         file: file.clone(),
         name: name.clone(),
         prod: now.environment.as_deref().is_some_and(is_prod_env),
+        deleted: now.credential.clone().filter(gone),
     };
     (t.takes(now, None) && !answered(now, store)).then_some(t)
 }
 
 /// The session's folder says how it signs in (SESS-002), or the session does, although it names nothing: a login of its own
-/// would take the place of that. A key file is another matter ([`Target::takes`]).
+/// would take the place of that. A login that it names and a key file are another matter ([`Target::takes`]).
 fn answered(e: &Entry, store: &myxterm_sessions::Store) -> bool {
     let mut e = e.clone();
-    (e.identity_file, e.ssh.certificate_file) = (None, None);
+    (e.credential, e.identity_file) = (None, None);
+    e.ssh.certificate_file = None;
     store.resolve(&e).sign_in != Source::Nothing
 }
 
@@ -229,7 +244,7 @@ impl Target {
         {
             return false;
         }
-        now.credential.is_none()
+        (now.credential.is_none() || now.credential == self.deleted)
             && !now.ssh.ask_sign_in
             && !now.desktop.blank_password
             && now.kind == self.file.kind
@@ -1424,6 +1439,31 @@ mod tests {
     }
 
     #[test]
+    fn a_list_of_logins_that_is_gone_says_nothing() {
+        crate::workspace::hosts_ui_tests::in_profile_with(
+            "moba_passwords::tests::no_list_child",
+            &[("MYXTERM_DEMO", "1")],
+        );
+    }
+
+    /// Without the file every login would count as deleted.
+    #[test]
+    #[ignore = "runs in a throw-away profile, started by a_list_of_logins_that_is_gone_says_nothing"]
+    fn no_list_child() {
+        use myxterm_vault::{Credential, Kind, Secret};
+        assert_eq!(crate::credentials_view::ids(), None);
+        let mut store = crate::credentials_view::open_store().expect("store");
+        let c = Credential::new("lab", Kind::Password);
+        let id = store
+            .add(c, &Secret::from_slice(b"generated-test"))
+            .expect("added");
+        let all = crate::credentials_view::ids().expect("a list");
+        assert!(all.contains(&id) && all.len() == 1);
+        store.delete(&id).expect("deleted");
+        assert_eq!(crate::credentials_view::ids().map(|i| i.len()), Some(0));
+    }
+
+    #[test]
     fn only_named_passwords_go_to_the_sessions_that_name_them() {
         let (offer, entries) = offer(&ini());
         let offer = offer.expect("something to offer");
@@ -1433,7 +1473,7 @@ mod tests {
         prod.environment = Some("prod".into());
         s.update(prod).expect("update");
 
-        let targets = offer.targets(&s);
+        let targets = offer.targets(&s, None);
         let key = key_for(MASTER, &offer.saved).expect("the right one");
         let p = plan(&offer.saved, &targets, &key).expect("a plan");
         assert_eq!(p.items.len(), 1);
@@ -1489,7 +1529,7 @@ mod tests {
         entries.push(twin.clone());
         let s = sessions("login", entries.clone());
         let key = key_for(MASTER, &offer.saved).expect("the right one");
-        let p = plan(&offer.saved, &offer.targets(&s), &key).expect("a plan");
+        let p = plan(&offer.saved, &offer.targets(&s, None), &key).expect("a plan");
         let item = p.items.iter().find(|i| i.name == "root@192.0.2.3");
         let item = item.expect("the login's");
         assert_eq!((item.user.as_str(), item.sessions.len()), ("root", 1));
@@ -1507,7 +1547,7 @@ mod tests {
             let offer = Offer::new(moba_saved::from_ini(&text), Vec::new(), &entries);
             let offer = offer.expect("offer");
             let s = sessions("routes", entries);
-            let p = plan(&offer.saved, &offer.targets(&s), &key).expect("a plan");
+            let p = plan(&offer.saved, &offer.targets(&s, None), &key).expect("a plan");
             (p.items.len(), p.left.get(&Why::Routes).map(Vec::len))
         };
         assert_eq!(both(None), (1, None));
@@ -1526,6 +1566,7 @@ mod tests {
                 file: s.get(id).expect("saved").clone(),
                 name: Named::Credential(name.clone()),
                 prod: false,
+                deleted: None,
             })
             .collect();
         let key = key_for(MASTER, &saved).expect("key");
@@ -1590,7 +1631,7 @@ mod tests {
             };
             targets.into_iter().map(one).collect()
         };
-        let all = links(offer.targets(&s));
+        let all = links(offer.targets(&s, None));
         let original = s.get(&sw1).expect("sw1").clone();
         let changes: [fn(&mut Entry); 10] = [
             |e| {
@@ -1614,7 +1655,7 @@ mod tests {
             change(&mut e);
             s.update(e.clone()).expect("update");
             let one: Vec<Link> = links(
-                (offer.targets(&s))
+                (offer.targets(&s, None))
                     .into_iter()
                     .filter(|t| t.file.id == sw1)
                     .collect(),
@@ -1635,6 +1676,25 @@ mod tests {
         s.update(prod).expect("update");
         let (n, unused) = link(&mut s, &all[..1]);
         assert_eq!((n, unused), (Ok(0), vec!["c-1".to_string()]));
+        // Its login was deleted: the new one takes the place, unless somebody chose another meanwhile.
+        let logins = std::collections::HashSet::from(["c-mine".to_string()]);
+        let of = |s: &Store| {
+            let targets = offer.targets(s, Some(&logins));
+            links(targets.into_iter().filter(|t| t.file.id == sw1).collect())
+        };
+        let mut gone = original.clone();
+        gone.credential = Some("c-gone".into());
+        s.update(gone.clone()).expect("update");
+        let one = of(&s);
+        assert_eq!(one.len(), 1);
+        let mut other = gone.clone();
+        other.credential = Some("c-mine".into());
+        s.update(other).expect("update");
+        assert!(of(&s).is_empty());
+        assert_eq!(link(&mut s, &one).0, Ok(0));
+        s.update(gone).expect("update");
+        assert_eq!(link(&mut s, &one).0, Ok(1));
+        assert_eq!(s.get(&sw1).expect("sw1").credential.as_deref(), Some("c-1"));
         s.update(original).expect("back");
         assert_eq!(link(&mut s, &all), (Ok(all.len()), Vec::new()));
         let e = s.get(&sw1).expect("sw1");
@@ -1654,6 +1714,7 @@ mod tests {
             },
             name: Named::Credential("n".into()),
             prod: false,
+            deleted: None,
         };
         let item = Item {
             name: "n".into(),

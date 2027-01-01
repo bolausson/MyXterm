@@ -625,7 +625,12 @@ impl Workspace {
                 .rounded(px(size::R_SM))
                 .cursor_pointer()
                 .hover(|s| s.bg(c(color::HOVER)))
-                .on_click(cx.listener(move |ws, _, _, cx| {
+                // The cross goes away: a click on it leaves the keyboard where it is, a key gives it to what is before it.
+                .on_any_mouse_down(|_, window, _| window.prevent_default())
+                .on_click(cx.listener(move |ws, ev: &gpui::ClickEvent, window, cx| {
+                    if ev.is_keyboard() {
+                        window.focus_prev(cx);
+                    }
                     ws.close_toast(id, cx);
                     cx.notify();
                 }))
@@ -807,5 +812,92 @@ mod tests {
         );
         assert_eq!(info.as_deref(), Some("Couldn't is only a word here"));
         assert_eq!(banner.as_deref(), Some("Не удалось открыть сеанс"));
+    }
+
+    #[test]
+    fn a_dismissed_toast_gives_the_terminal_the_keyboard_back() {
+        super::super::hosts_ui_tests::in_profile("workspace::toasts::tests::dismissed_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_dismissed_toast_gives_the_terminal_the_keyboard_back"]
+    fn dismissed_child(cx: &mut gpui::TestAppContext) {
+        use super::super::close_guard_ui_tests::live_tab_in;
+        let (ws, cx) = super::super::hosts_ui_tests::open(cx, 0);
+        let on_the_terminal = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, app| match ws.read(app).tabs.last() {
+                Some(Tab::Terminal(t)) => t.pane().view.focus_handle(app).is_focused(window),
+                _ => false,
+            })
+        };
+        ws.update_in(cx, |ws, window, cx| {
+            live_tab_in(ws, "web-1", None, None, cx);
+            ws.activate(ws.tabs.len() - 1, window, cx);
+            // The notes of the first start.
+            ws.toasts.clear();
+        });
+        let offer = LangToast::Offer(myxterm_l10n::Lang::from_code("de").expect("German"));
+        for button in ["toast-close", "toast-action"] {
+            ws.update(cx, |ws, cx| match button {
+                "toast-close" => ws.push_toast("Saved.".into(), cx),
+                _ => ws.push_language_toast(offer, cx),
+            });
+            cx.run_until_parked();
+            assert!(on_the_terminal(cx), "a toast takes nothing");
+            let at = match button {
+                // The cross is at the right edge of the only toast.
+                "toast-close" => {
+                    let toast = cx.debug_bounds("toasts").expect("drawn");
+                    gpui::point(toast.right() - px(23.0), toast.center().y)
+                }
+                _ => {
+                    let a = ToastAction::LanguageNotNow;
+                    let name = myxterm_l10n::with_lang(offer.lang(), || a.label());
+                    let name: &'static str = format!("toast-action-{name}").leak();
+                    cx.debug_bounds(name).expect(name).center()
+                }
+            };
+            cx.simulate_click(at, gpui::Modifiers::none());
+            cx.run_until_parked();
+            ws.read_with(cx, |ws, _| assert!(ws.toasts.is_empty(), "{button}"));
+            assert!(on_the_terminal(cx), "{button}");
+        }
+        // By key the cross had the keyboard.
+        ws.update(cx, |ws, cx| ws.push_toast("Saved.".into(), cx));
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            // The last one of the window.
+            window.blur(cx);
+            window.focus_prev(cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        let keystroke = gpui::Keystroke::parse("enter").expect("key");
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.toasts.is_empty()));
+        let (somewhere, root) = cx.update(|window, app| {
+            let root = ws.read(app).root_focus(window);
+            (
+                window.focused(app).is_some(),
+                window.focused(app) == Some(root),
+            )
+        });
+        assert!(somewhere && !root, "it went nowhere");
+        assert!(!on_the_terminal(cx), "a terminal gets it by nothing");
+        // The other buttons do nothing there, and take nothing.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.push_toast("Saved.".into(), cx);
+            ws.refocus_active(window, cx);
+        });
+        cx.run_until_parked();
+        let toast = cx.debug_bounds("toasts").expect("drawn");
+        let cross = gpui::point(toast.right() - px(23.0), toast.center().y);
+        for button in [MouseButton::Right, MouseButton::Middle] {
+            cx.simulate_mouse_down(cross, button, gpui::Modifiers::none());
+            cx.simulate_mouse_up(cross, button, gpui::Modifiers::none());
+            cx.run_until_parked();
+            assert!(on_the_terminal(cx), "{button:?}");
+        }
     }
 }

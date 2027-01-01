@@ -138,7 +138,7 @@ mod tests {
         let mut prod = s.get("xshell:b").expect("b").clone();
         prod.environment = Some("prod".into());
         s.update(prod).expect("update");
-        let targets = offer.targets(&s);
+        let targets = offer.targets(&s, None);
         assert_eq!(targets.len(), 6);
 
         for wrong in ["", "master-pass-1", "\u{fc}"] {
@@ -197,7 +197,7 @@ mod tests {
         list.push(("long", &long, "ops", ONE));
         let (offer, entries) = import(&list);
         let s = sessions("many", entries);
-        let targets = offer.expect("passwords").targets(&s);
+        let targets = offer.expect("passwords").targets(&s, None);
         let (p, _) = plan(&targets, MASTER).expect("the right one");
         assert_eq!(p.items.len(), 71);
         assert_eq!(p.left[&Why::Unusable], ["ops@*.example"]);
@@ -214,7 +214,7 @@ mod tests {
             credential: "c-1".into(),
             user: "ops".into(),
         };
-        let shown = offer.targets(&s).remove(0);
+        let shown = offer.targets(&s, None).remove(0);
         let changes: [fn(&mut Entry); 7] = [
             |e| e.host = "192.0.2.9".into(),
             |e| e.port = Some(2222),
@@ -229,7 +229,7 @@ mod tests {
             let mut e = original.clone();
             change(&mut e);
             s.update(e.clone()).expect("update");
-            assert!(offer.targets(&s).is_empty(), "promised: {e:?}");
+            assert!(offer.targets(&s, None).is_empty(), "promised: {e:?}");
             let (n, unused) = link(&mut s, &[link_to(shown.clone())]);
             assert_eq!((n, unused), (Ok(0), vec!["c-1".to_string()]), "{e:?}");
             assert_eq!(s.get("xshell:a").expect("a").credential, e.credential);
@@ -241,7 +241,7 @@ mod tests {
             (e.credential.as_deref(), e.user.as_deref()),
             (Some("c-1"), Some("ops"))
         );
-        assert!(offer.targets(&s).is_empty(), "nothing left to offer");
+        assert!(offer.targets(&s, None).is_empty(), "nothing left to offer");
     }
 
     /// A folder's sign-in is the user's choice for the sessions in it (SESS-002): a login of its own would take its place.
@@ -257,7 +257,7 @@ mod tests {
             credential: "c-1".into(),
             user: "ops".into(),
         };
-        let shown = offer.targets(&s).remove(0);
+        let shown = offer.targets(&s, None).remove(0);
         for with in [SignInWith::Login("c-folder".into()), SignInWith::Keys] {
             let sign_in = FolderSignIn {
                 with: Some(with),
@@ -268,7 +268,7 @@ mod tests {
                 sign_in: Some(sign_in),
             })
             .expect("set");
-            assert!(offer.targets(&s).is_empty() && !offer.any_after_import(&s));
+            assert!(offer.targets(&s, None).is_empty() && !offer.any_after_import(&s, None));
             assert_eq!(link(&mut s, &[link_to(shown.clone())]).0, Ok(0));
         }
         s.apply(Op::SetFolderSignIn {
@@ -281,7 +281,7 @@ mod tests {
         let mut e = original.clone();
         e.own.sign_in = true;
         s.update(e).expect("update");
-        assert!(offer.targets(&s).is_empty());
+        assert!(offer.targets(&s, None).is_empty());
         s.update(original).expect("back");
         assert_eq!(link(&mut s, &[link_to(shown)]).0, Ok(1));
     }
