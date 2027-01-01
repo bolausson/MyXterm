@@ -235,7 +235,7 @@ fn line_child(cx: &mut TestAppContext) {
             menu.rows.iter().position(|(t, _)| *t == to)
         });
         let i = i.expect("a row");
-        click(["send-to-0", "send-to-1", "send-to-2"][i], cx);
+        click(["send-to-0", "send-to-1", "send-to-2", "send-to-3"][i], cx);
         assert_eq!(ws.read_with(cx, |ws, _| ws.send.to), to);
     };
     let counts = |cx: &mut VisualTestContext| {
@@ -243,10 +243,43 @@ fn line_child(cx: &mut TestAppContext) {
             To::ALL.map(|to| ws.targets(MAIN_STRIP, to, cx).len())
         })
     };
-    // No group of tabs, and one visible session: both are the current session.
-    assert_eq!(counts(cx), [1, 1, 1, 3]);
+    // No group of tabs, one visible session and one area: all three are the current session.
+    assert_eq!(counts(cx), [1, 1, 1, 1, 3]);
+    click("send-to", cx);
+    ws.read_with(cx, |ws, _| {
+        let menu = ws.send.menu.as_ref().expect("open");
+        assert!(menu.rows.iter().all(|(t, _)| *t != To::Area));
+    });
+    cx.simulate_keystrokes("escape");
+    // In two tab areas: what one area has, what the window has, and what both show.
+    cx.update(|window, app| {
+        ws.update(app, |ws, cx| {
+            let ti = ws.tab_of_view(&p.view).expect("tab");
+            ws.tab_to_new_area(ti, crate::tab_areas::Side::Right, window, cx)
+        })
+    });
+    cx.run_until_parked();
+    let front = ws.read_with(cx, |ws, cx| {
+        To::ALL.map(|to| ws.targets(ws.front_strip(), to, cx).len())
+    });
+    assert_eq!(front, [1, 1, 1, 2, 3]);
+    assert_eq!(counts(cx), [1, 1, 2, 2, 3]);
+    cx.update(|window, app| {
+        ws.update(app, |ws, cx| {
+            let ti = ws.tab_of_view(&p.view).expect("tab");
+            ws.tab_to_area(
+                ti,
+                crate::tab_areas::FIRST,
+                myxterm_tab_groups::Onto::End,
+                window,
+                cx,
+            )
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(counts(cx), [1, 1, 1, 1, 3]);
     grouped(&ws, "Ours", &[&a, &b, &p], cx);
-    assert_eq!(counts(cx), [1, 3, 1, 3]);
+    assert_eq!(counts(cx), [1, 3, 1, 1, 3]);
     cx.update(|window, app| {
         let line = ws.read(app).send.lines[&WinId::MAIN]
             .input

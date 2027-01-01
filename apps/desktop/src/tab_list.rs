@@ -1,10 +1,13 @@
 //! The open tabs as a list at the side of a window (APP-126), a choice instead of the bar over it. The same pills as in
 //! the bar, one below the other; only the rows in sight are made. The list has a handle for its width (side_handle.rs)
 //! and never opens or closes by itself, so a terminal beside it keeps its size.
+//!
+//! With several tab areas (TERM-129) the main window's list has all of them, one below the other in reading order, each
+//! under a heading; the marked one's heading is in the accent colour. The areas have no tab bars then.
 
 use super::*;
 use myxterm_l10n::tr;
-use myxterm_tab_groups::Item;
+use myxterm_tab_groups::{Item, Onto};
 
 const DEFAULT: f32 = 208.0;
 /// The least and the most a user can set. The window has the last word: never more than [`MAX_SHARE`] of it.
@@ -20,7 +23,78 @@ pub(super) fn width_in(vw: f32, set: Option<f32>) -> f32 {
     set.unwrap_or(DEFAULT).clamp(MIN, most)
 }
 
+/// A row of the list.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Row {
+    /// The heading of the `n`th tab area (from 1), which is strip `s`.
+    Area { n: usize, s: usize },
+    /// Something of strip `s`.
+    Of(usize, Item),
+}
+
 impl Workspace {
+    /// The strips whose tabs the list of strip `s`'s window has, in its order.
+    fn listed(&self, s: usize) -> Vec<usize> {
+        if self.is_detached(s) {
+            return vec![s];
+        }
+        let ids = self.areas.ids().into_iter();
+        ids.filter_map(|g| self.strip_of_area(g)).collect()
+    }
+
+    /// The rows of the list of strip `s`'s window.
+    fn list_rows(&self, s: usize) -> Vec<Row> {
+        let strips = self.listed(s);
+        let several = strips.len() > 1;
+        let of = |(n, s): (usize, usize)| {
+            let head = several.then_some(Row::Area { n: n + 1, s });
+            (head.into_iter()).chain(self.strip_items(s).into_iter().map(move |x| Row::Of(s, x)))
+        };
+        strips.into_iter().enumerate().flat_map(of).collect()
+    }
+
+    fn list_scroll(&self, s: usize) -> &gpui::UniformListScrollHandle {
+        let s = if self.is_detached(s) { s } else { MAIN_STRIP };
+        &self.strips[s].list_scroll
+    }
+
+    /// The heading of a tab area: a click marks it, a tab dropped on it goes last there.
+    fn area_row(&self, n: usize, s: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let g = self.strips[s].area;
+        let marked = s == self.front_strip();
+        let name = tr!(ctx = "heading in the list of open tabs", "Area {n}", n = n);
+        focusable_flat(div().id(("tab-list-area", g)))
+            .debug_selector(move || format!("tab-list-area-{g}"))
+            .role(gpui::Role::Button)
+            .aria_label(name.clone())
+            .aria_selected(marked)
+            .h(px(28.0))
+            .px(px(8.0))
+            .flex()
+            .items_center()
+            .rounded(px(size::R_MD))
+            .cursor_pointer()
+            .text_size(px(size::UI_SECONDARY))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(c(if marked {
+                color::ACCENT
+            } else {
+                color::TEXT_SECONDARY
+            }))
+            .hover(|s| s.bg(c(color::HOVER)))
+            .on_click(cx.listener(move |ws, _, window, cx| ws.focus_area(g, window, cx)))
+            .drag_over::<tab_menu_view::DraggedTab>(|style, _, _, _| style.bg(c(color::SELECTED)))
+            .on_drop(
+                cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                    if let Some(s) = ws.strip_of_area(g) {
+                        ws.drop_in_strip(d, s, Onto::End, window, cx);
+                    }
+                }),
+            )
+            .child(name)
+            .into_any_element()
+    }
+
     fn tab_list_w(&self, window: &Window) -> f32 {
         width_in(window.viewport_size().width.into(), self.tabs_width)
     }
@@ -78,7 +152,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let front = window.is_window_active();
-        let n = self.strip_items(s).len();
+        let n = self.list_rows(s).len();
         let win = self.strips[s].win;
         let rows = gpui::uniform_list(
             "tab-list-rows",
@@ -87,21 +161,22 @@ impl Workspace {
                 let Some(s) = ws.strip_ix(win) else {
                     return Vec::new();
                 };
-                let (items, start, active) =
-                    (ws.strip_items(s), ws.strip_start(s), ws.active_of(s));
+                let rows = ws.list_rows(s);
                 range
                     .filter_map(|n| {
-                        let grouped;
-                        let row = match items.get(n)? {
-                            Item::Label(id) => {
-                                grouped = false;
-                                ws.group_label(*id, s, true, cx)?
+                        let mut grouped = false;
+                        let row = match *rows.get(n)? {
+                            Row::Area { n, s } => ws.area_row(n, s, cx),
+                            Row::Of(s, Item::Label(id)) => {
+                                ws.group_label(id, s, true, cx)?.into_any_element()
                             }
-                            Item::Tab(l) => {
-                                let i = start + l;
+                            Row::Of(s, Item::Tab(l)) => {
+                                let i = ws.strip_start(s) + l;
                                 let key = ws.tabs.get(i)?.key();
                                 grouped = ws.groups.group_of(key).is_some();
-                                ws.tab_pill(i, i == active, None, front, cx)?
+                                let front = front && (ws.is_detached(s) || s == ws.front_strip());
+                                ws.tab_pill(i, i == ws.active_of(s), None, front, cx)?
+                                    .into_any_element()
                             }
                         };
                         Some(
@@ -116,7 +191,7 @@ impl Workspace {
                     .collect()
             }),
         )
-        .track_scroll(&self.strips[s].list_scroll)
+        .track_scroll(self.list_scroll(s))
         .flex_1()
         .min_h_0();
         div()
@@ -132,14 +207,17 @@ impl Workspace {
                 style.border_b_2().border_color(c(color::ACCENT))
             })
             .on_drop(
-                cx.listener(move |ws, d: &tab_menu_view::DraggedTab, _, cx| {
-                    if let Some(s) = ws.strip_ix(win) {
-                        ws.drop_tab(d, ws.strip_range(s).end, cx);
+                cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                    let last = ws.strip_ix(win).and_then(|s| ws.listed(s).pop());
+                    if let Some(s) = last {
+                        ws.drop_in_strip(d, s, Onto::End, window, cx);
                     }
                 }),
             )
             .on_drop(cx.listener(|ws, d: &tab_groups_view::DraggedGroup, _, cx| {
-                ws.drop_group(d, None, cx);
+                if let Some(s) = ws.group_strip(d.id) {
+                    ws.drop_group(d, s, None, cx);
+                }
             }))
             .on_mouse_down(
                 MouseButton::Right,
@@ -167,7 +245,7 @@ impl Workspace {
                             .text_color(c(color::TEXT_SECONDARY))
                             .child(tr!(ctx = "heading of the list of open tabs", "Tabs")),
                     )
-                    .child(self.plus_buttons(cx))
+                    .child(self.plus_buttons(MAIN_STRIP, cx))
                     .children(self.new_window_target(s, cx)),
             )
             .child(rows)
@@ -179,9 +257,9 @@ impl Workspace {
         let Some(l) = self.active_of(s).checked_sub(start) else {
             return;
         };
-        if let Some(n) = (self.strip_items(s).iter()).position(|x| *x == Item::Tab(l)) {
-            self.strips[s]
-                .list_scroll
+        let row = Row::Of(s, Item::Tab(l));
+        if let Some(n) = self.list_rows(s).iter().position(|x| *x == row) {
+            self.list_scroll(s)
                 .scroll_to_item(n, gpui::ScrollStrategy::Nearest);
         }
     }

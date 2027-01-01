@@ -24,6 +24,7 @@ pub fn side_title(menu: &str) -> &'static str {
     match menu {
         SESSION => tr!(ctx = "menu title", "Import from"),
         VIEW => tr!(ctx = "menu title", "Theme"),
+        PANE => tr!(ctx = "menu title", "Tab areas"),
         _ => "", // l10n: not-ui no other menu has a submenu
     }
 }
@@ -68,6 +69,7 @@ const MENU_GROUPS: &[&[&str]] = &[
         "a-rename-tab",
         "a-tab-actions",
     ],
+    &["a-area-right"],
     // Tools
     &["a-creds", "a-keys"],
     &[
@@ -98,6 +100,10 @@ pub fn side_rows(menu: &str) -> Vec<Cmd> {
     all.filter(|c| c.section == menu && c.side.is_some())
         .collect()
 }
+
+/// The most rows of a menu, so that none scrolls: 13 with four lines between areas are 410 px.
+#[cfg(test)]
+const MENU_ROWS: usize = 13;
 
 /// The rows of a menu (one of [`MENUS`]), in the order shown. The one with a [`Cmd::side`] name stands for the submenu
 /// ([`side_title`], [`side_rows`]). A command without a group comes last.
@@ -1080,6 +1086,87 @@ pub(crate) fn commands_of(store: bool) -> Vec<Cmd> {
             "desktop",
             tr!("Move tab to main window"),
             MoveTabToMainWindow
+        ),
+        // TERM-129: in a submenu; the menu of a tab and of a tab bar have them, too.
+        i!(
+            tr!(ctx = "tab areas", "New on the right"),
+            "a-area-right",
+            PANE,
+            "chevron-right",
+            tr!("New tab area on the right"),
+            NewAreaRight
+        ),
+        i!(
+            tr!(ctx = "tab areas", "New on the left"),
+            "a-area-left",
+            PANE,
+            "chevron-left",
+            tr!("New tab area on the left"),
+            NewAreaLeft
+        ),
+        i!(
+            tr!(ctx = "tab areas", "New above"),
+            "a-area-above",
+            PANE,
+            "chevron-up",
+            tr!("New tab area above"),
+            NewAreaAbove
+        ),
+        i!(
+            tr!(ctx = "tab areas", "New below"),
+            "a-area-below",
+            PANE,
+            "chevron-down",
+            tr!("New tab area below"),
+            NewAreaBelow
+        ),
+        i!(
+            tr!(ctx = "tab areas", "Next area"),
+            "a-area-next",
+            PANE,
+            "columns",
+            tr!("Next tab area"),
+            NextTabArea
+        ),
+        i!(
+            tr!(ctx = "tab areas", "Previous area"),
+            "a-area-prev",
+            PANE,
+            "columns",
+            tr!("Previous tab area"),
+            PrevTabArea
+        ),
+        i!(
+            tr!(ctx = "tab areas", "Side by side"),
+            "a-area-cols",
+            PANE,
+            "columns",
+            tr!("Tab areas side by side"),
+            AreasSideBySide
+        ),
+        i!(
+            tr!(ctx = "tab areas", "One below the other"),
+            "a-area-rows",
+            PANE,
+            "split-down",
+            tr!("Tab areas below each other"),
+            AreasStacked
+        ),
+        i!(
+            tr!(ctx = "tab areas", "Equal sizes"),
+            "a-area-equal",
+            PANE,
+            "grid",
+            tr!("Equal tab area sizes"),
+            EqualTabAreas
+        ),
+        i!(
+            tr!(ctx = "tab areas", "Close this area"),
+            "a-area-close",
+            PANE,
+            "close",
+            tr!("Close this tab area"),
+            CloseTabArea
         ),
         c!(
             "a-layout",
@@ -2981,7 +3068,7 @@ mod tests {
         );
         for m in MENUS {
             let n = menu_rows(m).len();
-            assert!(n <= 12, "{m} has {n} rows: menus must not scroll");
+            assert!(n <= MENU_ROWS, "{m} has {n} rows: menus must not scroll");
         }
         // A submenu is in one piece, and complete.
         let side = |menu: &str| {
@@ -3006,7 +3093,8 @@ mod tests {
             side(VIEW),
             ["System", "Dark", "Graphite", "Light", "High contrast"]
         );
-        assert_eq!(cmds.iter().filter(|c| c.side.is_some()).count(), 12);
+        assert_eq!(side(PANE).len(), 10);
+        assert_eq!(cmds.iter().filter(|c| c.side.is_some()).count(), 22);
         for c in &cmds {
             assert!(
                 c.label.chars().count() <= 28,

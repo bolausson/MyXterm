@@ -84,7 +84,7 @@ impl Workspace {
     /// terminal's isn't one: its tabs come back in the main window.
     pub(super) fn windows_of(&self, tabs: &mut [(usize, SavedTab)]) -> Vec<SavedWindow> {
         let mut out = Vec::new();
-        for s in MAIN_STRIP + 1..self.strips.len() {
+        for s in self.main_strips().end..self.strips.len() {
             if self.strip_is_drop(s) {
                 continue;
             }
@@ -116,7 +116,13 @@ impl Workspace {
         made: &mut Windows,
     ) -> usize {
         let Some(n) = (t.window).filter(|n| *n < w.windows.len() && self.terminals_only(t)) else {
-            return MAIN_STRIP;
+            // In the tab area in front; what can only be in the first one goes there, and its whole group with it.
+            let first = |x: &SavedTab| !self.terminals_only(x);
+            let with = |x: &&SavedTab| t.group.is_some() && x.group == t.group;
+            return match first(t) || w.tabs.iter().filter(with).any(first) {
+                true => MAIN_STRIP,
+                false => self.front_strip(),
+            };
         };
         if let Some(s) = made.0.get(&n).and_then(|win| self.strip_ix(*win)) {
             return s;

@@ -4535,6 +4535,14 @@ impl CommanderView {
         left || shown || !fc.renames().is_empty()
     }
 
+    /// Whether a press at `at` is on a scroll bar or on the queue's handle: it takes no keyboard.
+    pub(crate) fn quiet_at(&self, at: gpui::Point<gpui::Pixels>, cx: &App) -> bool {
+        [Side::Local, Side::Remote]
+            .iter()
+            .any(|side| self.panel(*side).list.bar_at(at))
+            || (self.has_transfers(cx) && self.pane.quiet_at(at, cx))
+    }
+
     /// The function bar: every F-key action as a button with its keycaps (the mouse and discoverability route).
     fn function_bar(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let free = self.card.is_none();

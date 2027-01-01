@@ -588,7 +588,9 @@ impl Workspace {
             return;
         }
         let here = self.active_in(window);
-        match from.filter(|v| self.tab_of_view(v) == Some(here)) {
+        // Also in another tab area.
+        let seen = |i| self.is_shown(i) && self.same_window(i, here);
+        match from.filter(|v| self.tab_of_view(v).is_some_and(seen)) {
             Some(v) => window.focus(&v.focus_handle(cx), cx),
             None => self.refocus_active(window, cx),
         }

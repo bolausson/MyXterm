@@ -135,6 +135,8 @@ struct State {
     copied: Option<Instant>,
     /// What has the keyboard in each window when nothing else has: a press on a text must not put it there.
     roots: HashMap<WindowId, FocusHandle>,
+    /// The same for the parts of a window (tab areas), for what is in them.
+    areas: HashMap<WindowId, Vec<FocusHandle>>,
     keys: Option<Subscription>,
 }
 
@@ -478,6 +480,12 @@ pub fn root(focus: Option<&FocusHandle>, window: &Window, cx: &mut App) {
     }
 }
 
+/// Tells which parts of the window take the keyboard when a press in them is for nothing else.
+pub fn areas(areas: Vec<FocusHandle>, window: &Window, cx: &mut App) {
+    let id = window.window_handle().window_id();
+    cx.default_global::<State>().areas.insert(id, areas);
+}
+
 /// The open right-click menu of this window, to be drawn above everything.
 pub fn menu_box(window: &Window, cx: &mut App) -> Option<AnyElement> {
     let id = window.window_handle().window_id();
@@ -759,9 +767,14 @@ impl SelectText {
             // The keyboard stays where it is, unless something under the pointer takes it: the window's root would,
             // and then the terminal had lost it.
             let root = state.roots.get(&r.0).cloned();
+            let areas = state.areas.get(&r.0).cloned().unwrap_or_default();
             if let (Some(root), Some(was)) = (root, window.focused(cx)) {
                 window.defer(cx, move |window, cx| {
-                    if root.is_focused(window) && was != root {
+                    // Of a part only what was in it: a press in another part means that one.
+                    let area = areas
+                        .iter()
+                        .any(|a| a.is_focused(window) && a.contains(&was, window));
+                    if was != root && (root.is_focused(window) || area) {
                         window.focus(&was, cx);
                     }
                 });

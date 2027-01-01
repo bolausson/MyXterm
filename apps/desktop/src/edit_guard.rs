@@ -681,6 +681,12 @@ impl Workspace {
         }
         if open {
             self.ensure_files(s, cx);
+            // The other tab areas' docks may open with it.
+            for s in self.main_strips() {
+                if self.has_areas() && self.dock_visible(s, cx) {
+                    self.ensure_files(s, cx);
+                }
+            }
         }
         cx.notify();
         if !open {
@@ -1407,9 +1413,18 @@ mod tests {
         assert_eq!(
             calls("self.remove_tab("),
             [
-                ("workspace.rs", 2),
+                ("workspace.rs", 1),
                 ("tab_window.rs", 2),
                 ("pane_move.rs", 2),
+                ("workspaces_view.rs", 1)
+            ]
+        );
+        // `close`, and tabs that go to another window or tab area.
+        assert_eq!(
+            calls("self.take_tab("),
+            [
+                ("workspace.rs", 1),
+                ("tab_window.rs", 4),
                 ("workspaces_view.rs", 1)
             ]
         );

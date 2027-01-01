@@ -154,6 +154,11 @@ pub(crate) mod strips;
 mod sync_page;
 #[path = "sync_run.rs"]
 mod sync_run;
+#[cfg(test)]
+#[path = "tab_area_tests.rs"]
+mod tab_area_tests;
+#[path = "tab_area_view.rs"]
+pub(crate) mod tab_area_view;
 #[path = "tab_history.rs"]
 mod tab_history;
 #[path = "tab_menu_view.rs"]
@@ -1040,7 +1045,7 @@ pub struct Workspace {
     arm_timer: Option<gpui::Task<()>>,
     /// Where the strip's "Include all PROD/ADMIN" control was last drawn (`None` when it isn't): a press there is its
     /// own, never "another press" that clears the arm it confirms.
-    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<Option<gpui::Hitbox>>>,
+    mi_all_hitbox: std::rc::Rc<std::cell::RefCell<std::collections::HashMap<u64, gpui::Hitbox>>>,
     /// Tabs waiting for "close anyway?" because they hold live sessions, by key (TAB_MENU_R1 M1: resolved when the
     /// sheet is answered, so a tab opened or closed meanwhile never shifts the close onto another tab).
     pending_close: Option<Vec<u64>>,
@@ -1175,6 +1180,9 @@ pub struct Workspace {
     split_drag: Option<pane_split::SplitDrag>,
     /// A tab being dragged (issue #213: it can join the tab on screen).
     tab_drag: Option<tab_split_drag::TabDrag>,
+    /// The main window's tab areas (TERM-129, `tab_area_view.rs`), and the divider between two of them being dragged.
+    areas: crate::tab_areas::Areas,
+    area_drag: Option<crate::tab_areas::Divider>,
     menu: Option<ContextMenu>,
     /// The tab and strip menus own the keyboard while open (TAB_MENU_R1 M3): this is their focus, and
     /// `menu_return` is what had focus before, given back exactly on Esc, click-out or a row that stays here.
@@ -1955,6 +1963,8 @@ impl Workspace {
             download_folder_input: None,
             split_drag: None,
             tab_drag: None,
+            areas: crate::tab_areas::Areas::default(),
+            area_drag: None,
             menu: None,
             menu_focus: cx.focus_handle(),
             menu_return: None,
@@ -4517,10 +4527,11 @@ impl Workspace {
             return false;
         }
         match self.armed.as_ref().map(|a| a.target) {
+            // The armed tab's own control: another tab area may show one, too (TERM-129).
             Some(multi_input::Target::AllGuarded) => self
-                .mi_all_hitbox
-                .borrow()
+                .armed
                 .as_ref()
+                .and_then(|a| Some(self.mi_all_hitbox.borrow().get(&a.tab)?.clone()))
                 .is_some_and(|h| h.is_hovered_at(ev.position, window)),
             Some(multi_input::Target::Pane(_)) => self
                 .armed_pane()
@@ -5056,6 +5067,12 @@ impl Workspace {
         };
         let sheet = crate::close_sheet::sheet_with_work(&scope, &live, runs, &work);
         let sheet = crate::close_sheet::with_files_work(sheet, files);
+        let pinned = if tabs.len() > 1 {
+            self.pinned_in(tabs)
+        } else {
+            0
+        };
+        let sheet = crate::close_sheet::with_pinned(sheet, pinned);
         crate::close_sheet::with_leftovers(sheet, names, left)
     }
 
@@ -5665,7 +5682,8 @@ impl Workspace {
                 // Dropping the pane ends its session (issue #342: a move takes the same path and keeps it).
                 drop(self.remove_pane(ti, pi, cx));
             }
-            if self.is_shown(ti) {
+            // A pane that goes in another tab area leaves the keyboard in this one (TERM-129).
+            if self.active_in(window) == ti {
                 self.activate(ti, window, cx);
             }
             // The closed pane may have been the one keeping its tab's place in the bulk-connect queue: no pane event
@@ -5709,7 +5727,7 @@ impl Workspace {
         if matches!(self.tabs.get(self.active_of(s)), Some(Tab::Terminal(t)) if t.panes.len() > 1) {
             kc.add(crate::SPLIT_TAB);
         }
-        let form = s == MAIN_STRIP && self.editor.is_some();
+        let form = self.main_strips().contains(&s) && self.editor.is_some();
         if self.shift_arrows && !form {
             kc.add(crate::keybinds::SHIFT_ARROWS);
         }
@@ -5807,7 +5825,7 @@ impl Workspace {
     fn root_focus(&self, window: &Window) -> FocusHandle {
         let s = self.strip_in(window);
         match &self.strips[s].focus {
-            Some(f) if s != MAIN_STRIP => f.clone(),
+            Some(f) if self.is_detached(s) => f.clone(),
             _ => self.focus.clone(),
         }
     }
@@ -5841,8 +5859,11 @@ impl Workspace {
         // Issue #342: a tab shown by another window is activated in that window, which comes forward when the user
         // acted in this one (the window in front). A window still opening shows it when it opens.
         let s = self.strip_of(i);
-        let here = self.strip_of_handle(window.window_handle());
-        if here.is_some_and(|h| h != s) || (here.is_none() && s != MAIN_STRIP) {
+        let there = self.strips[s].win;
+        let here = self
+            .strip_of_handle(window.window_handle())
+            .map(|h| self.strips[h].win);
+        if here.unwrap_or(strips::WinId::MAIN) != there {
             let raise = window.is_window_active();
             // TERM-101: the user asked for a tab of the hidden drop-down terminal.
             let hidden = self.strip_hidden(s);
@@ -5854,7 +5875,7 @@ impl Workspace {
                 return;
             }
             let key = self.tabs[i].key();
-            self.in_strip(self.strips[s].win, cx, move |ws, window, cx| {
+            self.in_strip(there, cx, move |ws, window, cx| {
                 if let Some(i) = ws.tab_index(key) {
                     ws.activate(i, window, cx);
                     if raise && hidden {
@@ -5880,12 +5901,15 @@ impl Workspace {
         // The Add grant sheet belongs to the AI agents page: leaving the page closes it, so nothing typed can reach a
         // tab behind its scrim (step-3d-2 review S5). The page lives in the main window only (issue #342): a tab
         // switch in a detached window leaves it as it is.
+        // Another tab area coming to the front leaves the page, too (TERM-129): its scrim covers the whole window.
         #[cfg(feature = "agents")]
-        if s == MAIN_STRIP && !matches!(self.tabs[i], Tab::AgentsPage) {
+        if !self.is_detached(s) && !matches!(self.tabs[i], Tab::AgentsPage) {
             self.agents.page.draft = None;
         }
+        // The tab's area comes to the front with it (TERM-129).
+        let other_area = !self.is_detached(s) && self.areas.set_front(self.strips[s].area);
         // A two-step include armed in one tab never confirms in another (MULTI_HOST_SPLIT.md §2.4).
-        let moved = self.active_of(s) != i;
+        let moved = self.active_of(s) != i || other_area;
         if moved {
             self.disarm(cx);
         }
@@ -5896,6 +5920,7 @@ impl Workspace {
         // A session edited to PROD since this cold tab was restored: the card starts on its body, not Connect.
         self.refresh_cold_gate(i);
         let key = self.tabs[i].key();
+        self.strips[s].shown = Some(key);
         self.tab_mru.retain(|k| *k != key);
         self.tab_mru.insert(0, key);
         self.tab_mru.truncate(256);
@@ -5945,9 +5970,21 @@ impl Workspace {
             Tab::Cold(t) => t.take_keyboard(window, cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
+        self.show_desktops(s, window, cx);
+        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
+        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
+            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
+        }
         self.keep_sheet(moved, window, cx);
+        self.tabs_changed(cx);
+        cx.notify();
+    }
+
+    /// Remote desktops of strip `s` know whether they are the tab it shows.
+    fn show_desktops(&mut self, s: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let i = self.active_of(s);
         // Hidden RDP tabs draw nothing and ask their server to stop sending (RDP_EMBED_R1 Q4, P-10). Only this
-        // window's: another window shows its own active tab.
+        // strip's: another one shows its own active tab.
         let range = self.strip_range(s);
         let rdp: Vec<(usize, Entity<crate::rdp_view::RdpView>)> = self
             .tabs
@@ -5976,12 +6013,6 @@ impl Workspace {
         for (j, v) in vnc {
             v.update(cx, |v, cx| v.set_visible(j == i, window, cx));
         }
-        // R1 N4: a cold tab of local shells only starts when it is looked at (no network, no credentials).
-        if matches!(&self.tabs[i], Tab::Cold(t) if t.starts_at_a_look()) {
-            self.connect_cold(i, workspaces_view::Why::Looked, window, cx);
-        }
-        self.tabs_changed(cx);
-        cx.notify();
     }
 
     /// Creates the active SSH tab's Files panel on first use (bound to that tab's host for its lifetime).
@@ -6536,7 +6567,25 @@ impl Workspace {
     }
 
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
-    fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+    fn request_close(&mut self, tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        self.request_close_if(tabs, false, window, cx)
+    }
+
+    /// How many of `tabs` are pinned.
+    fn pinned_in(&self, tabs: &[usize]) -> usize {
+        let pinned =
+            |i: &&usize| (self.tabs.get(**i)).is_some_and(|t| self.groups.is_pinned(t.key()));
+        tabs.iter().filter(pinned).count()
+    }
+
+    /// [`Self::request_close`]; `ask`: with the question, whatever is in the tabs.
+    fn request_close_if(
+        &mut self,
+        mut tabs: Vec<usize>,
+        ask: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
         if tabs.is_empty() {
             return;
@@ -6545,7 +6594,7 @@ impl Workspace {
         if self.edits_guard(edit_guard::GuardThen::Close(keys), window, cx) {
             return;
         }
-        if !self.close_asks(&tabs, cx) {
+        if !ask && !self.close_asks(&tabs, cx) {
             self.close_now(tabs, window, cx);
         } else if !self.sheet_taken_elsewhere(window, cx) {
             self.claim_sheet(window);
@@ -6617,8 +6666,6 @@ impl Workspace {
     fn close_now(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
         tabs.sort_unstable();
         tabs.dedup();
-        // The window the close was asked in shows its next tab (a close covers one window's tabs).
-        let shown = self.strip_in(window);
         for &i in tabs.iter().rev() {
             if i < self.tabs.len() {
                 self.remember_closed_tab(i, cx);
@@ -6637,8 +6684,8 @@ impl Workspace {
             quit_app(cx);
             return;
         }
-        let next = self.active_of(shown);
-        self.activate(next, window, cx);
+        // The window the close was asked in shows its next tab (a close covers one window's tabs).
+        self.after_close(window, cx);
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -6681,7 +6728,8 @@ impl Workspace {
         }
         self.remember_closed_tab(i, cx);
         let s = self.strip_of(i);
-        let gone = self.remove_tab(i);
+        // A background tab that ends by itself leaves the shown one shown.
+        let gone = self.take_tab(i);
         self.forget_tab(gone.key());
         #[cfg(feature = "agents")]
         self.agents_tab_closed(&gone, cx);
@@ -6689,8 +6737,13 @@ impl Workspace {
             quit_app(cx); // last tab closed: quit, like closing the last window
             return;
         }
-        let next = self.active_of(s);
-        self.activate(next, window, cx);
+        if self.is_detached(s) {
+            let next = self.active_of(s);
+            self.activate(next, window, cx);
+        } else {
+            // A session that ended by itself in another tab area doesn't take the keyboard from this one.
+            self.after_close(window, cx);
+        }
         // A closed tab may have held a place in the bulk-connect queue.
         self.queue_event(window, cx);
         // The tab list changed (a detached window left without tabs closes after this change).
@@ -8101,7 +8154,10 @@ impl Workspace {
         front: bool,
         cx: &mut Context<Self>,
     ) -> Option<gpui::Stateful<gpui::Div>> {
+        use myxterm_tab_groups::Onto;
         let tab = self.tabs.get(i)?;
+        // The tabs before this one in its own bar: the marker goes on the side a dragged one will land.
+        let before = self.strip_start(self.strip_of(i))..i;
         let size = crate::tab_overflow::tab_size(self.tab_width);
         let part = self.tab_parts(tab, size.dot, cx);
         let row = widths.is_none();
@@ -8304,6 +8360,7 @@ impl Workspace {
                 )
             })
             .when(!home, |d| {
+                let tabs_before = before.clone();
                 d.on_drag_move(cx.listener(
                     move |ws, ev: &gpui::DragMoveEvent<tab_menu_view::DraggedTab>, _, cx| {
                         let inside = ev.bounds.contains(&ev.event.position);
@@ -8314,12 +8371,17 @@ impl Workspace {
                     if dragged.key == key {
                         style
                     } else {
-                        drop_edge(style, dragged.from < i, !row)
+                        drop_edge(style, tabs_before.contains(&dragged.from), !row)
                     }
                 })
                 .on_drop(
-                    cx.listener(move |ws, d: &tab_menu_view::DraggedTab, _, cx| {
-                        ws.drop_tab(d, i, cx);
+                    cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                        // The tab it was dropped on, wherever that is now.
+                        if let Some(i) = ws.tab_index(key) {
+                            let s = ws.strip_of(i);
+                            let onto = Onto::Tab(i - ws.strip_start(s));
+                            ws.drop_in_strip(d, s, onto, window, cx);
+                        }
                     }),
                 )
                 .drag_over::<tab_groups_view::DraggedGroup>(move |style, d, _, _| {
@@ -8327,7 +8389,9 @@ impl Workspace {
                 })
                 .on_drop(cx.listener(
                     move |ws, d: &tab_groups_view::DraggedGroup, _, cx| {
-                        ws.drop_group(d, Some(i), cx);
+                        if let Some(i) = ws.tab_index(key) {
+                            ws.drop_group(d, ws.strip_of(i), Some(i), cx);
+                        }
                     },
                 ))
             })
@@ -8559,14 +8623,20 @@ impl Workspace {
     }
 
     /// "+" and its arrow.
-    pub(super) fn plus_buttons(&self, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn plus_buttons(&self, s: usize, cx: &mut Context<Self>) -> gpui::Div {
         let (plus_tip, plus_keys) = self.plus_tooltip();
+        // A test's name for one of them.
+        let area = (self.strips.get(s)).map_or(crate::tab_areas::FIRST, |x| x.area);
+        let named = move |name: &str| match area {
+            crate::tab_areas::FIRST => name.to_owned(),
+            _ => format!("{name}-{area}"),
+        };
         div()
             .flex()
             .flex_none()
             .items_center()
             .child(
-                focusable_flat(div().id("new-tab").debug_selector(|| "new-tab".into()))
+                focusable_flat(div().id("new-tab").debug_selector(move || named("new-tab")))
                     .flex_none()
                     .size(px(crate::tab_overflow::NEW_TAB_W))
                     .flex()
@@ -8592,7 +8662,7 @@ impl Workspace {
                 focusable_flat(
                     div()
                         .id("new-tab-menu")
-                        .debug_selector(|| "new-tab-menu".into()),
+                        .debug_selector(move || named("new-tab-menu")),
                 )
                 .flex_none()
                 .w(px(crate::tab_overflow::PLUS_MENU_W))
@@ -8613,7 +8683,7 @@ impl Workspace {
     }
 
     fn tab_bar(&self, s: usize, window: &Window, cx: &mut Context<Self>) -> Option<gpui::Div> {
-        use myxterm_tab_groups::Item;
+        use myxterm_tab_groups::{Item, Onto};
         // DES-007 §5.3: inset pills, 4 px apart, no accent line. R3 T5: a 1 × 14 divider in the gap between two
         // inactive, unhovered tabs, so fixed-width inactive tabs still read as separate targets.
         let front = window.is_window_active();
@@ -8621,6 +8691,18 @@ impl Workspace {
         let range = self.strip_range(s);
         let base = range.start;
         let active_tab = self.active_of(s);
+        // With tab areas: the one the keyboard goes to is marked, and only the one in the corner makes room for the
+        // window's own buttons (TERM-129).
+        let several = !self.is_detached(s) && self.has_areas();
+        let in_front = !several || s == self.front_strip();
+        let area_no = self.strips[s].area;
+        // The window's own buttons are over the bar in its top left corner only.
+        let lead = if self.strip_in_corner(s, false) {
+            self.tab_bar_lead(s)
+        } else {
+            4.0
+        };
+        let range_of_bar = range.clone();
         // Refilled by the drawn pills' prepaint: a tab that moved into the overflow list has no position. Only this
         // window's pills: another window's are drawn by its own frame.
         {
@@ -8639,11 +8721,45 @@ impl Workspace {
             .bg(c(color::APP))
             .border_b_1()
             .border_color(c(color::SEPARATOR))
-            .pl(px(self.tab_bar_lead(s)));
+            .pl(px(lead))
+            .when(several, |d| {
+                let place = (self.strips[s].win, area_no);
+                // A tab of another area dropped anywhere on this bar goes last here: a narrow bar has hardly an empty
+                // end. (On a tab it takes that tab's place, and the empty end takes this area's own tabs, too.)
+                let d = d
+                    .drag_over::<tab_menu_view::DraggedTab>(move |style, dragged, _, _| {
+                        if range_of_bar.contains(&dragged.from) {
+                            style
+                        } else {
+                            style.bg(c(color::HOVER))
+                        }
+                    })
+                    .on_drop(
+                        cx.listener(move |ws, d: &tab_menu_view::DraggedTab, window, cx| {
+                            let here = |s: &strips::Strip| (s.win, s.area) == place;
+                            if let Some(s) = ws.strips.iter().position(here)
+                                && ws.tab_index(d.key).is_some_and(|i| ws.strip_of(i) != s)
+                            {
+                                ws.drop_in_strip(d, s, Onto::End, window, cx);
+                            }
+                        }),
+                    );
+                d.relative().child(
+                    div()
+                        .debug_selector(move || format!("area-mark-{area_no}-{in_front}"))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(2.0))
+                        .when(in_front, |d| d.bg(c(color::ACCENT))),
+                )
+            });
         if self.tabs_drawn_at_side() {
             // The tabs are in the list. A bar is left where the window is moved by it and has its buttons there.
-            let needed = s != MAIN_STRIP || !self.bar_pinned;
-            return needed.then(|| bar.child(self.tab_bar_tail(window, cx)));
+            let corner = self.strip_in_corner(s, false) || self.strip_in_corner(s, true);
+            let needed = self.is_detached(s) || (!self.bar_pinned && corner);
+            return needed.then(|| bar.child(self.tab_bar_tail(s, window, cx)));
         }
         // APP_REVIEW_R1 #6: when the tabs don't fit at their minimum width, draw the ones that do (always the active
         // tab and Hosts) and a trailing "N open" button that lists them all.
@@ -8667,13 +8783,12 @@ impl Workspace {
             })
             .collect();
         let at = |i: usize| items.iter().position(|x| *x == Item::Tab(i - base));
-        let avail = f32::from(window.viewport_size().width) - self.sidebar_space(window);
+        let avail = self.strip_width(s, window);
         let home = (range.clone())
             .find(|i| matches!(self.tabs.get(*i), Some(Tab::Home)))
             .and_then(at);
         let fixed = {
             use crate::tab_overflow as ov;
-            let lead = self.tab_bar_lead(s);
             lead + home.map_or(0.0, |_| ov::HOME_W + ov::TAB_GAP)
                 + ov::NEW_TAB_W
                 + if self.plus_has_arrow() {
@@ -8681,7 +8796,7 @@ impl Workspace {
                 } else {
                     0.0
                 }
-                + self.tab_bar_tail_w(window)
+                + self.tab_bar_tail_w(s, window)
         };
         let order: Vec<usize> = {
             let active = Some(active_tab).filter(|i| range.contains(i)).and_then(at);
@@ -8746,7 +8861,9 @@ impl Workspace {
             });
             let active = i == active_tab;
             let group: gpui::SharedString = format!("tab-{i}").into();
-            let Some(t) = self.tab_pill(i, active, Some((mins[n], widths[k])), front, cx) else {
+            // Only the tab of the area with the keyboard carries the accent.
+            let widths = Some((mins[n], widths[k]));
+            let Some(t) = self.tab_pill(i, active, widths, front && in_front, cx) else {
                 continue;
             };
             bar = bar.child(t);
@@ -8804,8 +8921,8 @@ impl Workspace {
             );
         }
         Some(
-            bar.child(self.plus_buttons(cx))
-                .child(self.tab_bar_tail(window, cx))
+            bar.child(self.plus_buttons(s, cx))
+                .child(self.tab_bar_tail(s, window, cx))
                 .children(self.new_window_target(s, cx)),
         )
     }
@@ -8927,8 +9044,10 @@ impl Workspace {
         match self.tabs.get(self.active_in(window)) {
             Some(Tab::Terminal(t)) => {
                 let v = t.pane().view.read(cx);
-                // The monitor knows the main window's tabs only.
-                if matches!(v.identity(), Identity::Ssh(_)) && self.strip_in(window) == MAIN_STRIP {
+                // The monitor knows the main window's tabs only: the one in front, in the marked tab area.
+                if matches!(v.identity(), Identity::Ssh(_))
+                    && !self.is_detached(self.strip_in(window))
+                {
                     door = Some(t.pane().view.entity_id());
                 }
                 let (cols, rows) = v.grid_size();
@@ -9087,7 +9206,7 @@ impl Workspace {
             .children(self.teams_indicator(cx))
             .children(update)
             .children(self.notices_button(cx))
-            .when(self.main_width(window, cx) >= 760.0, |d| {
+            .when(self.status_width(window, cx) >= 760.0, |d| {
                 // A selected host on Hosts: the keys for it, with "Connect to PROD" said out loud (R2 S1).
                 let sel = matches!(self.tabs.get(self.active_in(window)), Some(Tab::Home))
                     .then(|| {
@@ -9154,9 +9273,46 @@ impl Workspace {
 
     /// Width of the main column (window minus the sidebar and the Files dock).
     fn main_width(&self, window: &Window, cx: &App) -> f32 {
-        let w = self.tab_area(window);
+        // The pages are in the first tab area (TERM-129): its part of that.
+        if self.has_areas() && !self.is_detached(self.strip_in(window)) {
+            let w = self.strip_width(MAIN_STRIP, window);
+            return w - self.dock_space(MAIN_STRIP, w, cx);
+        }
         let s = self.strip_in(window);
+        let w = self.strip_width(s, window);
         w - self.dock_space(s, w, cx) - self.arrow_room(s, cx).0
+    }
+
+    /// What the status bar has for its hints: under several tab areas the whole width.
+    fn status_width(&self, window: &Window, cx: &App) -> f32 {
+        let s = self.strip_in(window);
+        if self.has_areas() && !self.is_detached(s) {
+            f32::from(window.viewport_size().width) - self.sidebar_space(window)
+        } else {
+            self.main_width(window, cx)
+        }
+    }
+
+    /// What strip `s` of the main window shows under its tab bar: its active tab and the Files dock.
+    fn strip_body(
+        &mut self,
+        s: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(s)) {
+            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
+            Some(Tab::Settings) => Some(self.settings_page(window, cx)),
+            Some(Tab::Updates) => Some(self.updates_page(cx)),
+            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
+            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
+            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
+            #[cfg(feature = "agents")]
+            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
+            Some(t) => t.view().map(|v| v.into_any_element()),
+            None => None,
+        };
+        self.with_dock(s, content, window, cx).into_any_element()
     }
 }
 
@@ -9288,6 +9444,37 @@ impl Workspace {
             }))
             .on_action(Self::unasked(cx, |ws, _: &PrevPane, window, cx| {
                 ws.focus_pane(-1, window, cx)
+            }))
+            // TERM-129: tab areas. A new one starts with a new tab; a tab goes to another one from its menu.
+            .on_action(Self::unasked(cx, |ws, _: &NewAreaRight, window, cx| {
+                ws.new_area(crate::tab_areas::Side::Right, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewAreaLeft, window, cx| {
+                ws.new_area(crate::tab_areas::Side::Left, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewAreaAbove, window, cx| {
+                ws.new_area(crate::tab_areas::Side::Above, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NewAreaBelow, window, cx| {
+                ws.new_area(crate::tab_areas::Side::Below, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &NextTabArea, window, cx| {
+                ws.step_area(false, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &PrevTabArea, window, cx| {
+                ws.step_area(true, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &AreasSideBySide, window, cx| {
+                ws.arrange_areas(crate::tab_areas::Axis::Cols, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &AreasStacked, window, cx| {
+                ws.arrange_areas(crate::tab_areas::Axis::Rows, window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &EqualTabAreas, window, cx| {
+                ws.equal_areas(window, cx)
+            }))
+            .on_action(Self::unasked(cx, |ws, _: &CloseTabArea, window, cx| {
+                ws.close_area(window, cx)
             }))
             .on_action(Self::unasked(cx, |ws, _: &CycleLayout, window, cx| {
                 ws.cycle_layout(ws.strip_in(window), cx)
@@ -9888,7 +10075,7 @@ impl Render for Workspace {
         let here = window.window_handle();
         if here != self.main {
             return match self.strip_of_handle(here) {
-                Some(s) if s != MAIN_STRIP => self.render_detached(s, window, cx),
+                Some(s) if self.is_detached(s) => self.render_detached(s, window, cx),
                 _ => div().into_any_element(),
             };
         }
@@ -9909,9 +10096,13 @@ impl Render for Workspace {
         self.settle_tab_drag(cx);
         self.end_lost_side_drag(cx);
         self.keyboard_leaves_panel(strips::WinId::MAIN, cx);
+        if self.area_drag.is_some() && !cx.has_active_drag() {
+            self.settle_area_drag(cx);
+        }
+        self.watch_areas(window, cx);
         self.settle_name_field(window, cx);
         self.updates_after_first_frame(cx);
-        self.sync_menu_checks(MAIN_STRIP, window, cx);
+        self.sync_menu_checks(self.front_strip(), window, cx);
         // Checks decided elsewhere (Settings, the Updates page): the "checks are on" toast has nothing left to say.
         if !self.upd.strip {
             self.toasts.retain(|t| !t.disclosure);
@@ -9933,18 +10124,10 @@ impl Render for Workspace {
         }
         self.sync_monitor(window, cx);
         let strip = self.strip_in(window);
-        let content: Option<gpui::AnyElement> = match self.tabs.get(self.active_of(strip)) {
-            Some(Tab::Home) => Some(self.home(window, cx).into_any_element()),
-            Some(Tab::Settings) => Some(self.settings_page(window, cx)),
-            Some(Tab::Updates) => Some(self.updates_page(cx)),
-            Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
-            Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
-            Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
-            #[cfg(feature = "agents")]
-            Some(Tab::AgentsPage) => Some(self.agents_page(window, cx)),
-            Some(t) => t.view().map(|v| v.into_any_element()),
-            None => None,
-        };
+        // One tab area is drawn as the window always was; several have a tab bar each (TERM-129).
+        let several = self.has_areas();
+        let areas = several.then(|| self.areas_view(window, cx));
+        let single = (!several).then(|| self.strip_body(strip, window, cx));
         let bar = self
             .bar_pinned
             .then(|| self.command_bar(false, window, cx).into_any_element());
@@ -10054,8 +10237,12 @@ impl Render for Workspace {
             .font_features(theme::no_ligatures())
             .track_focus(&self.focus)
             .capture_key_up(|_, _, cx| crate::select_text::key_up(cx))
-            .key_context(self.key_context(MAIN_STRIP));
+            .key_context(self.key_context(strip));
         crate::select_text::root(Some(&self.focus), window, cx);
+        if !self.is_detached(strip) {
+            let spaces = self.strips.iter().filter_map(|s| s.space.clone());
+            crate::select_text::areas(spaces.collect(), window, cx);
+        }
         Self::bind_actions(root, cx)
             .children(bar)
             .child(
@@ -10079,7 +10266,7 @@ impl Render for Workspace {
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
-                                .children(self.tab_bar(strip, window, cx))
+                                .when(!several, |d| d.children(self.tab_bar(strip, window, cx)))
                                 .when_some(self.data_notice.clone(), |d, b| {
                                     d.child(self.banner_bar(b, true, cx))
                                 })
@@ -10091,7 +10278,8 @@ impl Render for Workspace {
                                 })
                                 .children(self.rescue_bar(cx))
                                 .children(self.restore_bar(cx))
-                                .child(self.with_dock(strip, content, window, cx))
+                                .children(single)
+                                .children(areas)
                                 .children(snippet_bar)
                                 .children(send_row)
                                 .child(self.status_bar(window, cx)),
@@ -13048,8 +13236,9 @@ impl Workspace {
             "a-tab-new-window" => self.new_window_blocked(self.active_of(s)),
             "a-tray-hide" => self.tray_blocked(),
             "a-drop-terminal" => (!self.drop_on()).then(drop_terminal::off_text),
-            "a-tab-main-window" if s == MAIN_STRIP => Some(tab_window::in_main_already()),
+            "a-tab-main-window" if !self.is_detached(s) => Some(tab_window::in_main_already()),
             "a-tab-main-window" => self.window_move_blocked(self.active_of(s)),
+            id if id.starts_with("a-area-") => self.area_command_blocked(s, id),
             _ => None,
         }
     }
@@ -14778,6 +14967,11 @@ impl Workspace {
             };
         }
         let cols = t.cols();
+        // The line on the focused pane says where the typing goes: not in a tab area that isn't in front (TERM-129).
+        let in_front = self
+            .tab_index(t.uid)
+            .map(|i| self.strip_of(i))
+            .is_none_or(|s| self.is_detached(s) || s == self.front_strip());
         let mut cell =
             |frame: gpui::Stateful<gpui::Div>, i: usize, cx: &mut Context<Self>| {
                 let p = &t.panes[i];
@@ -14809,12 +15003,18 @@ impl Workspace {
                             else {
                                 return;
                             };
-                            if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ti)
+                            if let Some(Tab::Terminal(t)) = ws.tabs.get(ti)
                                 && let Some(pi) = t.panes.iter().position(|p| p.view == view)
                                 && t.focused != pi
                             {
-                                t.focused = pi;
-                                ws.settle_dock(ws.strip_of(ti), cx);
+                                let s = ws.strip_of(ti);
+                                let dock = ws.dock_visible(s, cx);
+                                if let Some(Tab::Terminal(t)) = ws.tabs.get_mut(ti) {
+                                    t.focused = pi;
+                                }
+                                ws.settle_dock(s, cx);
+                                // As after a press on a sign-in card.
+                                ws.clicked_arrow |= ws.dock_visible(s, cx) != dock;
                                 cx.notify();
                             }
                         }),
@@ -14840,7 +15040,7 @@ impl Workspace {
                     })
                     // DES-007 §5.11: the focused pane of a split is marked by a line on top, not a box (a box around a
                     // terminal reads as a form field).
-                    .when(focused && n > 1, |d| {
+                    .when(focused && n > 1 && in_front, |d| {
                         d.child(
                             div()
                                 .absolute()
@@ -14965,9 +15165,9 @@ impl Workspace {
             },
             repeat: false,
         };
-        let all_hitbox = self.mi_all_hitbox.clone();
+        let (all_hitbox, uid) = (self.mi_all_hitbox.clone(), t.uid);
         if all.is_none() {
-            all_hitbox.borrow_mut().take();
+            all_hitbox.borrow_mut().remove(&uid);
         }
         // "Include all" names every host it would add (§2.4).
         let all_hosts: Vec<String> = t
@@ -15048,7 +15248,7 @@ impl Workspace {
                                     window.insert_hitbox(b, gpui::HitboxBehavior::Normal)
                                 },
                                 move |_, h, _, _| {
-                                    all_hitbox.replace(Some(h));
+                                    all_hitbox.borrow_mut().insert(uid, h);
                                 },
                             )
                             .absolute()

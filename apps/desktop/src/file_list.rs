@@ -638,6 +638,11 @@ impl FileList {
         hit.is_some()
     }
 
+    /// Whether a press at `at` is on the list's scroll bar.
+    pub(crate) fn bar_at(&self, at: gpui::Point<gpui::Pixels>) -> bool {
+        crate::page_scroll::bar_at(&self.scroll.0.borrow().base_handle, at)
+    }
+
     // ---- Rendering (generic over the owning view) ----
 
     pub(crate) fn column_headers<V: ListHost>(

@@ -33,7 +33,9 @@ pub enum SendTo {
     Current,
     /// Every session in the group of tabs (APP-126) that the open tab is in. Which one isn't kept.
     TabGroup,
-    /// Those that are on screen: the open tab of each window, all its panes.
+    /// Every session in the tab area in front (TERM-129).
+    Area,
+    /// Those that are on screen: the open tab of each window and each tab area, all its panes.
     Visible,
     /// Every connected session, in every window.
     #[serde(rename = "all-windows")]
@@ -41,9 +43,10 @@ pub enum SendTo {
 }
 
 impl SendTo {
-    pub const ALL: [SendTo; 4] = [
+    pub const ALL: [SendTo; 5] = [
         SendTo::Current,
         SendTo::TabGroup,
+        SendTo::Area,
         SendTo::Visible,
         SendTo::All,
     ];

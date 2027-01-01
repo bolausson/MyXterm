@@ -151,9 +151,9 @@ struct Front {
 }
 
 impl Workspace {
-    /// The pane with the keyboard in the main window's tab in front.
+    /// The pane with the keyboard in the main window's tab in front; with tab areas, in that of the marked one.
     fn history_front(&self, cx: &App) -> Option<Front> {
-        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(0)) else {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active_of(self.front_strip())) else {
             return None;
         };
         let view = t.panes.get(t.focused)?.view.clone();

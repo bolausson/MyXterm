@@ -5209,6 +5209,17 @@ impl FilesPanel {
     pub(crate) fn has_transfers(&self, cx: &App) -> bool {
         !self.fc.read(cx).transfers.is_empty()
     }
+
+    /// Whether a press at `at` is on a scroll bar or on the transfers' handle: it takes no keyboard.
+    pub(crate) fn quiet_at(&self, at: gpui::Point<gpui::Pixels>, cx: &App) -> bool {
+        if let Some(root) = self.root_shown()
+            && root.read(cx).quiet_at(at, cx)
+        {
+            return true;
+        }
+        (self.root_shown().is_none() && self.list.bar_at(at))
+            || (self.has_transfers(cx) && self.pane.quiet_at(at, cx))
+    }
 }
 
 impl transfers_pane::Host for FilesPanel {

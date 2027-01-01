@@ -771,9 +771,12 @@ impl Workspace {
     /// would hold them is unpinned.
     /// The least width [`Self::tab_bar_tail`] takes (its 8 px minimum, the ☰ button while unpinned, drawn window
     /// controls), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
-    pub(super) fn tab_bar_tail_w(&self, window: &Window) -> f32 {
+    pub(super) fn tab_bar_tail_w(&self, s: usize, window: &Window) -> f32 {
         let mut w = 8.0 + 4.0; // min width + right padding
-        if self.strip_in(window) != MAIN_STRIP {
+        if !self.strip_in_corner(s, true) {
+            // Another tab area's bar is in the window's corner: the buttons are there (TERM-129).
+            w += if self.bar_pinned { 0.0 } else { MIN_DRAG - 8.0 };
+        } else if self.is_detached(s) {
             // A detached window has no command bar: its tab bar is its title bar (issue #342, Fable M-6).
             w += MIN_DRAG - 8.0;
             if Self::csd(window) {
@@ -790,12 +793,20 @@ impl Workspace {
         w
     }
 
-    pub(super) fn tab_bar_tail(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn tab_bar_tail(
+        &self,
+        s: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         // A detached window has no command bar: the empty end of its tab bar moves the window, and with client-side
         // decorations it draws the window controls (issue #342, Fable M-6). No ☰: the command bar is the main
         // window's.
-        let detached = self.strip_in(window) != MAIN_STRIP;
+        let detached = self.is_detached(s);
         let unpinned = !self.bar_pinned || detached;
+        // With tab areas only the bar in the window's top right corner has the buttons.
+        let corner = self.strip_in_corner(s, true);
+        let place = (self.strips[s].win, self.strips[s].area);
         div()
             .flex_1()
             .min_w(px(8.0))
@@ -804,22 +815,29 @@ impl Workspace {
             .drag_over::<super::tab_menu_view::DraggedTab>(|style, _, _, _| {
                 style.border_l_2().border_color(c(color::ACCENT))
             })
+            .on_drop(cx.listener(
+                move |ws, d: &super::tab_menu_view::DraggedTab, window, cx| {
+                    // The end of this strip, wherever it is in the list now.
+                    let here = |s: &strips::Strip| (s.win, s.area) == place;
+                    if let Some(s) = ws.strips.iter().position(here) {
+                        ws.drop_in_strip(d, s, myxterm_tab_groups::Onto::End, window, cx);
+                    }
+                },
+            ))
             .on_drop(
-                cx.listener(|ws, d: &super::tab_menu_view::DraggedTab, window, cx| {
-                    // The end of this window's strip.
-                    let n = ws.strip_range(ws.strip_in(window)).end;
-                    ws.drop_tab(d, n, cx);
-                }),
-            )
-            .on_drop(
-                cx.listener(|ws, d: &super::tab_groups_view::DraggedGroup, _, cx| {
-                    ws.drop_group(d, None, cx);
+                cx.listener(move |ws, d: &super::tab_groups_view::DraggedGroup, _, cx| {
+                    let here = |s: &strips::Strip| (s.win, s.area) == place;
+                    if let Some(s) = ws.strips.iter().position(here) {
+                        ws.drop_group(d, s, None, cx);
+                    }
                 }),
             )
             // The strip's empty area: New local terminal / New session… / Connect… (TAB_MENU_R1).
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|ws, ev: &MouseDownEvent, window, cx| {
+                    // The menu has the keyboard now: the press doesn't hand it to the tab area around.
+                    cx.stop_propagation();
                     ws.open_tab_menu(MenuTarget::Strip, ev.position, false, window, cx);
                 }),
             )
@@ -839,7 +857,7 @@ impl Workspace {
                     .min_w(px(if unpinned { MIN_DRAG } else { 0.0 })),
                 cx,
             ))
-            .when(unpinned, |d| {
+            .when(unpinned && corner, |d| {
                 d.when(!detached, |d| {
                     // One gear on screen: the peeking bar covers this row and draws its own.
                     d.map(|d| {
@@ -909,7 +927,8 @@ impl Workspace {
                 .child(icon(icon_name, 14.0, ink))
         };
         // The close button reaches the window's corner: what holds the controls has this much room after them.
-        let edge = if self.strip_in(window) == MAIN_STRIP && (self.bar_pinned || self.bar_peek) {
+        let main = !self.is_detached(self.strip_in(window));
+        let edge = if main && (self.bar_pinned || self.bar_peek) {
             PAD
         } else {
             // The tab bar's own 4 px and its end's.
@@ -963,6 +982,7 @@ impl Workspace {
                     tr!(ctx = "window control", "Close"),
                     gpui::WindowControlArea::Close,
                 )
+                .debug_selector(|| "wc-close".into())
                 .on_click(cx.listener(
                     move |ws, ev: &gpui::ClickEvent, window, cx| {
                         if native && !ev.is_keyboard() {
@@ -970,7 +990,7 @@ impl Workspace {
                         }
                         // A detached window's drawn close button is its close button (issue #342, Fable M-6).
                         let s = ws.strip_in(window);
-                        if s != MAIN_STRIP {
+                        if ws.is_detached(s) {
                             let win = ws.strips[s].win;
                             if ws.detached_should_close(win, window, cx) {
                                 window.remove_window();

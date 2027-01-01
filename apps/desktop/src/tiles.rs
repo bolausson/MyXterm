@@ -290,7 +290,11 @@ impl Workspace {
         if h.pinned {
             self.groups.set_pinned(key, true);
         }
-        if let Some((id, name, colour)) = &h.group {
+        // A group is in one tab bar: not into one that is in another tab area or window now.
+        let here = self.tab_index(key).map(|i| self.strip_of(i));
+        let elsewhere = |id| self.group_strip(id).is_some_and(|s| Some(s) != here);
+        let group = h.group.as_ref().filter(|(id, ..)| !elsewhere(*id));
+        if let Some((id, name, colour)) = group {
             let id = groups.get(id).copied().unwrap_or(*id);
             if !self.groups.join(key, id) {
                 // It went with its last tab.

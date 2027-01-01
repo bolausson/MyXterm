@@ -386,7 +386,26 @@ impl Workspace {
     /// The rows `target`'s menu shows in `section`.
     fn menu_rows_in(&self, target: &MenuTarget, section: tab_menu::Section, cx: &App) -> Vec<Row> {
         match target {
-            MenuTarget::Strip => tab_menu::strip_rows(self.closed_tabs(), admin_row()),
+            MenuTarget::Strip => match section {
+                tab_menu::Section::NewArea => tab_menu::new_area_rows(),
+                tab_menu::Section::Arrange => tab_menu::arrange_rows(),
+                _ => {
+                    let mut rows = tab_menu::strip_rows(self.closed_tabs(), admin_row());
+                    let s = self
+                        .menu
+                        .as_ref()
+                        .and_then(|m| self.strip_ix(m.win))
+                        .unwrap_or(MAIN_STRIP);
+                    if !self.is_detached(s) {
+                        rows.extend(tab_menu::strip_area_rows(
+                            self.new_area_blocked().map_or(Ok(()), Err),
+                            self.has_areas()
+                                .then(|| self.close_area_blocked(s).map_or(Ok(()), Err)),
+                        ));
+                    }
+                    rows
+                }
+            },
             MenuTarget::Plus(ids) => {
                 let names: Vec<Option<String>> = ids
                     .iter()
@@ -482,8 +501,10 @@ impl Workspace {
             join_targets: Vec::new(),
             moves: self.move_blocked().map_or(Ok(()), Err),
             new_window: self.new_window_blocked(i).map_or(Ok(()), Err),
-            main_window: (self.strip_of(i) != MAIN_STRIP)
+            main_window: self
+                .is_detached(self.strip_of(i))
                 .then(|| self.window_move_blocked(i).map_or(Ok(()), Err)),
+            areas: self.area_facts(i, cx),
         };
         match tab {
             Tab::Home => return None,
@@ -618,6 +639,22 @@ impl Workspace {
                         (tab_menu::Section::Main, Some(Action::ColourMore))
                     }
                     (Action::CopyMore, _) => (tab_menu::Section::Copy, None),
+                    (Action::NewAreaMore, _) => (tab_menu::Section::NewArea, None),
+                    (Action::ToAreaMore, _) => (tab_menu::Section::ToArea, None),
+                    (Action::ArrangeMore, _) => (tab_menu::Section::Arrange, None),
+                    // Back from the tab areas: a tab's menu had them in its Move section, a tab bar's in its own rows.
+                    (Action::Back, tab_menu::Section::NewArea) if key.is_some() => {
+                        (tab_menu::Section::Move, Some(Action::NewAreaMore))
+                    }
+                    (Action::Back, tab_menu::Section::NewArea) => {
+                        (tab_menu::Section::Main, Some(Action::NewAreaMore))
+                    }
+                    (Action::Back, tab_menu::Section::ToArea) => {
+                        (tab_menu::Section::Move, Some(Action::ToAreaMore))
+                    }
+                    (Action::Back, tab_menu::Section::Arrange) => {
+                        (tab_menu::Section::Main, Some(Action::ArrangeMore))
+                    }
                     (Action::ForwardsMore, _) => (tab_menu::Section::Forwards(0), None),
                     (Action::ForwardsPage(from), _) => (tab_menu::Section::Forwards(from), None),
                     (Action::ForwardOpen(k), _) => (tab_menu::Section::Forward(k), None),
@@ -855,6 +892,34 @@ impl Workspace {
             (Action::ToNewWindow, Some(i)) => {
                 self.menu_return = None;
                 self.move_tab_to_new_window(i, window, cx);
+            }
+            // Focus goes to the moved tab in its area, or to the new area's tab.
+            (Action::NewArea(side), i) => {
+                self.menu_return = None;
+                match i {
+                    Some(i) => self.tab_to_new_area(i, side, window, cx),
+                    None => self.new_area(side, window, cx),
+                }
+            }
+            (Action::ToArea(n), Some(i)) => {
+                self.menu_return = None;
+                // Resolved now, by the same list the menu showed: an area that went meanwhile does nothing.
+                let others = self.other_areas(self.strip_of(i));
+                if let Some((g, _)) = others.get(usize::from(n)) {
+                    self.tab_to_area(i, *g, myxterm_tab_groups::Onto::End, window, cx);
+                }
+            }
+            (Action::Arrange(axis), _) => {
+                self.give_focus_back(window, cx);
+                self.arrange_areas(axis, window, cx);
+            }
+            (Action::EqualAreas, _) => {
+                self.give_focus_back(window, cx);
+                self.equal_areas(window, cx);
+            }
+            (Action::CloseArea, _) => {
+                self.give_focus_back(window, cx);
+                self.close_area(window, cx);
             }
             (Action::ToMainWindow, Some(i)) => {
                 self.menu_return = None;
@@ -1469,26 +1534,25 @@ impl Workspace {
         }
     }
 
-    /// A dragged tab dropped on the tab at `onto` (or `onto == len`: the strip's empty end). On a tab of a group it joins
-    /// that group.
-    pub(super) fn drop_tab(&mut self, d: &DraggedTab, onto: usize, cx: &mut Context<Self>) {
+    /// A dragged tab dropped on strip `s`, `onto` a tab, a group's label or the empty end there. In its own strip it takes
+    /// that place; from another tab area it moves here (TERM-129). Another window's does nothing.
+    pub(super) fn drop_in_strip(
+        &mut self,
+        d: &DraggedTab,
+        s: usize,
+        onto: myxterm_tab_groups::Onto,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(from) = self.tab_index(d.key) else {
             return;
         };
-        // A drop reorders inside the tab's own window (`onto` may be that strip's end).
-        let r = self.strip_range(self.strip_of(from));
-        if onto < r.start || onto > r.end {
-            return;
+        let there = self.strip_of(from);
+        if there == s {
+            self.drop_tab_on(from, onto, cx);
+        } else if !self.is_detached(s) && !self.is_detached(there) {
+            self.tab_to_area(from, self.strips[s].area, onto, window, cx);
         }
-        self.drop_tab_on(
-            from,
-            if onto == r.end {
-                myxterm_tab_groups::Onto::End
-            } else {
-                myxterm_tab_groups::Onto::Tab(onto - r.start)
-            },
-            cx,
-        );
     }
 
     /// F2 on a tab, or "Rename tab…": an inline field in the pill. Terminal and RDP tabs only (a Commander's title is

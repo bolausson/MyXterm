@@ -444,6 +444,8 @@ impl Workspace {
         self.tmux_gone(&client, &model, window, cx);
         self.tmux_wanted(&client, window, cx);
         self.tmux_sizes(&client, cx);
+        // A window that was closed there can have uncovered another tab in an area.
+        self.areas_changed(window, cx);
         cx.notify();
     }
 
@@ -555,7 +557,7 @@ impl Workspace {
             match (after, last.is_some()) {
                 (Some(i), true) => self.insert_tab(self.strip_of(i), i + 1, Tab::Terminal(tab)),
                 (Some(i), false) => self.insert_tab(self.strip_of(i), i, Tab::Terminal(tab)),
-                (None, _) => self.push_tab(MAIN_STRIP, Tab::Terminal(tab)),
+                (None, _) => self.push_tab(self.front_strip(), Tab::Terminal(tab)),
             };
             tabs += 1;
             last = Some(key);
@@ -790,9 +792,13 @@ impl Workspace {
     }
 
     /// The window that shows tab `ti`, if it is another one than `window`.
-    fn tmux_other_window(&self, ti: usize, window: &Window) -> Option<gpui::AnyWindowHandle> {
-        let s = self.strip_of(ti);
-        self.strips[s].handle.filter(|_| s != self.strip_in(window))
+    pub(super) fn tmux_other_window(
+        &self,
+        ti: usize,
+        window: &Window,
+    ) -> Option<gpui::AnyWindowHandle> {
+        let there = self.strips[self.strip_of(ti)].handle;
+        there.filter(|h| *h != window.window_handle())
     }
 
     /// The keyboard goes to the focused pane of tab `ti`, in the window where that is. No window comes forward.
@@ -1463,7 +1469,12 @@ impl Workspace {
             .relative()
             .size_full()
             .overflow_hidden()
-            .on_drag_move(cx.listener(|ws, ev: &DragMoveEvent<Grip>, _, cx| ws.tmux_drag(ev, cx)))
+            .on_drag_move(cx.listener(move |ws, ev: &DragMoveEvent<Grip>, _, cx| {
+                // A drag is told to every grid on screen: one in another tab area has other bounds.
+                if ev.drag(cx).tab == key {
+                    ws.tmux_drag(ev, cx)
+                }
+            }))
             .capture_any_mouse_up(
                 cx.listener(move |ws, _: &MouseUpEvent, _, cx| ws.tmux_drop_line(key, cx)),
             )

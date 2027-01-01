@@ -97,6 +97,11 @@ kind = "plain"
 src = "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: cancel this connection"
 files = ["apps/desktop/src/auth_card.rs"]
 
+[msg.00cec0bcfe7cb5be]
+kind = "plain"
+src = "New tab area above"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.00e058a2e3212026]
 kind = "plain"
 ctx = "files toolbar"
@@ -863,6 +868,12 @@ kind = "plain"
 src_one = "Not kept: {n} unsaved connection with a jump host or key file. Save it as a session to keep it."
 src_other = "Not kept: {n} unsaved connections with a jump host or key file. Save them as sessions to keep them."
 files = ["apps/desktop/src/workspaces_view.rs"]
+
+[msg.05814a0ec1920f30]
+kind = "plain"
+ctx = "tab menu"
+src = "Arrange tab areas ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.059b3d13ce6ba236]
 kind = "plain"
@@ -2824,6 +2835,12 @@ kind = "plain"
 src = "Layout it starts with"
 files = ["apps/desktop/src/session_editor/keyboard.rs"]
 
+[msg.13abb30aa2a7bcf1]
+kind = "plain"
+ctx = "tab areas"
+src = "New below"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.13ba767c871b7093]
 kind = "button"
 ctx = "button: {name} is a container"
@@ -3279,6 +3296,12 @@ files = ["apps/desktop/src/cert_replace.rs"]
 kind = "plain"
 src = "Whoever signed in with the old one is disconnected."
 files = ["apps/desktop/src/servers_parts.rs"]
+
+[msg.1695b60001454be1]
+kind = "plain"
+ctx = "tab menu"
+src = "New tab area ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.16972d9b57a66e86]
 kind = "plain"
@@ -3872,6 +3895,11 @@ kind = "plain"
 src = "Code of the team: {code}"
 files = ["apps/desktop/src/teams_page.rs"]
 
+[msg.1ad94e80930b23dc]
+kind = "plain"
+src = "Next tab area"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.1adf79e11056cb7b]
 kind = "plain"
 ctx = "update severity"
@@ -4080,7 +4108,7 @@ files = ["apps/desktop/src/keys_page.rs"]
 [msg.1c233880ba45ba2c]
 kind = "plain"
 src = "Drag to resize · double-click for equal sizes"
-files = ["apps/desktop/src/pane_split.rs", "apps/desktop/src/tmux_tabs.rs"]
+files = ["apps/desktop/src/pane_split.rs", "apps/desktop/src/tab_area_view.rs", "apps/desktop/src/tmux_tabs.rs"]
 
 [msg.1c33df934341ff36]
 kind = "plain"
@@ -4236,6 +4264,12 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "plain"
 src = "Clipboard text sent when you click in"
 files = ["apps/desktop/src/sync_page.rs"]
+
+[msg.1cef64fa1b73ed78]
+kind = "plain"
+ctx = "new tab area"
+src = "Below"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.1cf60c9fa9ce5cdb]
 kind = "plain"
@@ -5432,6 +5466,12 @@ files = ["apps/desktop/src/workspaces_view.rs"]
 kind = "plain"
 src = "Can't undo that any more: a later change came after it."
 files = ["apps/desktop/src/sidebar_tree.rs"]
+
+[msg.246c052ee66c57cc]
+kind = "plain"
+ctx = "tab areas"
+src = "Next area"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.247c0cd74954a8aa]
 kind = "plain"
@@ -7087,6 +7127,11 @@ ctx = "files card"
 src = "Delete"
 files = ["apps/desktop/src/commander.rs", "apps/desktop/src/files_panel.rs"]
 
+[msg.2f3c7afcac35d0a8]
+kind = "plain"
+src = "New tab area on the left"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.2f3ef76e5fefb8e9]
 kind = "plain"
 src = "{manager} has no such item. Nothing was sent."
@@ -7635,6 +7680,11 @@ kind = "plain"
 src = "KiTTY: its Sessions folder, or a registry export. SuperPuTTY: Sessions.XML."
 files = ["apps/desktop/src/import_view.rs"]
 
+[msg.331447b29b3581dc]
+kind = "plain"
+src = "Previous tab area"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.331a44a98c93562e]
 kind = "plain"
 src = "Only one line, and never in a PROD session or in a multi-input group: there it is inserted without Enter."
@@ -7758,6 +7808,12 @@ files = ["apps/desktop/src/remote_view/sign_in.rs"]
 kind = "plain"
 src = "Use folder"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.340cb8b9af433900]
+kind = "plain"
+ctx = "tab menu"
+src = "This tab already has a tab area of its own"
+files = ["apps/desktop/src/tab_area_view.rs"]
 
 [msg.34120d6675f898fc]
 kind = "plain"
@@ -8228,6 +8284,12 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy."
 files = ["apps/desktop/src/tunnels_view.rs"]
+
+[msg.37ecf5dc2d841694]
+kind = "plain"
+ctx = "tab areas"
+src = "Previous area"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.37f9cd279a4263e6]
 kind = "plain"
@@ -8845,6 +8907,11 @@ ctx = "commander"
 src = "This computer"
 files = ["apps/desktop/src/commander.rs"]
 
+[msg.3c4516456de7bca7]
+kind = "plain"
+src = "Not enough room: a window holds at most 6 tab areas"
+files = ["apps/desktop/src/tab_area_view.rs"]
+
 [msg.3c46cef7da70ae11]
 kind = "plain"
 src = "The password is not shown and not kept."
@@ -9125,6 +9192,12 @@ ctx = "hosts page"
 src = "New session"
 files = ["apps/desktop/src/workspace.rs"]
 
+[msg.3e09e48759591da5]
+kind = "plain"
+ctx = "menu title"
+src = "Tab areas"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.3e1459a536632083]
 kind = "safety"
 src = "The new installer runs after you quit. Windows then asks for permission to run msiexec with the MyXterm installer, which is not code-signed yet, so the prompt shows an unknown publisher. MyXterm never elevates itself."
@@ -9139,6 +9212,12 @@ files = ["apps/desktop/src/sidebar_tree.rs"]
 kind = "plain"
 src = "the folder for edited copies is a link; MyXterm doesn't follow it (remove the link and try again)"
 files = ["apps/desktop/src/edit_copy.rs"]
+
+[msg.3e2fde09854f8b82]
+kind = "plain"
+ctx = "new tab area"
+src = "On the left"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.3e37e02b47a16345]
 kind = "button"
@@ -9600,6 +9679,12 @@ files = ["apps/desktop/src/snippet_sheet.rs"]
 kind = "plain"
 src = "the address is longer than {max} characters"
 files = ["apps/desktop/src/web_session.rs"]
+
+[msg.40f35f6a16879a9b]
+kind = "plain"
+ctx = "tab areas"
+src = "Close this area"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.40f6ed3cf95e52a0]
 kind = "plain"
@@ -11199,6 +11284,11 @@ kind = "safety"
 src = "Its SELinux label can't be kept: a service may no longer be allowed to read it."
 files = ["apps/desktop/src/root_panel.rs"]
 
+[msg.4b1a9ac745fdaf3b]
+kind = "plain"
+src = "This tab area holds Hosts, so it stays"
+files = ["apps/desktop/src/tab_area_view.rs"]
+
 [msg.4b22ee48ac2f9651]
 kind = "plain"
 src = "Connect to {address}?"
@@ -11307,6 +11397,12 @@ kind = "plain"
 ctx = "drop-down terminal"
 src = "Height"
 files = ["apps/desktop/src/drop_terminal.rs"]
+
+[msg.4bc9e7e679475166]
+kind = "plain"
+ctx = "tab menu"
+src = "Only terminal tabs can move to another tab area"
+files = ["apps/desktop/src/tab_area_view.rs"]
 
 [msg.4be001110e9ad039]
 kind = "plain"
@@ -11969,6 +12065,12 @@ ctx = "snippet sheet"
 src = "Insert and press Enter"
 files = ["apps/desktop/src/snippet_sheet.rs"]
 
+[msg.50223af3056a9f53]
+kind = "plain"
+ctx = "tab areas"
+src = "New on the left"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.502d227ec732986e]
 kind = "plain"
 src = "Start {thing}?"
@@ -12621,6 +12723,12 @@ kind = "plain"
 ctx = "session editor"
 src = "Background image"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.54592504a3a46777]
+kind = "plain"
+ctx = "tab menu"
+src = "To another tab area ›"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.545aa3e0d650e555]
 kind = "plain"
@@ -13499,6 +13607,12 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "plain"
 src = "Icon in the panel"
 files = ["apps/desktop/src/tray_view.rs"]
+
+[msg.59ca045a487bc3c8]
+kind = "plain"
+ctx = "tab areas"
+src = "Equal sizes"
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.59d47c3a6ef3bca6]
 kind = "safety"
@@ -15162,6 +15276,12 @@ kind = "plain"
 src = "certificate file can't contain control characters"
 files = ["apps/desktop/src/connect.rs"]
 
+[msg.659896e4364d528f]
+kind = "plain"
+ctx = "new tab area"
+src = "On the right"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.659bf5f010b415c1]
 kind = "plain"
 src = "Saved sessions are unavailable."
@@ -16707,6 +16827,12 @@ kind = "plain"
 ctx = "containers of a host"
 src = "Volumes"
 files = ["apps/desktop/src/stock_view.rs"]
+
+[msg.7067dffb94a155b9]
+kind = "plain"
+ctx = "tab areas"
+src = "Side by side"
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.707682d089bdf3c4]
 kind = "plain"
@@ -18713,6 +18839,12 @@ kind = "plain"
 src = "“{name}”: {colour}, production-like (PROD guards)."
 files = ["apps/desktop/src/env_labels_page.rs"]
 
+[msg.7cddad7f3a0fb17d]
+kind = "plain"
+ctx = "send text to"
+src = "This tab area"
+files = ["apps/desktop/src/send_line.rs"]
+
 [msg.7cf7090dc3cdc546]
 kind = "plain"
 src = "This suspension can't be confirmed. Revoke the grant and make a new one."
@@ -19062,6 +19194,12 @@ files = ["apps/desktop/src/moba_passwords.rs"]
 kind = "plain"
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
 files = ["apps/desktop/src/session_editor/code.rs"]
+
+[msg.7f2228b856a17ab1]
+kind = "plain"
+ctx = "tab menu"
+src = "Next to “{tab}”"
+files = ["apps/desktop/src/tab_menu.rs"]
 
 [msg.7f233a608c2b2275]
 kind = "plain"
@@ -20060,6 +20198,12 @@ kind = "plain"
 src = "{what} · Stop"
 files = ["apps/desktop/src/rdp_view/folders.rs"]
 
+[msg.8610e4622328d123]
+kind = "plain"
+ctx = "heading in the list of open tabs"
+src = "Area {n}"
+files = ["apps/desktop/src/tab_list.rs"]
+
 [msg.8612356af813cdbb]
 kind = "safety"
 src = "A certificate is already trusted for {host}:{port}. MyXterm doesn't replace it from here."
@@ -20177,6 +20321,11 @@ files = ["apps/desktop/src/session_editor.rs"]
 kind = "plain"
 src = "Not used: {why}. Still using {saved}."
 files = ["apps/desktop/src/edit_guard.rs", "apps/desktop/src/settings_page.rs"]
+
+[msg.8726e9c316cd5177]
+kind = "plain"
+src = "Close this tab area"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.8727051e5e0bc334]
 kind = "button"
@@ -20363,6 +20512,11 @@ files = ["apps/desktop/src/ftp_card.rs"]
 kind = "plain"
 src = "PROD: press again"
 files = ["apps/desktop/src/port_lines.rs"]
+
+[msg.885c3cf070e9739d]
+kind = "plain"
+src = "New tab area on the right"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.886ee2ba00885350]
 kind = "plain"
@@ -20888,6 +21042,11 @@ ctx = "reconnect bar"
 src = "Automatic reconnect stopped: sign-in needs you. Press R."
 files = ["apps/desktop/src/auto_reconnect.rs"]
 
+[msg.8c9ce91b1d775359]
+kind = "plain"
+src = "There is only one tab area"
+files = ["apps/desktop/src/tab_area_view.rs"]
+
 [msg.8cb79f17d8ebefd6]
 kind = "plain"
 src = "Send it over the connection of:"
@@ -21220,6 +21379,12 @@ files = ["apps/desktop/src/teams_page.rs"]
 kind = "plain"
 src = "Cancel download"
 files = ["apps/desktop/src/update_view.rs"]
+
+[msg.8eec0a7a9f8897bd]
+kind = "plain"
+ctx = "tab areas"
+src = "New above"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.8eedbc3efb12927c]
 kind = "plain"
@@ -24565,6 +24730,12 @@ kind = "plain"
 src = "it needs something from a web address. Save the drawing as a PNG and add that"
 files = ["apps/desktop/src/own_icons.rs"]
 
+[msg.a4a6b14fb69f4f79]
+kind = "plain"
+ctx = "tab menu"
+src = "Close this tab area"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.a4aca8dd4d1edabb]
 kind = "plain"
 src = "Open an SSH link?"
@@ -26292,6 +26463,11 @@ kind = "plain"
 src = "From the file of {computer}."
 files = ["apps/desktop/src/sync_page.rs"]
 
+[msg.afa028cec1dfa62e]
+kind = "plain"
+src = "Tab areas below each other"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.afa78d64bd4a095d]
 kind = "plain"
 ctx = "import summary"
@@ -27562,6 +27738,12 @@ files = ["apps/desktop/src/update_view.rs"]
 kind = "plain"
 src = "OpenSSH format, encrypted with aes256-ctr and bcrypt-pbkdf (24 rounds) like ssh-keygen. Existing files are never overwritten. PuTTY (.ppk) export is not available yet."
 files = ["apps/desktop/src/keys_view.rs"]
+
+[msg.b83f031582b5025c]
+kind = "plain"
+ctx = "tab areas"
+src = "New on the right"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.b8450d1734692a32]
 kind = "plain"
@@ -28949,6 +29131,12 @@ files = ["apps/desktop/src/credentials_view.rs"]
 kind = "plain"
 src = "Verifying the host key of {who}…"
 files = ["apps/desktop/src/auth_card.rs"]
+
+[msg.c199c0fdbecf8d1f]
+kind = "safety"
+src_one = "{n} of them is pinned."
+src_other = "{n} of them are pinned."
+files = ["apps/desktop/src/close_sheet.rs"]
 
 [msg.c1a9cb1c0cfc065b]
 kind = "safety"
@@ -30888,6 +31076,11 @@ kind = "safety"
 src = "Connect without encryption"
 files = ["apps/desktop/src/ftp_card.rs"]
 
+[msg.ce0317857bf8271e]
+kind = "plain"
+src = "New tab area below"
+files = ["apps/desktop/src/palette.rs"]
+
 [msg.ce0fdc3fc3519e5c]
 kind = "plain"
 ctx = "transfers"
@@ -31410,6 +31603,12 @@ kind = "safety"
 src = "Run this program for {manager}?"
 files = ["apps/desktop/src/credentials_view.rs"]
 
+[msg.d10ced294c36f388]
+kind = "plain"
+ctx = "new tab area"
+src = "Above"
+files = ["apps/desktop/src/tab_menu.rs"]
+
 [msg.d11db99b3261a17b]
 kind = "plain"
 ctx = "commander bar"
@@ -31590,6 +31789,12 @@ files = ["apps/desktop/src/rdp_view.rs"]
 kind = "safety"
 src = "PROD: the password is sent to the production host {address}."
 files = ["apps/desktop/src/ftp_card.rs", "apps/desktop/src/rdp_view.rs"]
+
+[msg.d20378720cf1e4aa]
+kind = "plain"
+ctx = "tab areas"
+src = "One below the other"
+files = ["apps/desktop/src/palette.rs", "apps/desktop/src/tab_menu.rs"]
 
 [msg.d209ba4cd4a2954c]
 kind = "plain"
@@ -31985,6 +32190,11 @@ ctx = "sync: this computer adds"
 src = "a proxy command"
 files = ["apps/desktop/src/sync_page.rs"]
 
+[msg.d480080e8fa34961]
+kind = "plain"
+src = "Tab areas are only in the main window"
+files = ["apps/desktop/src/tab_area_view.rs"]
+
 [msg.d484e96e6295b397]
 kind = "plain"
 src = "on {ip}"
@@ -32118,6 +32328,11 @@ files = ["apps/desktop/src/data_page.rs"]
 kind = "plain"
 src = "Give the team and yourself a name."
 files = ["apps/desktop/src/teams_page.rs"]
+
+[msg.d54163f09d3768e5]
+kind = "plain"
+src = "Tab areas side by side"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.d546c0d481f8799b]
 kind = "plain"
@@ -32473,6 +32688,11 @@ files = ["apps/desktop/src/agent_tab_view.rs"]
 kind = "safety"
 src = "{path} may be missing: then the old file is {old} and the new one {new}"
 files = ["apps/desktop/src/file_conn.rs"]
+
+[msg.d7dbc2a6625cc25f]
+kind = "plain"
+src = "Equal tab area sizes"
+files = ["apps/desktop/src/palette.rs"]
 
 [msg.d7fde5451e7009e0]
 kind = "plain"

@@ -4,7 +4,6 @@
 //! A folded group hides its tabs but never what they have to say: its label carries PROD, REC, multi-input, a waiting
 //! sign-in and new output of the tabs that aren't drawn. The active tab is always drawn.
 
-use super::strips::WinId;
 use super::tab_menu_view::DraggedTab;
 use super::*;
 use crate::strip_fit::{Face, Measure};
@@ -29,8 +28,7 @@ pub(super) struct GroupNaming {
 /// A group dragged by its label.
 #[derive(Clone)]
 pub(crate) struct DraggedGroup {
-    id: GroupId,
-    win: WinId,
+    pub id: GroupId,
     /// Where its first tab was: the marker goes on the side it will land.
     pub from: usize,
     name: gpui::SharedString,
@@ -171,17 +169,18 @@ impl Workspace {
         }
     }
 
-    /// A dragged group dropped on the tab at `onto`, or on the empty end.
+    /// A dragged group dropped in strip `s`: on the tab at `onto`, or on the empty end.
     pub(super) fn drop_group(
         &mut self,
         d: &DraggedGroup,
+        s: usize,
         onto: Option<usize>,
         cx: &mut Context<Self>,
     ) {
-        // Inside its own window only.
-        let Some(s) = self.strip_ix(d.win) else {
+        // Inside its own tab bar only.
+        if self.group_strip(d.id) != Some(s) {
             return;
-        };
+        }
         let r = self.strip_range(s);
         let onto = match onto {
             Some(i) if r.contains(&i) => Onto::Tab(i - r.start),
@@ -207,7 +206,7 @@ impl Workspace {
     }
 
     /// The strip that has the group.
-    fn group_strip(&self, id: GroupId) -> Option<usize> {
+    pub(super) fn group_strip(&self, id: GroupId) -> Option<usize> {
         (0..self.strips.len()).find(|s| self.groups.among(&self.strip_keys(*s)).contains(&id))
     }
 
@@ -435,7 +434,6 @@ impl Workspace {
         let h = self.group_hidden(id, s, cx);
         let start = self.strip_start(s);
         let first = start + *self.groups.members(&self.strip_keys(s), id).first()?;
-        let win = self.strips.get(s)?.win;
         let naming = (self.naming_group.as_ref())
             .filter(|n| n.id == id)
             .map(|n| n.input.clone());
@@ -461,7 +459,6 @@ impl Workspace {
         let folded = g.folded;
         let dragged = DraggedGroup {
             id,
-            win,
             from: first,
             name: name.clone(),
         };
@@ -521,12 +518,10 @@ impl Workspace {
                     cx.stop_propagation();
                 }))
                 .drag_over::<DraggedTab>(|style, _, _, _| style.bg(c(color::SELECTED)))
-                .on_drop(cx.listener(move |ws, d: &DraggedTab, _, cx| {
+                .on_drop(cx.listener(move |ws, d: &DraggedTab, window, cx| {
                     // Only in its own window, as on a tab.
-                    if let Some(from) = ws.tab_index(d.key)
-                        && Some(ws.strip_of(from)) == ws.group_strip(id)
-                    {
-                        ws.drop_tab_on(from, Onto::Group(id), cx);
+                    if let Some(s) = ws.group_strip(id) {
+                        ws.drop_in_strip(d, s, Onto::Group(id), window, cx);
                     }
                 }))
                 .drag_over::<DraggedGroup>(move |style, d, _, _| {
@@ -537,10 +532,8 @@ impl Workspace {
                     }
                 })
                 .on_drop(cx.listener(move |ws, d: &DraggedGroup, _, cx| {
-                    if let Some(s) = ws
-                        .strip_ix(d.win)
-                        .filter(|s| ws.group_strip(id) == Some(*s))
-                    {
+                    let s = ws.group_strip(d.id);
+                    if let Some(s) = s.filter(|_| ws.group_strip(id) == s) {
                         ws.group_onto(s, d.id, Onto::Group(id), cx);
                     }
                 }))

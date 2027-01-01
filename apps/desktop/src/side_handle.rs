@@ -5,8 +5,8 @@
 //! gone, which shows at once and counts when the button comes up; the width it had stays for the next time. A click on
 //! the arrow does what the menu and the shortcut do ([`Workspace::toggle_sidebar`], [`Workspace::toggle_files`]).
 //!
-//! While the panel is closed, a line and the arrow stay at the window's edge, over what is there: it has the whole
-//! width, and only the arrow takes the mouse. Text is selected and the terminal's scroll bar moved up to the edge.
+//! While the panel is closed, a line and the arrow stay at the window's (or tab area's) edge, over what is there: it has
+//! the whole width, and only the arrow takes the mouse. Text is selected and the terminal's scroll bar moved up to the edge.
 //!
 //! The arrow looks as narrow as the strip and takes the mouse in 24 x 24 px (UI_SPEC §18), so it lies over what is beside
 //! the strip. Of a closed panel, over a terminal or a remote desktop, it takes 8 x 48 px: as wide as the terminal's empty
@@ -16,10 +16,10 @@
 //! arrow, the thumb has the place ([`Workspace::arrow_yields`]); pages and lists of files, whose bars are at that edge as
 //! well, end before it ([`Workspace::arrow_room`]).
 //!
-//! The mouse on it never takes the keyboard. The terminals hold their grid size during a drag, so each gets one window
-//! change (as with a split divider, pane_split.rs).
+//! The mouse on it never takes the keyboard, and never brings another tab area to the front. The terminals hold their
+//! grid size during a drag, so each gets one window change (as with a split divider, pane_split.rs).
 
-use super::strips::{MAIN_STRIP, WinId};
+use super::strips::{Strip, WinId};
 use super::*;
 use crate::files_auto;
 use gpui::{CursorStyle, DragMoveEvent, MouseUpEvent};
@@ -39,8 +39,8 @@ pub(crate) const UNSTEADY: f64 = 6.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Panel {
     Sessions,
-    /// The Files panel of a window.
-    Files(WinId),
+    /// The Files panel of a tab bar: its window and tab area.
+    Files(WinId, u64),
     /// The list of tabs at the side of every window (APP-126). Its handle has no arrow.
     Tabs,
 }
@@ -53,6 +53,25 @@ enum Transfers {
 
 /// What a drag of a handle carries.
 struct HandleDrag(Panel);
+
+fn names(panel: Panel) -> (&'static str, u64) {
+    match panel {
+        Panel::Sessions => ("side-handle-sessions", 0),
+        Panel::Files(_, area) => ("side-handle-files", area),
+        Panel::Tabs => ("side-handle-tabs", 0),
+    }
+}
+
+/// A test's name for the strip of the handle, or for its arrow.
+fn selector(panel: Panel, arrow: bool) -> String {
+    let part = if arrow { "arrow" } else { "handle" };
+    match panel {
+        Panel::Sessions => format!("side-{part}-sessions"), // l10n: not-ui a test's name for it
+        Panel::Tabs => format!("side-{part}-tabs"),         // l10n: not-ui a test's name for it
+        Panel::Files(_, 0) => format!("side-{part}-files"), // l10n: not-ui a test's name for it
+        Panel::Files(_, area) => format!("side-{part}-files-{area}"), // l10n: not-ui a test's name for it
+    }
+}
 
 /// The arrow of a handle: a button of `size` that looks as narrow as the strip.
 pub(crate) fn arrow(
@@ -110,16 +129,14 @@ pub(crate) enum Seen {
     Top,
 }
 
-/// Where the arrows are: the column over the whole height in which each was drawn last, and the arrow in it.
-pub(super) type ArrowsAt = std::rc::Rc<
-    std::cell::RefCell<
-        Vec<(
-            Panel,
-            gpui::Bounds<gpui::Pixels>,
-            gpui::Bounds<gpui::Pixels>,
-        )>,
-    >,
->;
+/// Where an arrow is: the column over the whole height in which it was drawn last, and the arrow in it.
+type ArrowAt = (
+    Panel,
+    gpui::Bounds<gpui::Pixels>,
+    gpui::Bounds<gpui::Pixels>,
+);
+
+pub(super) type ArrowsAt = std::rc::Rc<std::cell::RefCell<Vec<ArrowAt>>>;
 
 /// A drag that runs.
 pub(super) struct SideDrag {
@@ -172,7 +189,17 @@ impl Workspace {
     }
 
     fn files_panel(&self, s: usize) -> Panel {
-        Panel::Files(self.strips[s].win)
+        let strip = &self.strips[s];
+        Panel::Files(strip.win, strip.area)
+    }
+
+    fn strip_of_panel(&self, panel: Panel) -> Option<usize> {
+        match panel {
+            Panel::Sessions | Panel::Tabs => None,
+            Panel::Files(win, area) => {
+                (self.strips.iter()).position(|x| (x.win, x.area) == (win, area))
+            }
+        }
     }
 
     /// The content of strip `s` with its Files dock and the dock's handle, in any window.
@@ -183,13 +210,15 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let area = self.tab_area(window);
+        let area = self.strip_width(s, window);
         let (panel, open) = (self.files_panel(s), self.dock_drawn(s, cx));
         let dock = files_auto::dock_width(area, self.files_width);
         let handle = open || self.can_have_files(s, cx);
-        if !handle {
-            self.arrows_at.borrow_mut().retain(|(p, ..)| *p != panel);
-        }
+        // Neither those of panels that aren't drawn any more, nor of tab areas that are gone.
+        self.arrows_at.borrow_mut().retain(|(p, ..)| {
+            (handle || *p != panel)
+                && (!matches!(p, Panel::Files(..)) || self.strip_of_panel(*p).is_some())
+        });
         let (beside, dock_ends) = self.arrow_room(s, cx);
         // On the left the list's arrow lies over the first pixels of the panel: its rows begin after it.
         let starts = match (
@@ -260,14 +289,23 @@ impl Workspace {
     fn on_the_right(&self, panel: Panel) -> bool {
         match panel {
             Panel::Sessions => self.sidebar_right,
-            Panel::Files(_) => !self.files_left,
+            Panel::Files(..) => !self.files_left,
             Panel::Tabs => false,
         }
     }
 
     /// The session list and the Files panel of strip `s` are on the same side of the tab.
     fn both_on_one_side(&self, s: usize) -> bool {
-        s == MAIN_STRIP && self.sidebar_right != self.files_left
+        self.at_list_edge(s) && self.sidebar_right != self.files_left
+    }
+
+    /// Strip `s` is in the main window and reaches the side where the session list is: with tab areas not every one does.
+    fn at_list_edge(&self, s: usize) -> bool {
+        let edge = |x: &Strip| match self.sidebar_right {
+            true => self.areas.at_right_edge(x.area),
+            false => self.areas.at_left_edge(x.area),
+        };
+        !self.is_detached(s) && self.strips.get(s).is_some_and(edge)
     }
 
     /// The strip beside `panel`, which is open.
@@ -276,14 +314,10 @@ impl Workspace {
         panel: Panel,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
-        let name = match panel {
-            Panel::Sessions => "side-handle-sessions",
-            Panel::Files(_) => "side-handle-files",
-            Panel::Tabs => "side-handle-tabs",
-        };
+        let (name, id) = names(panel);
         div()
-            .id(name)
-            .debug_selector(move || name.into())
+            .id((name, id))
+            .debug_selector(move || selector(panel, false))
             .group(name)
             .relative()
             .w(px(W))
@@ -326,16 +360,22 @@ impl Workspace {
         w: f32,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let (name, command, open) = match panel {
-            Panel::Sessions => ("side-arrow-sessions", "a-sidebar", self.sidebar_drawn()),
-            Panel::Files(_) => ("side-arrow-files", "a-files", self.dock_drawn(s, cx)),
-            Panel::Tabs => ("side-arrow-tabs", "a-tabs-side", self.tabs_drawn_at_side()),
+        let (command, open) = match panel {
+            Panel::Sessions => ("a-sidebar", self.sidebar_drawn()),
+            Panel::Files(..) => ("a-files", self.dock_drawn(s, cx)),
+            Panel::Tabs => ("a-tabs-side", self.tabs_drawn_at_side()),
+        };
+        // Each has its own: two elements with one id take each other's clicks.
+        let id = match panel {
+            Panel::Sessions => ("side-arrow-sessions", 0),
+            Panel::Files(_, area) => ("side-arrow-files", area),
+            Panel::Tabs => ("side-arrow-tabs", 0),
         };
         let what = match (panel, open) {
             (Panel::Sessions, true) => tr!("Hide Sessions"),
             (Panel::Sessions, false) => tr!("Show Sessions"),
-            (Panel::Files(_), true) => tr!("Hide Files"),
-            (Panel::Files(_), false) => tr!("Show Files"),
+            (Panel::Files(..), true) => tr!("Hide Files"),
+            (Panel::Files(..), false) => tr!("Show Files"),
             (Panel::Tabs, _) => tr!("Tabs as a list at the side"),
         };
         let right = self.on_the_right(panel);
@@ -353,8 +393,8 @@ impl Workspace {
             (false, false) => (0.0, Seen::Left),
         };
         let size = self.arrow_size(panel, s, cx);
-        let top = self.arrow_top(panel, s, size.height.into(), cx);
-        let yields = self.arrow_yields(panel, s, top, size, cx);
+        let top = self.arrow_top(panel, size.height.into(), cx);
+        let yields = self.arrow_yields(panel, top, size, cx);
         let at = self.arrows_at.clone();
         let place = gpui::canvas(
             move |b, window, cx| {
@@ -392,9 +432,9 @@ impl Workspace {
             })
             .when(!yields, |d| {
                 d.child(
-                    arrow(name, what, chevron, seen, size)
+                    arrow(id, what, chevron, seen, size)
                         .top(px(top))
-                        .debug_selector(move || name.into())
+                        .debug_selector(move || selector(panel, true))
                         .on_any_mouse_down(cx.listener(
                             move |ws, ev: &MouseDownEvent, window, _| {
                                 window.prevent_default();
@@ -427,14 +467,20 @@ impl Workspace {
     /// How much of what is there the arrow of `panel` takes. A closed panel's lies over the tab: a terminal, which has text
     /// up to 8 px from its edge, and a remote desktop keep all but the strip. Pages and lists of files end before it.
     fn arrow_size(&self, panel: Panel, s: usize, cx: &App) -> gpui::Size<gpui::Pixels> {
-        let open = match panel {
-            Panel::Sessions => self.sidebar_drawn(),
-            Panel::Files(_) => self.dock_drawn(s, cx),
-            Panel::Tabs => self.tabs_drawn_at_side(),
+        // The Files panel can be between the tab and that edge.
+        let over = |s: usize| {
+            self.has_whole_width(s) && !(self.both_on_one_side(s) && self.dock_drawn(s, cx))
         };
-        // The Files panel is between the tab and that edge.
-        let over_files = self.both_on_one_side(s) && self.dock_drawn(s, cx);
-        if !open && !over_files && self.has_whole_width(s) {
+        let narrow = match panel {
+            // It is beside every area of the main window that reaches its edge.
+            Panel::Sessions => {
+                let there = |s: &usize| self.at_list_edge(*s);
+                !self.sidebar_drawn() && self.main_strips().filter(there).any(over)
+            }
+            Panel::Files(..) => !self.dock_drawn(s, cx) && self.has_whole_width(s),
+            Panel::Tabs => false,
+        };
+        if narrow {
             gpui::size(px(W), px(TALL))
         } else {
             gpui::size(px(TARGET), px(TARGET))
@@ -450,28 +496,30 @@ impl Workspace {
         )
     }
 
-    /// The top of the arrow of `panel`, `h` px high, in its column: in the middle.
-    /// Of two arrows at the same edge the one of the Files panel is below the other.
-    fn arrow_top(&self, panel: Panel, s: usize, h: f32, cx: &App) -> f32 {
+    /// The top of the arrow of `panel`, `h` px high, in its column: in the middle. Where the arrows of the session list and
+    /// of a Files panel would lie over each other at the same edge, the one of the Files panel is below the other.
+    fn arrow_top(&self, panel: Panel, h: f32, cx: &App) -> f32 {
         let at = self.arrows_at.borrow();
-        let column = |panel| at.iter().find(|(p, ..)| *p == panel).map(|(_, b, _)| *b);
-        let Some(own) = column(panel) else {
+        let Some((_, own, _)) = at.iter().find(|(p, ..)| *p == panel) else {
             return 0.0;
         };
-        let two = s == MAIN_STRIP
-            && self.both_on_one_side(s)
-            && !self.sidebar_drawn()
-            && !self.dock_drawn(s, cx)
-            && self.can_have_files(s, cx);
-        // Both are over the same tab, and equally high.
-        let (middle, slot, h) = match (two, column(Panel::Sessions)) {
-            (true, Some(b)) => {
-                let slot = if panel == Panel::Sessions {
-                    0.0
-                } else {
-                    h + GAP
-                };
-                (b.center().y, slot, 2.0 * h + GAP)
+        let meet = |a: &gpui::Bounds<gpui::Pixels>, b: &gpui::Bounds<gpui::Pixels>| {
+            let apart = f32::from(a.center().y - b.center().y).abs();
+            a.left() < b.right() && b.left() < a.right() && apart < h + GAP
+        };
+        // Both panels are closed: an open list's arrow stays in the middle.
+        let closed = |p: &Panel| {
+            let s = self.strip_of_panel(*p);
+            s.is_some_and(|s| !self.is_detached(s) && !self.dock_drawn(s, cx))
+        };
+        let main = |p: &Panel| !self.sidebar_drawn() && closed(p);
+        let list = at.iter().find(|(p, ..)| *p == Panel::Sessions);
+        let (middle, slot, h) = match (panel, list) {
+            (Panel::Sessions, _) if at.iter().any(|(p, b, _)| main(p) && meet(own, b)) => {
+                (own.center().y, 0.0, 2.0 * h + GAP)
+            }
+            (Panel::Files(..), Some((_, b, _))) if main(&panel) && meet(own, b) => {
+                (b.center().y, h + GAP, 2.0 * h + GAP)
             }
             _ => (own.center().y, 0.0, h),
         };
@@ -479,13 +527,11 @@ impl Workspace {
         let own_top = f32::from(own.top());
         let least = own_top.max(0.0);
         let top = top.clamp(least, (f32::from(own.bottom()) - h).max(least)) + slot - own_top;
-        // On the left the open list's arrow lies where the one of the hidden Files panel is: this one goes below it.
-        let list = at.iter().find(|(p, ..)| *p == Panel::Sessions);
-        match list.filter(|_| panel != Panel::Sessions && self.files_left) {
-            Some((_, _, list))
-                if self.both_on_one_side(s)
-                    && self.sidebar_drawn()
-                    && !self.dock_drawn(s, cx)
+        // The open list's arrow reaches over the edge where the one of a hidden Files panel is: that one goes below it.
+        match list.filter(|_| self.sidebar_drawn() && closed(&panel)) {
+            Some((_, column, list))
+                if column.left() < own.right()
+                    && own.left() < column.right()
                     && f32::from(list.bottom()) + GAP > own_top + top
                     && f32::from(list.top()) < own_top + top + h =>
             {
@@ -500,7 +546,6 @@ impl Workspace {
     fn arrow_yields(
         &self,
         panel: Panel,
-        s: usize,
         top: f32,
         size: gpui::Size<gpui::Pixels>,
         cx: &App,
@@ -510,9 +555,19 @@ impl Workspace {
             return false;
         };
         let arrow = gpui::Bounds::new(column.origin + gpui::point(px(0.0), px(top)), size);
-        matches!(self.tabs.get(self.active_of(s)), Some(Tab::Terminal(t))
-            if (t.panes.iter().filter_map(|p| p.view.read(cx).thumb_in_use()))
-                .any(|thumb| thumb.intersects(&arrow)))
+        // The session list's is beside every area of the main window.
+        let strips = match self.strip_of_panel(panel) {
+            Some(s) => s..s + 1,
+            None => self.main_strips(),
+        };
+        strips
+            .filter_map(|s| match self.tabs.get(self.active_of(s)) {
+                Some(Tab::Terminal(t)) => Some(t),
+                _ => None,
+            })
+            .flat_map(|t| &t.panes)
+            .filter_map(|p| p.view.read(cx).thumb_in_use())
+            .any(|thumb| thumb.intersects(&arrow))
     }
 
     fn arrow_clicked(&mut self, panel: Panel, cx: &mut Context<Self>) {
@@ -553,7 +608,8 @@ impl Workspace {
     /// under an arrow. Terminals and remote desktops have the whole width ([`Self::has_whole_width`]).
     pub(super) fn arrow_room(&self, s: usize, cx: &App) -> (f32, f32) {
         let over = (TARGET - W) / 2.0;
-        let list = match (s == MAIN_STRIP && self.sidebar_right, self.sidebar_drawn()) {
+        let beside = self.sidebar_right && self.at_list_edge(s);
+        let list = match (beside, self.sidebar_drawn()) {
             (false, _) => 0.0,
             (_, true) => over,
             (_, false) => TARGET,
@@ -573,11 +629,33 @@ impl Workspace {
         (arrows.borrow().iter()).any(|(p, _, arrow)| {
             let here = match p {
                 Panel::Sessions => win == WinId::MAIN,
-                Panel::Files(w) => *w == win,
+                Panel::Files(w, _) => *w == win,
                 Panel::Tabs => false,
             };
             here && arrow.contains(&at)
         })
+    }
+
+    /// Whether `at` in the main window is on the handle of a Files panel there, or on a scroll bar of files or transfers:
+    /// such a press brings no tab area to the front.
+    pub(super) fn on_handle(&self, at: gpui::Point<gpui::Pixels>, cx: &App) -> bool {
+        let on = |(p, column, arrow): &ArrowAt| {
+            let Some(s) = self.strip_of_panel(*p).filter(|s| !self.is_detached(*s)) else {
+                return false;
+            };
+            let beside = f32::from(at.x - column.center().x).abs();
+            arrow.contains(&at)
+                || (column.contains(&at) && self.dock_drawn(s, cx) && beside <= W / 2.0)
+        };
+        self.arrows_at.borrow().iter().any(on)
+            || self.main_strips().any(|s| {
+                if let Some(Tab::Commander(v)) = self.tabs.get(self.active_of(s)) {
+                    return v.read(cx).quiet_at(at, cx);
+                }
+                (self.dock_pane(s, cx).filter(|_| self.dock_drawn(s, cx)))
+                    .and_then(|p| p.files.as_ref())
+                    .is_some_and(|f| f.read(cx).quiet_at(at, cx))
+            })
     }
 
     /// What strip `s` shows that has transfers under its files, if some are drawn. Files as root lies over its Files panel,
@@ -626,8 +704,8 @@ impl Workspace {
         match panel {
             Panel::Sessions => self.toggle_sidebar(cx),
             Panel::Tabs => self.set_tabs_side(!self.tabs_side, cx),
-            Panel::Files(win) => {
-                if let Some(s) = self.strip_ix(win) {
+            Panel::Files(..) => {
+                if let Some(s) = self.strip_of_panel(panel) {
                     self.toggle_files(s, cx);
                 }
             }
@@ -638,14 +716,16 @@ impl Workspace {
         match panel {
             Panel::Sessions => self.sidebar_open,
             Panel::Tabs => self.tabs_side,
-            Panel::Files(win) => (self.strip_ix(win)).is_some_and(|s| self.dock_visible(s, cx)),
+            Panel::Files(..) => {
+                (self.strip_of_panel(panel)).is_some_and(|s| self.dock_visible(s, cx))
+            }
         }
     }
 
     fn side_width(&mut self, panel: Panel) -> &mut Option<f32> {
         match panel {
             Panel::Sessions => &mut self.sidebar_width,
-            Panel::Files(_) => &mut self.files_width,
+            Panel::Files(..) => &mut self.files_width,
             Panel::Tabs => &mut self.tabs_width,
         }
     }
@@ -678,7 +758,7 @@ impl Workspace {
         }
         let (least, fits) = match panel {
             Panel::Sessions => (sidebar_size::MIN, self.sidebar_fits(w, window)),
-            Panel::Files(_) => (
+            Panel::Files(..) => (
                 files_auto::dock_least(area),
                 files_auto::dock_width(area, Some(w)),
             ),
@@ -735,7 +815,7 @@ impl Workspace {
         if !self.dock_visible(s, cx) {
             self.toggle_files(s, cx);
         }
-        let area = self.tab_area(window);
+        let area = self.strip_width(s, window);
         let now = files_auto::dock_width(area, self.files_width);
         let to = files_auto::dock_width(area, Some(now + by)).round();
         self.set_side_width(self.files_panel(s), Some(to), cx);

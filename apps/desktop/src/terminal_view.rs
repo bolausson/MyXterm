@@ -711,6 +711,9 @@ pub struct TerminalView {
     /// The button of a press that only moved focus into a PROD pane (F4 decision, BUG-101): its drag and release
     /// are swallowed too.
     mouse_swallowed: Option<mouse::Button>,
+    /// The press being handled brought this pane's tab area to the front, and the pane the keyboard before the pane
+    /// saw the press (TERM-129): for the rules about such a press (F4, issue #360 S1) the pane didn't have it.
+    brought_by_press: bool,
     /// Blur and window-deactivation hooks that end a held press (registered at the first render, which has a window).
     mouse_subs: Vec<Subscription>,
     /// Whether this pane had the keyboard when its focus was last looked at (`focus_report.rs`).
@@ -1650,6 +1653,7 @@ impl TerminalView {
             mouse_held: None,
             mouse_cell: None,
             mouse_swallowed: None,
+            brought_by_press: false,
             mouse_subs: Vec::new(),
             focus_told: false,
             plate_bounds: Default::default(),
@@ -4477,7 +4481,7 @@ impl TerminalView {
     }
 
     fn mouse_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let was_focused = self.mouse_focused(window, cx);
+        let was_focused = self.focused_before_press(window, cx);
         window.focus(&self.focus, cx);
         self.tmux_free();
         self.cut = None;
@@ -4736,6 +4740,17 @@ impl TerminalView {
     /// Motion and the wheel are reported only then; a press first focuses the pane (BUG-101 review F1, F3).
     fn mouse_focused(&self, window: &Window, cx: &App) -> bool {
         window.is_window_active() && self.focus.contains_focused(window, cx)
+    }
+
+    /// [`Self::mouse_focused`] before the press being handled: false when the press itself brought the keyboard here,
+    /// also when the pane's tab area came to the front with it first.
+    fn focused_before_press(&self, window: &Window, cx: &App) -> bool {
+        !self.brought_by_press && self.mouse_focused(window, cx)
+    }
+
+    /// The press being handled now brings this pane's tab area to the front (`false`: it is over).
+    pub(crate) fn set_brought_by_press(&mut self, on: bool) {
+        self.brought_by_press = on;
     }
 
     /// The modes for the release of a press the program got: it goes out whenever the program still tracks the
@@ -5570,7 +5585,7 @@ impl TerminalView {
             cx.notify();
             return;
         }
-        let was_focused = self.mouse_focused(window, cx);
+        let was_focused = self.focused_before_press(window, cx);
         let now = cx.background_executor().now();
         let lately =
             |t: Option<std::time::Instant>| t.is_some_and(|t| now.duration_since(t) < SAME_GESTURE);

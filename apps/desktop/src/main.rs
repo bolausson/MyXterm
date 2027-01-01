@@ -145,6 +145,7 @@ mod strip_fit;
 mod strip_trust;
 mod sync_disk;
 mod system_dialog;
+mod tab_areas;
 mod tab_fit;
 mod tab_look;
 mod tab_menu;
@@ -262,6 +263,16 @@ actions!(
         SplitWithTab,
         MoveTabToNewWindow,
         MoveTabToMainWindow,
+        NewAreaRight,
+        NewAreaLeft,
+        NewAreaAbove,
+        NewAreaBelow,
+        NextTabArea,
+        PrevTabArea,
+        AreasSideBySide,
+        AreasStacked,
+        EqualTabAreas,
+        CloseTabArea,
         ToggleDropTerminal,
         /// Off the screen until a press on MyXterm's icon (APP-107).
         HideToIcon,

@@ -106,6 +106,11 @@ src = "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: cancel this c
 tgt = "Enter：登录 · Tab：切换到复选框，Space 勾选 · Esc：取消此次连接"
 draft = "machine"
 
+[msg.00cec0bcfe7cb5be]
+src = "New tab area above"
+tgt = "在上方新建标签页区域"
+draft = "machine"
+
 [msg.00e058a2e3212026]
 ctx = "files toolbar"
 src = "Refresh"
@@ -871,6 +876,12 @@ draft = "machine"
 src_one = "Not kept: {n} unsaved connection with a jump host or key file. Save it as a session to keep it."
 src_other = "Not kept: {n} unsaved connections with a jump host or key file. Save them as sessions to keep them."
 tgt_other = "未保留：{n} 个使用跳板机或密钥文件的未保存连接。要保留，请将其保存为会话。"
+draft = "machine"
+
+[msg.05814a0ec1920f30]
+ctx = "tab menu"
+src = "Arrange tab areas ›"
+tgt = "排列标签页区域 ›"
 draft = "machine"
 
 [msg.059b3d13ce6ba236]
@@ -2833,6 +2844,12 @@ src = "Layout it starts with"
 tgt = "起始布局"
 draft = "machine"
 
+[msg.13abb30aa2a7bcf1]
+ctx = "tab areas"
+src = "New below"
+tgt = "在下方新建"
+draft = "machine"
+
 [msg.13ba767c871b7093]
 ctx = "button: {name} is a container"
 src = "Start {name}"
@@ -3287,6 +3304,12 @@ draft = "machine"
 [msg.169367004d41e59d]
 src = "Whoever signed in with the old one is disconnected."
 tgt = "使用旧密码登录的客户端会被断开。"
+draft = "machine"
+
+[msg.1695b60001454be1]
+ctx = "tab menu"
+src = "New tab area ›"
+tgt = "新建标签页区域 ›"
 draft = "machine"
 
 [msg.16972d9b57a66e86]
@@ -3881,6 +3904,11 @@ src = "Code of the team: {code}"
 tgt = "团队代码：{code}"
 draft = "machine"
 
+[msg.1ad94e80930b23dc]
+src = "Next tab area"
+tgt = "下一个标签页区域"
+draft = "machine"
+
 [msg.1adf79e11056cb7b]
 ctx = "update severity"
 src = "low"
@@ -4244,6 +4272,12 @@ draft = "machine"
 [msg.1cedf58a2a660fc0]
 src = "Clipboard text sent when you click in"
 tgt = "点击进入时发送剪贴板文本"
+draft = "machine"
+
+[msg.1cef64fa1b73ed78]
+ctx = "new tab area"
+src = "Below"
+tgt = "下方"
 draft = "machine"
 
 [msg.1cf60c9fa9ce5cdb]
@@ -5438,6 +5472,12 @@ draft = "machine"
 [msg.2459fdec1507f71a]
 src = "Can't undo that any more: a later change came after it."
 tgt = "无法再撤销：之后又有新的更改。"
+draft = "machine"
+
+[msg.246c052ee66c57cc]
+ctx = "tab areas"
+src = "Next area"
+tgt = "下一个区域"
 draft = "machine"
 
 [msg.247c0cd74954a8aa]
@@ -7094,6 +7134,11 @@ src = "Delete"
 tgt = "删除"
 draft = "machine"
 
+[msg.2f3c7afcac35d0a8]
+src = "New tab area on the left"
+tgt = "在左侧新建标签页区域"
+draft = "machine"
+
 [msg.2f3ef76e5fefb8e9]
 src = "{manager} has no such item. Nothing was sent."
 tgt = "{manager} 中没有此条目。未发送任何内容。"
@@ -7641,6 +7686,11 @@ src = "KiTTY: its Sessions folder, or a registry export. SuperPuTTY: Sessions.XM
 tgt = "KiTTY：其 Sessions 文件夹或注册表导出文件。SuperPuTTY：Sessions.XML。"
 draft = "machine"
 
+[msg.331447b29b3581dc]
+src = "Previous tab area"
+tgt = "上一个标签页区域"
+draft = "machine"
+
 [msg.331a44a98c93562e]
 src = "Only one line, and never in a PROD session or in a multi-input group: there it is inserted without Enter."
 tgt = "仅限一行，且绝不用于 PROD 会话或同步输入组：在那些地方插入时不按 Enter。"
@@ -7763,6 +7813,12 @@ draft = "machine"
 [msg.33ee5ea16ba1d7b0]
 src = "Use folder"
 tgt = "使用文件夹"
+draft = "machine"
+
+[msg.340cb8b9af433900]
+ctx = "tab menu"
+src = "This tab already has a tab area of its own"
+tgt = "此标签页已有自己的区域"
 draft = "machine"
 
 [msg.34120d6675f898fc]
@@ -8233,6 +8289,12 @@ draft = "machine"
 [msg.37d04bf0f9351abf]
 src = "Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy."
 tgt = "将远程端口转发到此计算机（例如堡垒机后面的数据库或 Web 控制台），或运行 SOCKS 代理。"
+draft = "machine"
+
+[msg.37ecf5dc2d841694]
+ctx = "tab areas"
+src = "Previous area"
+tgt = "上一个区域"
 draft = "machine"
 
 [msg.37f9cd279a4263e6]
@@ -8851,6 +8913,11 @@ src = "This computer"
 tgt = "此计算机"
 draft = "machine"
 
+[msg.3c4516456de7bca7]
+src = "Not enough room: a window holds at most 6 tab areas"
+tgt = "空间不足：一个窗口最多有 6 个标签页区域"
+draft = "machine"
+
 [msg.3c46cef7da70ae11]
 src = "The password is not shown and not kept."
 tgt = "密码不会显示，也不会保留。"
@@ -9131,6 +9198,12 @@ src = "New session"
 tgt = "新建会话"
 draft = "machine"
 
+[msg.3e09e48759591da5]
+ctx = "menu title"
+src = "Tab areas"
+tgt = "标签页区域"
+draft = "machine"
+
 [msg.3e1459a536632083]
 src = "The new installer runs after you quit. Windows then asks for permission to run msiexec with the MyXterm installer, which is not code-signed yet, so the prompt shows an unknown publisher. MyXterm never elevates itself."
 tgt = "新的安装程序会在你退出后运行。随后 Windows 会请求允许用 MyXterm 安装程序运行 msiexec；该安装程序尚未进行代码签名，因此提示中会显示未知发布者。MyXterm 绝不会自行提升权限。"
@@ -9144,6 +9217,12 @@ draft = "machine"
 [msg.3e285d73e4b69abd]
 src = "the folder for edited copies is a link; MyXterm doesn't follow it (remove the link and try again)"
 tgt = "用于存放已编辑副本的文件夹是一个链接；MyXterm 不会跟随它（请删除该链接后重试）"
+draft = "machine"
+
+[msg.3e2fde09854f8b82]
+ctx = "new tab area"
+src = "On the left"
+tgt = "左侧"
 draft = "machine"
 
 [msg.3e37e02b47a16345]
@@ -9605,6 +9684,12 @@ draft = "machine"
 [msg.40eec8c6efe1077c]
 src = "the address is longer than {max} characters"
 tgt = "地址超过 {max} 个字符"
+draft = "machine"
+
+[msg.40f35f6a16879a9b]
+ctx = "tab areas"
+src = "Close this area"
+tgt = "关闭此区域"
 draft = "machine"
 
 [msg.40f6ed3cf95e52a0]
@@ -11205,6 +11290,11 @@ src = "Its SELinux label can't be kept: a service may no longer be allowed to re
 tgt = "其 SELinux 标签无法保留：某个服务可能不再允许读取它。"
 draft = "machine"
 
+[msg.4b1a9ac745fdaf3b]
+src = "This tab area holds Hosts, so it stays"
+tgt = "此标签页区域包含“主机”，因此会保留"
+draft = "machine"
+
 [msg.4b22ee48ac2f9651]
 src = "Connect to {address}?"
 tgt = "连接到 {address}？"
@@ -11312,6 +11402,12 @@ draft = "machine"
 ctx = "drop-down terminal"
 src = "Height"
 tgt = "高度"
+draft = "machine"
+
+[msg.4bc9e7e679475166]
+ctx = "tab menu"
+src = "Only terminal tabs can move to another tab area"
+tgt = "只有终端标签页可以移到其他标签页区域"
 draft = "machine"
 
 [msg.4be001110e9ad039]
@@ -11975,6 +12071,12 @@ src = "Insert and press Enter"
 tgt = "插入并按 Enter"
 draft = "machine"
 
+[msg.50223af3056a9f53]
+ctx = "tab areas"
+src = "New on the left"
+tgt = "在左侧新建"
+draft = "machine"
+
 [msg.502d227ec732986e]
 src = "Start {thing}?"
 tgt = "启动 {thing}？"
@@ -12626,6 +12728,12 @@ draft = "machine"
 ctx = "session editor"
 src = "Background image"
 tgt = "背景图片"
+draft = "machine"
+
+[msg.54592504a3a46777]
+ctx = "tab menu"
+src = "To another tab area ›"
+tgt = "移到其他标签页区域 ›"
 draft = "machine"
 
 [msg.545aa3e0d650e555]
@@ -13504,6 +13612,12 @@ draft = "machine"
 [msg.59c28d3d23d59b52]
 src = "Icon in the panel"
 tgt = "面板图标"
+draft = "machine"
+
+[msg.59ca045a487bc3c8]
+ctx = "tab areas"
+src = "Equal sizes"
+tgt = "大小相等"
 draft = "machine"
 
 [msg.59d47c3a6ef3bca6]
@@ -15166,6 +15280,12 @@ src = "certificate file can't contain control characters"
 tgt = "证书文件路径不能包含控制字符"
 draft = "machine"
 
+[msg.659896e4364d528f]
+ctx = "new tab area"
+src = "On the right"
+tgt = "右侧"
+draft = "machine"
+
 [msg.659bf5f010b415c1]
 src = "Saved sessions are unavailable."
 tgt = "已保存的会话不可用。"
@@ -16709,6 +16829,12 @@ draft = "machine"
 ctx = "containers of a host"
 src = "Volumes"
 tgt = "卷"
+draft = "machine"
+
+[msg.7067dffb94a155b9]
+ctx = "tab areas"
+src = "Side by side"
+tgt = "左右并排"
 draft = "machine"
 
 [msg.707682d089bdf3c4]
@@ -18715,6 +18841,12 @@ src = "“{name}”: {colour}, production-like (PROD guards)."
 tgt = "“{name}”：{colour}，类生产环境（PROD 防护）。"
 draft = "machine"
 
+[msg.7cddad7f3a0fb17d]
+ctx = "send text to"
+src = "This tab area"
+tgt = "此标签页区域"
+draft = "machine"
+
 [msg.7cf7090dc3cdc546]
 src = "This suspension can't be confirmed. Revoke the grant and make a new one."
 tgt = "无法确认此暂停。请撤销该授权并新建一个。"
@@ -19063,6 +19195,12 @@ draft = "machine"
 [msg.7f1c952164335bf5]
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
 tgt = "请先连接一次 {host}。验证码会绑定到主机密钥，而这台计算机还不知道该密钥。"
+draft = "machine"
+
+[msg.7f2228b856a17ab1]
+ctx = "tab menu"
+src = "Next to “{tab}”"
+tgt = "“{tab}”旁边"
 draft = "machine"
 
 [msg.7f233a608c2b2275]
@@ -20061,6 +20199,12 @@ src = "{what} · Stop"
 tgt = "{what} · 停止"
 draft = "machine"
 
+[msg.8610e4622328d123]
+ctx = "heading in the list of open tabs"
+src = "Area {n}"
+tgt = "区域 {n}"
+draft = "machine"
+
 [msg.8612356af813cdbb]
 src = "A certificate is already trusted for {host}:{port}. MyXterm doesn't replace it from here."
 tgt = "{host}:{port} 已有受信任的证书。MyXterm 不会从此处替换它。"
@@ -20177,6 +20321,11 @@ draft = "machine"
 [msg.872366c98dfdcbf8]
 src = "Not used: {why}. Still using {saved}."
 tgt = "未使用：{why}。仍在使用 {saved}。"
+draft = "machine"
+
+[msg.8726e9c316cd5177]
+src = "Close this tab area"
+tgt = "关闭此标签页区域"
 draft = "machine"
 
 [msg.8727051e5e0bc334]
@@ -20362,6 +20511,11 @@ draft = "machine"
 [msg.884ce3a84cfe6d1d]
 src = "PROD: press again"
 tgt = "PROD：请再按一次"
+draft = "machine"
+
+[msg.885c3cf070e9739d]
+src = "New tab area on the right"
+tgt = "在右侧新建标签页区域"
 draft = "machine"
 
 [msg.886ee2ba00885350]
@@ -20886,6 +21040,11 @@ src = "Automatic reconnect stopped: sign-in needs you. Press R."
 tgt = "自动重连已停止：登录需要您操作。按 R 键重连。"
 draft = "machine"
 
+[msg.8c9ce91b1d775359]
+src = "There is only one tab area"
+tgt = "只有一个标签页区域"
+draft = "machine"
+
 [msg.8cb79f17d8ebefd6]
 src = "Send it over the connection of:"
 tgt = "通过以下对象的连接发送："
@@ -21217,6 +21376,12 @@ draft = "machine"
 [msg.8eeb5941a59b2085]
 src = "Cancel download"
 tgt = "取消下载"
+draft = "machine"
+
+[msg.8eec0a7a9f8897bd]
+ctx = "tab areas"
+src = "New above"
+tgt = "在上方新建"
 draft = "machine"
 
 [msg.8eedbc3efb12927c]
@@ -24563,6 +24728,12 @@ src = "it needs something from a web address. Save the drawing as a PNG and add 
 tgt = "它需要某个网址上的内容。请将图形另存为 PNG 后再添加"
 draft = "machine"
 
+[msg.a4a6b14fb69f4f79]
+ctx = "tab menu"
+src = "Close this tab area"
+tgt = "关闭此标签页区域"
+draft = "machine"
+
 [msg.a4aca8dd4d1edabb]
 src = "Open an SSH link?"
 tgt = "打开 SSH 链接？"
@@ -26290,6 +26461,11 @@ src = "From the file of {computer}."
 tgt = "来自 {computer} 的文件。"
 draft = "machine"
 
+[msg.afa028cec1dfa62e]
+src = "Tab areas below each other"
+tgt = "标签页区域上下排列"
+draft = "machine"
+
 [msg.afa78d64bd4a095d]
 ctx = "import summary"
 src_one = "{n} new session"
@@ -27559,6 +27735,12 @@ draft = "machine"
 [msg.b82d3334c2d2b26b]
 src = "OpenSSH format, encrypted with aes256-ctr and bcrypt-pbkdf (24 rounds) like ssh-keygen. Existing files are never overwritten. PuTTY (.ppk) export is not available yet."
 tgt = "OpenSSH 格式，与 ssh-keygen 一样使用 aes256-ctr 和 bcrypt-pbkdf（24 轮）加密。绝不会覆盖已有文件。暂不支持导出 PuTTY（.ppk）。"
+draft = "machine"
+
+[msg.b83f031582b5025c]
+ctx = "tab areas"
+src = "New on the right"
+tgt = "在右侧新建"
 draft = "machine"
 
 [msg.b8450d1734692a32]
@@ -28945,6 +29127,12 @@ draft = "machine"
 [msg.c1974f89e4867cf5]
 src = "Verifying the host key of {who}…"
 tgt = "正在验证 {who} 的主机密钥…"
+draft = "machine"
+
+[msg.c199c0fdbecf8d1f]
+src_one = "{n} of them is pinned."
+src_other = "{n} of them are pinned."
+tgt_other = "其中 {n} 个已固定。"
 draft = "machine"
 
 [msg.c1a9cb1c0cfc065b]
@@ -30885,6 +31073,11 @@ src = "Connect without encryption"
 tgt = "不加密连接"
 draft = "machine"
 
+[msg.ce0317857bf8271e]
+src = "New tab area below"
+tgt = "在下方新建标签页区域"
+draft = "machine"
+
 [msg.ce0fdc3fc3519e5c]
 ctx = "transfers"
 src = "Resume"
@@ -31407,6 +31600,12 @@ src = "Run this program for {manager}?"
 tgt = "为 {manager} 运行此程序？"
 draft = "machine"
 
+[msg.d10ced294c36f388]
+ctx = "new tab area"
+src = "Above"
+tgt = "上方"
+draft = "machine"
+
 [msg.d11db99b3261a17b]
 ctx = "commander bar"
 src = "Delete"
@@ -31586,6 +31785,12 @@ draft = "machine"
 [msg.d1f99b6d0e0c7c7f]
 src = "PROD: the password is sent to the production host {address}."
 tgt = "PROD：密码将发送到生产主机 {address}。"
+draft = "machine"
+
+[msg.d20378720cf1e4aa]
+ctx = "tab areas"
+src = "One below the other"
+tgt = "上下排列"
 draft = "machine"
 
 [msg.d209ba4cd4a2954c]
@@ -31982,6 +32187,11 @@ src = "a proxy command"
 tgt = "代理命令"
 draft = "machine"
 
+[msg.d480080e8fa34961]
+src = "Tab areas are only in the main window"
+tgt = "标签页区域仅在主窗口中可用"
+draft = "machine"
+
 [msg.d484e96e6295b397]
 src = "on {ip}"
 tgt = "在 {ip}"
@@ -32114,6 +32324,11 @@ draft = "machine"
 [msg.d53d8a741519027a]
 src = "Give the team and yourself a name."
 tgt = "请填写团队名称和您的姓名。"
+draft = "machine"
+
+[msg.d54163f09d3768e5]
+src = "Tab areas side by side"
+tgt = "标签页区域并排"
 draft = "machine"
 
 [msg.d546c0d481f8799b]
@@ -32469,6 +32684,11 @@ draft = "machine"
 [msg.d7d5f64ee6d5042e]
 src = "{path} may be missing: then the old file is {old} and the new one {new}"
 tgt = "{path} 可能不存在：这时旧文件是 {old}，新文件是 {new}"
+draft = "machine"
+
+[msg.d7dbc2a6625cc25f]
+src = "Equal tab area sizes"
+tgt = "标签页区域大小相同"
 draft = "machine"
 
 [msg.d7fde5451e7009e0]

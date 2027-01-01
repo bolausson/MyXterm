@@ -453,7 +453,7 @@ impl Workspace {
         }
         let all = self.snippet_buttons(window);
         let mut room = f32::from(window.viewport_size().width) - 2.0 * PAD - ICON_W - GAP;
-        if strip == MAIN_STRIP && self.sidebar_open {
+        if !self.is_detached(strip) && self.sidebar_open {
             room -= self.sidebar_w(window);
         }
         let shown = fit(&all, |b| b.width, room);

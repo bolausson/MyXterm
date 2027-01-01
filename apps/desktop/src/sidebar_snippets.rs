@@ -635,7 +635,7 @@ impl Workspace {
         let mut body = vec![self.snip.filter.clone().into_any_element(), list];
         body.extend(note);
         body.push(buttons.into_any_element());
-        let (label, prod) = (self.snippet_target(MAIN_STRIP, false, cx))
+        let (label, prod) = (self.snippet_target(self.front_strip(), false, cx))
             .map_or_else(Default::default, |t| (t.label, t.prod));
         (label, prod, body)
     }

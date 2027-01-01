@@ -9,7 +9,7 @@
 //! other window. So everything is decided there, at the release. The moves are those of the tab menu: nothing
 //! reconnects.
 
-use super::strips::{MAIN_STRIP, WinId};
+use super::strips::WinId;
 use super::tab_menu_view::DraggedTab;
 use super::*;
 use gpui::{AnyWindowHandle, Bounds, DragMoveEvent, Pixels, Point};
@@ -166,12 +166,14 @@ impl Workspace {
         let here = window.window_handle();
         let mut wins: Vec<(AnyWindowHandle, Bounds<Pixels>)> = Vec::new();
         for s in 0..self.strips.len() {
-            let handle = if s == MAIN_STRIP {
+            let handle = if !self.is_detached(s) {
                 Some(self.main)
             } else {
                 self.strips[s].handle
             };
-            let Some(h) = handle.filter(|h| *h != here) else {
+            // The main window has a strip for each tab area.
+            let listed = |h: &AnyWindowHandle| wins.iter().any(|(w, _)| w == h);
+            let Some(h) = handle.filter(|h| *h != here && !listed(h)) else {
                 continue;
             };
             let place = h.update(cx, |_, w, cx| {

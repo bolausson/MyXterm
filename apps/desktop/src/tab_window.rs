@@ -183,7 +183,7 @@ impl Workspace {
             .or_else(|| (!self.stays_beside(i)).then(terminal_only))
             .or_else(|| {
                 let s = self.strip_of(i);
-                (s != MAIN_STRIP && self.strip_range(s).len() == 1).then(already_alone)
+                (self.is_detached(s) && self.strip_range(s).len() == 1).then(already_alone)
             })
     }
 
@@ -313,7 +313,7 @@ impl Workspace {
     }
 
     /// Whether `window`'s keyboard is in one of tab `i`'s panes.
-    fn focus_in_tab(&self, i: usize, window: &Window, cx: &App) -> bool {
+    pub(super) fn focus_in_tab(&self, i: usize, window: &Window, cx: &App) -> bool {
         matches!(self.tabs.get(i), Some(Tab::Terminal(t))
             if t.panes.iter().any(|p| p.view.focus_handle(cx).contains_focused(window, cx)))
     }
@@ -354,9 +354,12 @@ impl Workspace {
         let ti = self.push_tab(ns, tab);
         self.set_active(ns, ti);
         // The source window shows its neighbour and its keyboard goes there (M4: nothing in it keeps the moved
-        // tab's focus). It isn't raised.
-        let next = self.active_of(s);
-        self.activate(next, window, cx);
+        // tab's focus). It isn't raised. A tab area it leaves empty goes.
+        if self.is_detached(s) {
+            self.activate(self.active_of(s), window, cx);
+        } else {
+            self.after_close(window, cx);
+        }
         debug_assert!(
             !self.focus_in_tab(ti, window, cx),
             "Fable M4: the window a tab left keeps none of its focus"
@@ -406,7 +409,9 @@ impl Workspace {
             self.remove_strip(s);
         }
         let back = self.strip_ix(from.0).unwrap_or(MAIN_STRIP);
-        let at = self.strip_start(back) + from.1;
+        // Its tab area may have gone with it (TERM-129): it goes to the one in front then, and never before Hosts.
+        let first = self.strip_start(back) + usize::from(back == MAIN_STRIP);
+        let at = (self.strip_start(back) + from.1).max(first);
         self.put_tab(back, at, tab);
         self.settle(back);
         let at = self.tab_index(key).unwrap_or(at);
@@ -490,7 +495,8 @@ impl Workspace {
             self.leave_group_behind(i);
         }
         let tab = self.take_tab(i);
-        let to = self.strip_ix(win).unwrap_or(MAIN_STRIP);
+        // The main window's area in front; a window that is gone: that one, too.
+        let to = self.strip_ix(win).unwrap_or(self.front_strip());
         let at = self.push_tab(to, tab);
         self.set_active(to, at);
         if !self.strip_range(s).is_empty() {
@@ -652,7 +658,11 @@ impl Workspace {
     /// After every change: a detached window left without tabs closes, and each detached window's title follows its
     /// active tab ("PROD · " first for a PROD session, so window switchers show it, design §8.5).
     pub(super) fn sync_windows(&mut self, cx: &mut Context<Self>) {
-        let mut s = 1;
+        // A tab area left without tabs by something that isn't a close (its last tab joined another one).
+        if self.prune_areas() {
+            self.in_main(cx, |ws, window, cx| ws.refocus_active(window, cx));
+        }
+        let mut s = self.main_strips().end;
         while s < self.strips.len() {
             if self.strip_range(s).is_empty()
                 && (self.strips[s].handle.is_some() || self.strip_hidden(s))
@@ -693,7 +703,7 @@ impl Workspace {
             || self.tree.picker.is_some()
             || self.tree.icon_pick.is_some()
             || self.tree.edit.is_some();
-        if open && !self.main_sheet_open && self.strips.len() > 1 {
+        if open && !self.main_sheet_open && self.strips.len() > self.main_strips().end {
             let main = self.main;
             // Asked for in the drop-down terminal, another program may be the one in front (TERM-101).
             let dropped = self.drop_has_keyboard();
@@ -866,7 +876,7 @@ impl Workspace {
         if let Some(page) = self.nettools_page() {
             page.read(cx).stop_servers(cx);
         }
-        if self.strips.len() > 1 {
+        if self.strips.len() > self.main_strips().end {
             self.shutdown(cx);
             App::defer(cx, quit_app);
         } else if cx.windows().len() <= 1 + self.monitor_windows(cx) {
@@ -1219,10 +1229,9 @@ pub(super) mod ui_tests {
             }),
         };
         let (ti, view) = in_main_window(ws, cx, |ws, window, cx| {
-            let identity = Identity::Local {
-                shell: "cmd".into(),
-            };
-            let view = TerminalView::open_stream(spec, identity, cx).expect("view");
+            let shell = "cmd".into();
+            let view =
+                TerminalView::open_stream(spec, Identity::Local { shell }, cx).expect("view");
             let pane = ws.wire_pane(view.clone(), None, window, cx);
             let uid = next_tab_uid(cx);
             let ti = ws.push_tab(
@@ -1243,7 +1252,7 @@ pub(super) mod ui_tests {
     }
 
     /// A terminal tab of one parked local pane (it never ends), active.
-    fn quiet_tab(
+    pub(in crate::workspace) fn quiet_tab(
         ws: &Entity<Workspace>,
         cx: &mut VisualTestContext,
     ) -> (usize, Entity<TerminalView>) {
@@ -1263,7 +1272,11 @@ pub(super) mod ui_tests {
     }
 
     /// The terminal's text once it shows `want` (the session's reader runs on its own thread).
-    fn wait_for(v: &Entity<TerminalView>, want: &str, cx: &mut VisualTestContext) -> String {
+    pub(in crate::workspace) fn wait_for(
+        v: &Entity<TerminalView>,
+        want: &str,
+        cx: &mut VisualTestContext,
+    ) -> String {
         for _ in 0..300 {
             cx.run_until_parked();
             let t = v.read_with(cx, |v, _| v.text_for_test());
@@ -1276,7 +1289,7 @@ pub(super) mod ui_tests {
     }
 
     /// Where the tab holding `v` is: (index, strip).
-    fn place(
+    pub(in crate::workspace) fn place(
         ws: &Entity<Workspace>,
         v: &Entity<TerminalView>,
         cx: &mut VisualTestContext,
@@ -1298,7 +1311,7 @@ pub(super) mod ui_tests {
     }
 
     /// Whether `v` has the keyboard in window `w`.
-    fn focused_in(
+    pub(in crate::workspace) fn focused_in(
         v: &Entity<TerminalView>,
         w: AnyWindowHandle,
         cx: &mut VisualTestContext,
@@ -1309,7 +1322,7 @@ pub(super) mod ui_tests {
         })
     }
 
-    fn windows(cx: &mut VisualTestContext) -> usize {
+    pub(in crate::workspace) fn windows(cx: &mut VisualTestContext) -> usize {
         cx.cx.update(|app| app.windows().len())
     }
 

@@ -85,7 +85,8 @@ impl Workspace {
         let (Tab::Terminal(s), Tab::Terminal(d)) = (&self.tabs[si], &self.tabs[di]) else {
             return None;
         };
-        if si == di || self.strip_of(si) != self.strip_of(di) {
+        // Any tab area of the window (TERM-129).
+        if si == di || !self.same_window(si, di) {
             return None;
         }
         // tmux places the panes of its windows.

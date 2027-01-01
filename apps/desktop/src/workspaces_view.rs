@@ -568,6 +568,8 @@ impl Workspace {
         let mut tabs = Vec::new();
         let mut active = 0;
         let mut groups: Vec<myxterm_tab_groups::GroupId> = Vec::new();
+        // With tab areas: the tab in front of the area that has the keyboard.
+        let front = self.active_of(self.front_strip());
         for (i, tab) in self.tabs.iter().enumerate() {
             if transient && matches!(tab, Tab::Cold(t) if t.handed) {
                 continue;
@@ -586,7 +588,7 @@ impl Workspace {
                 });
                 saved.group = Some(at);
             }
-            if i == self.active_of(MAIN_STRIP) && transient {
+            if i == front && transient {
                 active = tabs.len();
             }
             tabs.push((i, saved));
@@ -715,23 +717,50 @@ impl Workspace {
         let pinned = saved.pinned;
         let mut cold = self.new_cold(saved, cx);
         cold.ask.quick = quick;
-        match group {
+        let mut s = self.strip_for_cold(&cold);
+        // Not into one that moved to another window, or to another tab area where this tab can't be.
+        let there = group.and_then(|id| Some((id, self.group_strip(id)?)));
+        match there.filter(|(_, g)| !self.is_detached(*g)) {
             _ if pinned => self.groups.set_pinned(cold.uid, true),
-            // Not into one that moved to another window.
-            Some(id) if (self.groups.among(&self.strip_keys(MAIN_STRIP))).contains(&id) => {
+            Some((id, g)) if g == s || !self.is_cold_desktop(&cold) => {
                 self.groups.join(cold.uid, id);
+                s = g;
             }
             _ => {}
         }
         if let Some(title) = title {
             self.tab_names.insert(cold.uid, title);
         }
-        let i = self.push_tab(MAIN_STRIP, Tab::Cold(cold));
+        let i = self.push_tab(s, Tab::Cold(cold));
         self.activate(i, window, cx);
         cx.notify();
     }
 
     // ---------------------------------------------------------------- cold tabs
+
+    /// Where a new tab that isn't connected goes: the tab area in front; one that is no terminal where they all are.
+    pub(super) fn strip_for_cold(&self, t: &ColdTab) -> usize {
+        if self.is_cold_desktop(t) {
+            MAIN_STRIP
+        } else {
+            self.front_strip()
+        }
+    }
+
+    /// Whether a tab that isn't connected is for a remote desktop, a web page or files: those are in the first tab area.
+    pub(super) fn is_cold_desktop(&self, t: &ColdTab) -> bool {
+        if t.files_once {
+            return true;
+        }
+        let sessions = t.saved.panes.iter().filter_map(|p| p.session.as_deref());
+        sessions
+            .filter_map(|id| self.entry_by_id(id))
+            .any(|e| match e.kind {
+                Kind::Rdp | Kind::Vnc | Kind::Web | Kind::Ftp | Kind::S3 => true,
+                Kind::Ssh => e.ssh.files_only,
+                Kind::Mosh | Kind::Telnet | Kind::Serial | Kind::Local => false,
+            })
+    }
 
     /// Whether `p` is PROD for gating: the current entry *or* the saved snapshot (never downgraded, R1 M1).
     pub(super) fn pane_prod(&self, p: &SavedPane) -> bool {
@@ -1006,7 +1035,9 @@ impl Workspace {
             self.push_tab(s, Tab::Cold(cold));
         }
         // In order again: a tab may have got its pin or group only after it was opened.
-        self.settle(MAIN_STRIP);
+        for s in self.main_strips() {
+            self.settle(s);
+        }
         self.open_windows_back(w, made, &by_place, window, cx);
         if all.is_empty() {
             return keys;
@@ -1016,7 +1047,7 @@ impl Workspace {
         }
         if activate
             && let Some(i) = all.get(shown).and_then(|k| self.tab_index(*k))
-            && self.strip_of(i) == MAIN_STRIP
+            && !self.is_detached(self.strip_of(i))
         {
             self.activate(i, window, cx);
         }
@@ -1214,7 +1245,7 @@ impl Workspace {
                 // Issue #342: its panes start in the window that shows them.
                 Some(i)
                     if matches!(self.tabs.get(i), Some(Tab::Cold(_)))
-                        && self.strip_of(i) != MAIN_STRIP =>
+                        && self.is_detached(self.strip_of(i)) =>
                 {
                     let win = self.strips[self.strip_of(i)].win;
                     self.in_strip(win, cx, move |ws, window, cx| {
@@ -1415,10 +1446,12 @@ impl Workspace {
         let uid = t.uid;
         // Issue #342: the session became one that only the main window shows (a desktop, files). It goes there first.
         if self.strip_of(i) != MAIN_STRIP && !self.stays_beside(i) {
+            self.leave_group_behind(i);
             let tab = self.take_tab(i);
             let at = self.push_tab(MAIN_STRIP, tab);
             if why == Why::Asked {
                 self.set_active(MAIN_STRIP, at);
+                self.areas.set_front(crate::tab_areas::FIRST);
             }
             self.in_main(cx, move |ws, window, cx| {
                 let started =
@@ -1462,7 +1495,7 @@ impl Workspace {
                 .is_some_and(|q| q.focus.is_focused(window));
         // SESS-002: what a folder gives is used once the person has said so, on the card and before anything starts.
         if why == Why::Asked {
-            let focus = cold::keyboard_follows(trigger, self.is_shown(i), had_focus);
+            let focus = cold::keyboard_follows(trigger, self.is_marked(i, window), had_focus);
             if self.ask_folder(i, focus, None, window, cx) {
                 return false;
             }
@@ -1630,7 +1663,7 @@ impl Workspace {
             _ => None,
         };
         if let Some(j) = ask {
-            let focus = cold::keyboard_follows(trigger, self.is_shown(i), had_focus);
+            let focus = cold::keyboard_follows(trigger, self.is_marked(i, window), had_focus);
             self.ask_who(i, j, focus, window, cx);
             return false;
         }
@@ -1658,7 +1691,7 @@ impl Workspace {
         // SFTP-110: its files, without a terminal.
         let files = matches!(self.tabs.get(i), Some(Tab::Cold(t)) if self.opens_files(t));
         if files && matches!(plans.as_slice(), [Some(Ok(_))]) {
-            let focus = cold::keyboard_follows(trigger, self.is_shown(i), had_focus);
+            let focus = cold::keyboard_follows(trigger, self.is_marked(i, window), had_focus);
             for plan in plans.into_iter().flatten().flatten() {
                 self.pressed = pressed;
                 let opened = self.files_into_cold(i, plan, focus, window, cx);
@@ -1804,6 +1837,7 @@ impl Workspace {
         if moved > 0 {
             // A moved pane hears from its new tab: not a member (its old tab's multi-input may have been on).
             self.sync_member_flags(i, cx);
+            self.areas_changed(window, cx);
         }
         // Added to what the info line already says: one queue step can connect several tabs (Fable MTH S3).
         if let Some(text) = crate::open_split::moved_text(moved, &refused) {
@@ -1814,8 +1848,10 @@ impl Workspace {
         }
         // The keyboard follows only if it was on this tab's card (or the user asked for this tab): a queued
         // conversion in the background never moves it (R1 Q9).
-        if cold::keyboard_follows(trigger, self.is_shown(i), had_focus) {
+        if cold::keyboard_follows(trigger, self.is_marked(i, window), had_focus) {
             window.focus(&focus, cx);
+        }
+        if cold::keyboard_follows(trigger, self.is_shown(i), had_focus) {
             let strip = self.strip_of(i);
             if self.dock_visible(strip, cx) {
                 self.ensure_files(strip, cx);
@@ -2418,8 +2454,8 @@ impl Workspace {
                     .is_some_and(|m| matches!(m, Ok(v) if self.move_check(*v, false, cx).is_ok()))
             });
         let key = cold.uid;
-        // Cold tabs open in the main window (issue #342).
-        let at = self.push_tab(MAIN_STRIP, Tab::Cold(cold));
+        // Cold tabs open in the main window (issue #342), in its tab area in front.
+        let at = self.push_tab(self.strip_for_cold(&cold), Tab::Cold(cold));
         self.wsp.bar = true;
         self.activate(at, window, cx);
         if all_move {
@@ -2804,7 +2840,6 @@ impl Workspace {
         }
         let added = tabs.len();
         if added > 0 {
-            let at = self.strip_range(MAIN_STRIP).end;
             let w = SavedWorkspace {
                 tabs,
                 groups,
@@ -2812,6 +2847,7 @@ impl Workspace {
             };
             // Nobody here asked for them: the bar about waiting tabs, which moves the terminal, stays as it is.
             let bar = self.wsp.bar;
+            let before: Vec<u64> = self.tabs.iter().map(Tab::key).collect();
             let keys = self.add_cold_tabs(&w, false, false, window, cx);
             self.wsp.bar = bar;
             for t in self.tabs.iter_mut() {
@@ -2821,7 +2857,9 @@ impl Workspace {
                     t.handed = true;
                 }
             }
-            if let Some(first) = self.tabs.get(at).map(Tab::key) {
+            // A web session is a tab of its own kind, not among those that wait for Connect.
+            let mut now = self.tabs.iter().map(Tab::key);
+            if let Some(first) = now.find(|k| !before.contains(k)) {
                 self.tell_handed(names, added, first, cx);
             }
         } else if there > 0 && said.is_empty() {
@@ -4628,11 +4666,14 @@ mod tests {
     #[test]
     fn closing_a_tab_remembers_it_for_reopen() {
         let ws = include_str!("workspace.rs");
-        for f in ["fn close_now(", "fn close("] {
+        for (f, takes) in [
+            ("fn close_now(", "self.remove_tab(i)"),
+            ("fn close(", "self.take_tab(i)"),
+        ] {
             let at = ws.find(f).expect(f);
             let b = &ws[at..at + ws[at..].find("\n    }\n").unwrap()];
             let remember = b.find("self.remember_closed_tab(i, cx);").expect(f);
-            assert!(remember < b.find("self.remove_tab(i)").expect(f), "{f}");
+            assert!(remember < b.find(takes).expect(f), "{f}");
         }
         let view = include_str!("tab_menu_view.rs");
         assert!(view.contains("tab_menu::strip_rows(self.closed_tabs(), admin_row())"));

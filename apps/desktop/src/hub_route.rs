@@ -220,7 +220,7 @@ mod tests {
         let at = ws.find("impl Render for Workspace").expect("render");
         let end = at
             + ws[at..]
-                .find("let content: Option<gpui::AnyElement>")
+                .find("let several = self.has_areas();")
                 .expect("render body");
         let head = &ws[at..end];
         for gone in [

@@ -481,6 +481,8 @@ pub struct VncView {
     card_note: Option<&'static str>,
     /// Focus the card's default stop at the next frame.
     focus_card: bool,
+    /// It was drawn while the keyboard was elsewhere.
+    card_waited: bool,
     /// The card buttons' focus handles, in order (Tab cycles them), then the tick and the Details toggle.
     stops: Vec<FocusHandle>,
     /// How many of `stops` the shown card's buttons use.
@@ -752,6 +754,7 @@ impl VncView {
             card_scroll: crate::page_scroll::PageScroll::new(),
             card_note: None,
             focus_card: true,
+            card_waited: false,
             stops: (0..9).map(|_| cx.focus_handle()).collect(),
             stop_count: Cell::new(0),
             details_open: false,
@@ -837,6 +840,12 @@ impl VncView {
 
     pub fn is_prod(&self) -> bool {
         self.prod
+    }
+
+    /// Tests: whether this tab is one that is on screen.
+    #[cfg(test)]
+    pub(crate) fn visible_for_test(&self) -> bool {
+        self.visible
     }
 
     /// Whether the start card is up, and whether the tab takes no keys.
@@ -1796,7 +1805,7 @@ impl VncView {
             self.phase = Phase::Connecting(Stage::Connecting);
             self.remote = (0, 0);
             self.focus_card = true;
-            window.focus(&self.focus, cx);
+            self.keep_keyboard(window, cx);
             self.closing.retain(|h| !h.is_finished());
             if self.closing.is_empty() {
                 self.launch(request, sequence, cx);
@@ -1814,7 +1823,7 @@ impl VncView {
                 self.phase = Phase::Connecting(Stage::Connecting);
                 self.remote = (0, 0);
                 self.focus_card = true;
-                window.focus(&self.focus, cx);
+                self.keep_keyboard(window, cx);
             }
             Err(card) => self.end(card, None, cx),
         }
@@ -2836,6 +2845,14 @@ impl VncView {
     /// The card's default focus (VNC-UI-R4, review VNC-VIEW-R1 B1): the password field (the user name only when it
     /// is empty); the pane while connecting (Escape cancels); else the first button, which is Cancel on the
     /// first-unencrypted and the trust card, so Enter never connects without TLS and never trusts.
+    /// The card with the keyboard goes: the view has it now. Not when it is elsewhere: the queue starts tabs that another
+    /// tab area shows (TERM-129).
+    fn keep_keyboard(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.focus.contains_focused(window, cx) || window.focused(cx).is_none() {
+            window.focus(&self.focus, cx);
+        }
+    }
+
     fn focus_first_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let first = match self.phase {
             Phase::Password(kind) => {
@@ -2875,6 +2892,11 @@ impl VncView {
     #[cfg(test)]
     pub(crate) fn ended_for_test(&mut self, card: Card, cx: &mut Context<Self>) {
         self.end(card, Some("text from the server".into()), cx);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stop_for_test(&self, i: usize) -> FocusHandle {
+        self.stops[i].clone()
     }
 
     #[cfg(test)]
@@ -4240,9 +4262,20 @@ impl Render for VncView {
             Phase::Changed { pinned, presented } => Some(self.changed_card(pinned, presented, cx)),
             Phase::Ended { card, detail } => Some(self.policy_card(card, detail.as_deref(), cx)),
         };
-        // A hidden tab keeps the request until it is shown.
-        if overlay.is_some() && self.visible && std::mem::take(&mut self.focus_card) {
-            self.focus_first_stop(window, cx);
+        // A hidden tab keeps the request until it is shown, and one that is on screen while the user types in another
+        // tab area until the keyboard comes to it (TERM-129).
+        if overlay.is_some() && self.visible && self.focus_card {
+            if !self.focus.contains_focused(window, cx) {
+                self.card_waited = true;
+            } else {
+                self.focus_card = false;
+                // It can have come by a press on one of the card's controls: that is the one.
+                let pressed = std::mem::take(&mut self.card_waited)
+                    && (self.card_stops(cx).iter()).any(|s| s.contains_focused(window, cx));
+                if !pressed {
+                    self.focus_first_stop(window, cx);
+                }
+            }
         }
         let menu = self.menu.filter(|_| connected).map(|m| self.menu(m, cx));
         if menu.is_some() && std::mem::take(&mut self.focus_menu) {

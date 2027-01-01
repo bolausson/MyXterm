@@ -536,6 +536,23 @@ pub(crate) fn with_leftovers(mut s: Sheet, mut names: Vec<String>, all: usize) -
     s
 }
 
+/// `s`, and that `n` of its tabs are pinned.
+pub(crate) fn with_pinned(mut s: Sheet, n: usize) -> Sheet {
+    if n > 0 {
+        let pinned = trn!(
+            safety,
+            n = n,
+            one = "{n} of them is pinned.",
+            other = "{n} of them are pinned."
+        );
+        s.body = match s.body.is_empty() {
+            true => pinned,
+            false => sentences(&s.body, &pinned),
+        };
+    }
+    s
+}
+
 /// `s`, and what else stops with it.
 pub(crate) fn also(mut s: Sheet, work: &Sharing) -> Sheet {
     let stops = work.phrase();

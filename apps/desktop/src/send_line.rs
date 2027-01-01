@@ -112,6 +112,7 @@ fn name_of(to: To, group: &str) -> String {
                 name = group
             );
         }
+        To::Area => tr!(ctx = "send text to", "This tab area"),
         To::Visible => tr!(ctx = "send text to", "Visible sessions"),
         To::All => tr!(ctx = "send text to", "All sessions"),
     };
@@ -200,11 +201,13 @@ impl Workspace {
     }
 
     /// What `to` is in the window of strip `s` now. The choice is remembered, its row isn't always there: a tab can be in no
-    /// group, and only one session visible or connected. It is the current session then, and never more than the button says.
+    /// group, the window have one tab area, and only one session be visible or connected. It is the current session then,
+    /// and never more than the button says.
     pub(super) fn destination(&self, s: usize, to: To, cx: &App) -> To {
         let there = match to {
             To::Current => true,
             To::TabGroup => self.open_group(s).is_some(),
+            To::Area => !self.is_detached(s) && self.has_areas(),
             To::Visible | To::All => self.sessions(s, to, cx).len() > 1,
         };
         if there { to } else { To::Current }
@@ -242,6 +245,7 @@ impl Workspace {
                         let its = self.groups.group_of(t.uid).map(|g| g.id);
                         here == s && its.is_some() && its == group
                     }
+                    To::Area => here == s,
                     To::Visible => ti == self.active_of(here) && t.draws(p, cx),
                     To::All => true,
                 };

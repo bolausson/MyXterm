@@ -110,6 +110,11 @@ src = "Enter: sign in · Tab: the checkbox, Space ticks it · Esc: cancel this c
 tgt = "Enter: entrar · Tab: a caixa de seleção, Espaço a marca · Esc: cancelar esta conexão"
 draft = "machine"
 
+[msg.00cec0bcfe7cb5be]
+src = "New tab area above"
+tgt = "Nova área de abas acima"
+draft = "machine"
+
 [msg.00e058a2e3212026]
 ctx = "files toolbar"
 src = "Refresh"
@@ -893,6 +898,12 @@ src_other = "Not kept: {n} unsaved connections with a jump host or key file. Sav
 tgt_one = "Não mantida: {n} conexão não salva com jump host ou arquivo de chave. Salve-a como sessão para mantê-la."
 tgt_many = "Não mantidas: {n} conexões não salvas com jump host ou arquivo de chave. Salve-as como sessões para mantê-las."
 tgt_other = "Não mantidas: {n} conexões não salvas com jump host ou arquivo de chave. Salve-as como sessões para mantê-las."
+draft = "machine"
+
+[msg.05814a0ec1920f30]
+ctx = "tab menu"
+src = "Arrange tab areas ›"
+tgt = "Organizar as áreas de abas ›"
 draft = "machine"
 
 [msg.059b3d13ce6ba236]
@@ -2907,6 +2918,12 @@ src = "Layout it starts with"
 tgt = "Layout inicial"
 draft = "machine"
 
+[msg.13abb30aa2a7bcf1]
+ctx = "tab areas"
+src = "New below"
+tgt = "Novo abaixo"
+draft = "machine"
+
 [msg.13ba767c871b7093]
 ctx = "button: {name} is a container"
 src = "Start {name}"
@@ -3367,6 +3384,12 @@ draft = "machine"
 [msg.169367004d41e59d]
 src = "Whoever signed in with the old one is disconnected."
 tgt = "Quem entrou com a antiga é desconectado."
+draft = "machine"
+
+[msg.1695b60001454be1]
+ctx = "tab menu"
+src = "New tab area ›"
+tgt = "Nova área de abas ›"
 draft = "machine"
 
 [msg.16972d9b57a66e86]
@@ -3973,6 +3996,11 @@ src = "Code of the team: {code}"
 tgt = "Código da equipe: {code}"
 draft = "machine"
 
+[msg.1ad94e80930b23dc]
+src = "Next tab area"
+tgt = "Próxima área de abas"
+draft = "machine"
+
 [msg.1adf79e11056cb7b]
 ctx = "update severity"
 src = "low"
@@ -4338,6 +4366,12 @@ draft = "machine"
 [msg.1cedf58a2a660fc0]
 src = "Clipboard text sent when you click in"
 tgt = "Texto da área de transferência enviado ao clicar"
+draft = "machine"
+
+[msg.1cef64fa1b73ed78]
+ctx = "new tab area"
+src = "Below"
+tgt = "Abaixo"
 draft = "machine"
 
 [msg.1cf60c9fa9ce5cdb]
@@ -5556,6 +5590,12 @@ draft = "machine"
 [msg.2459fdec1507f71a]
 src = "Can't undo that any more: a later change came after it."
 tgt = "Não é mais possível desfazer: houve uma alteração posterior."
+draft = "machine"
+
+[msg.246c052ee66c57cc]
+ctx = "tab areas"
+src = "Next area"
+tgt = "Próxima área"
 draft = "machine"
 
 [msg.247c0cd74954a8aa]
@@ -7250,6 +7290,11 @@ src = "Delete"
 tgt = "Excluir"
 draft = "machine"
 
+[msg.2f3c7afcac35d0a8]
+src = "New tab area on the left"
+tgt = "Nova área de abas à esquerda"
+draft = "machine"
+
 [msg.2f3ef76e5fefb8e9]
 src = "{manager} has no such item. Nothing was sent."
 tgt = "{manager} não tem esse item. Nada foi enviado."
@@ -7807,6 +7852,11 @@ src = "KiTTY: its Sessions folder, or a registry export. SuperPuTTY: Sessions.XM
 tgt = "KiTTY: a pasta Sessions ou uma exportação do registro. SuperPuTTY: Sessions.XML."
 draft = "machine"
 
+[msg.331447b29b3581dc]
+src = "Previous tab area"
+tgt = "Área de abas anterior"
+draft = "machine"
+
 [msg.331a44a98c93562e]
 src = "Only one line, and never in a PROD session or in a multi-input group: there it is inserted without Enter."
 tgt = "Só uma linha, e nunca em uma sessão PROD nem em um grupo de entrada múltipla: ali é inserido sem Enter."
@@ -7933,6 +7983,12 @@ draft = "machine"
 [msg.33ee5ea16ba1d7b0]
 src = "Use folder"
 tgt = "Usar pasta"
+draft = "machine"
+
+[msg.340cb8b9af433900]
+ctx = "tab menu"
+src = "This tab already has a tab area of its own"
+tgt = "Esta aba já tem sua própria área de abas"
 draft = "machine"
 
 [msg.34120d6675f898fc]
@@ -8409,6 +8465,12 @@ draft = "machine"
 [msg.37d04bf0f9351abf]
 src = "Forward a remote port to this computer (e.g. a database or a web console behind a bastion), or run a SOCKS proxy."
 tgt = "Encaminhe uma porta remota para este computador (por exemplo, um banco de dados ou um console web atrás de um bastion) ou execute um proxy SOCKS."
+draft = "machine"
+
+[msg.37ecf5dc2d841694]
+ctx = "tab areas"
+src = "Previous area"
+tgt = "Área anterior"
 draft = "machine"
 
 [msg.37f9cd279a4263e6]
@@ -9037,6 +9099,11 @@ src = "This computer"
 tgt = "Este computador"
 draft = "machine"
 
+[msg.3c4516456de7bca7]
+src = "Not enough room: a window holds at most 6 tab areas"
+tgt = "Sem espaço: uma janela tem no máximo 6 áreas de abas"
+draft = "machine"
+
 [msg.3c46cef7da70ae11]
 src = "The password is not shown and not kept."
 tgt = "A senha não é exibida nem guardada."
@@ -9325,6 +9392,12 @@ src = "New session"
 tgt = "Nova sessão"
 draft = "machine"
 
+[msg.3e09e48759591da5]
+ctx = "menu title"
+src = "Tab areas"
+tgt = "Áreas de abas"
+draft = "machine"
+
 [msg.3e1459a536632083]
 src = "The new installer runs after you quit. Windows then asks for permission to run msiexec with the MyXterm installer, which is not code-signed yet, so the prompt shows an unknown publisher. MyXterm never elevates itself."
 tgt = "O novo instalador é executado depois que você sair. O Windows então pede permissão para executar o msiexec com o instalador do MyXterm, que ainda não tem assinatura de código, então o aviso mostra um editor desconhecido. O MyXterm nunca eleva privilégios por conta própria."
@@ -9338,6 +9411,12 @@ draft = "machine"
 [msg.3e285d73e4b69abd]
 src = "the folder for edited copies is a link; MyXterm doesn't follow it (remove the link and try again)"
 tgt = "a pasta das cópias editadas é um link; o MyXterm não o segue (remova o link e tente novamente)"
+draft = "machine"
+
+[msg.3e2fde09854f8b82]
+ctx = "new tab area"
+src = "On the left"
+tgt = "À esquerda"
 draft = "machine"
 
 [msg.3e37e02b47a16345]
@@ -9813,6 +9892,12 @@ draft = "machine"
 [msg.40eec8c6efe1077c]
 src = "the address is longer than {max} characters"
 tgt = "o endereço tem mais de {max} caracteres"
+draft = "machine"
+
+[msg.40f35f6a16879a9b]
+ctx = "tab areas"
+src = "Close this area"
+tgt = "Fechar esta área"
 draft = "machine"
 
 [msg.40f6ed3cf95e52a0]
@@ -11443,6 +11528,11 @@ src = "Its SELinux label can't be kept: a service may no longer be allowed to re
 tgt = "O rótulo SELinux não pode ser mantido: um serviço pode perder a permissão de lê-lo."
 draft = "machine"
 
+[msg.4b1a9ac745fdaf3b]
+src = "This tab area holds Hosts, so it stays"
+tgt = "Esta área de abas contém Hosts, por isso permanece"
+draft = "machine"
+
 [msg.4b22ee48ac2f9651]
 src = "Connect to {address}?"
 tgt = "Conectar a {address}?"
@@ -11550,6 +11640,12 @@ draft = "machine"
 ctx = "drop-down terminal"
 src = "Height"
 tgt = "Altura"
+draft = "machine"
+
+[msg.4bc9e7e679475166]
+ctx = "tab menu"
+src = "Only terminal tabs can move to another tab area"
+tgt = "Só abas de terminal podem ir para outra área de abas"
 draft = "machine"
 
 [msg.4be001110e9ad039]
@@ -12223,6 +12319,12 @@ src = "Insert and press Enter"
 tgt = "Inserir e pressionar Enter"
 draft = "machine"
 
+[msg.50223af3056a9f53]
+ctx = "tab areas"
+src = "New on the left"
+tgt = "Novo à esquerda"
+draft = "machine"
+
 [msg.502d227ec732986e]
 src = "Start {thing}?"
 tgt = "Iniciar {thing}?"
@@ -12882,6 +12984,12 @@ draft = "machine"
 ctx = "session editor"
 src = "Background image"
 tgt = "Imagem de fundo"
+draft = "machine"
+
+[msg.54592504a3a46777]
+ctx = "tab menu"
+src = "To another tab area ›"
+tgt = "Para outra área de abas ›"
 draft = "machine"
 
 [msg.545aa3e0d650e555]
@@ -13780,6 +13888,12 @@ draft = "machine"
 [msg.59c28d3d23d59b52]
 src = "Icon in the panel"
 tgt = "Ícone no painel"
+draft = "machine"
+
+[msg.59ca045a487bc3c8]
+ctx = "tab areas"
+src = "Equal sizes"
+tgt = "Tamanhos iguais"
 draft = "machine"
 
 [msg.59d47c3a6ef3bca6]
@@ -15476,6 +15590,12 @@ src = "certificate file can't contain control characters"
 tgt = "o arquivo de certificado não pode conter caracteres de controle"
 draft = "machine"
 
+[msg.659896e4364d528f]
+ctx = "new tab area"
+src = "On the right"
+tgt = "À direita"
+draft = "machine"
+
 [msg.659bf5f010b415c1]
 src = "Saved sessions are unavailable."
 tgt = "As sessões salvas não estão disponíveis."
@@ -17063,6 +17183,12 @@ draft = "machine"
 ctx = "containers of a host"
 src = "Volumes"
 tgt = "Volumes"
+draft = "machine"
+
+[msg.7067dffb94a155b9]
+ctx = "tab areas"
+src = "Side by side"
+tgt = "Lado a lado"
 draft = "machine"
 
 [msg.707682d089bdf3c4]
@@ -19105,6 +19231,12 @@ src = "“{name}”: {colour}, production-like (PROD guards)."
 tgt = "“{name}”: {colour}, semelhante a produção (proteções PROD)."
 draft = "machine"
 
+[msg.7cddad7f3a0fb17d]
+ctx = "send text to"
+src = "This tab area"
+tgt = "Esta área de abas"
+draft = "machine"
+
 [msg.7cf7090dc3cdc546]
 src = "This suspension can't be confirmed. Revoke the grant and make a new one."
 tgt = "Esta suspensão não pode ser confirmada. Revogue a permissão e crie uma nova."
@@ -19457,6 +19589,12 @@ draft = "machine"
 [msg.7f1c952164335bf5]
 src = "Connect to {host} once first. The code is bound to the host's key, and this computer doesn't know that key yet."
 tgt = "Conecte-se primeiro uma vez a {host}. O código é vinculado à chave do host, que este computador ainda não conhece."
+draft = "machine"
+
+[msg.7f2228b856a17ab1]
+ctx = "tab menu"
+src = "Next to “{tab}”"
+tgt = "Ao lado de “{tab}”"
 draft = "machine"
 
 [msg.7f233a608c2b2275]
@@ -20465,6 +20603,12 @@ src = "{what} · Stop"
 tgt = "{what} · Parar"
 draft = "machine"
 
+[msg.8610e4622328d123]
+ctx = "heading in the list of open tabs"
+src = "Area {n}"
+tgt = "Área {n}"
+draft = "machine"
+
 [msg.8612356af813cdbb]
 src = "A certificate is already trusted for {host}:{port}. MyXterm doesn't replace it from here."
 tgt = "Já há um certificado confiável para {host}:{port}. O MyXterm não o substitui por aqui."
@@ -20585,6 +20729,11 @@ draft = "machine"
 [msg.872366c98dfdcbf8]
 src = "Not used: {why}. Still using {saved}."
 tgt = "Não usado: {why}. Ainda usando {saved}."
+draft = "machine"
+
+[msg.8726e9c316cd5177]
+src = "Close this tab area"
+tgt = "Fechar esta área de abas"
 draft = "machine"
 
 [msg.8727051e5e0bc334]
@@ -20772,6 +20921,11 @@ draft = "machine"
 [msg.884ce3a84cfe6d1d]
 src = "PROD: press again"
 tgt = "PROD: pressione de novo"
+draft = "machine"
+
+[msg.885c3cf070e9739d]
+src = "New tab area on the right"
+tgt = "Nova área de abas à direita"
 draft = "machine"
 
 [msg.886ee2ba00885350]
@@ -21306,6 +21460,11 @@ src = "Automatic reconnect stopped: sign-in needs you. Press R."
 tgt = "Reconexão automática interrompida: o login precisa de você. Pressione R."
 draft = "machine"
 
+[msg.8c9ce91b1d775359]
+src = "There is only one tab area"
+tgt = "Há apenas uma área de abas"
+draft = "machine"
+
 [msg.8cb79f17d8ebefd6]
 src = "Send it over the connection of:"
 tgt = "Enviar pela conexão de:"
@@ -21641,6 +21800,12 @@ draft = "machine"
 [msg.8eeb5941a59b2085]
 src = "Cancel download"
 tgt = "Cancelar download"
+draft = "machine"
+
+[msg.8eec0a7a9f8897bd]
+ctx = "tab areas"
+src = "New above"
+tgt = "Novo acima"
 draft = "machine"
 
 [msg.8eedbc3efb12927c]
@@ -25043,6 +25208,12 @@ src = "it needs something from a web address. Save the drawing as a PNG and add 
 tgt = "ele precisa de algo de um endereço da web. Salve o desenho como PNG e adicione esse arquivo"
 draft = "machine"
 
+[msg.a4a6b14fb69f4f79]
+ctx = "tab menu"
+src = "Close this tab area"
+tgt = "Fechar esta área de abas"
+draft = "machine"
+
 [msg.a4aca8dd4d1edabb]
 src = "Open an SSH link?"
 tgt = "Abrir um link SSH?"
@@ -26818,6 +26989,11 @@ src = "From the file of {computer}."
 tgt = "Do arquivo de {computer}."
 draft = "machine"
 
+[msg.afa028cec1dfa62e]
+src = "Tab areas below each other"
+tgt = "Áreas de abas uma abaixo da outra"
+draft = "machine"
+
 [msg.afa78d64bd4a095d]
 ctx = "import summary"
 src_one = "{n} new session"
@@ -28111,6 +28287,12 @@ draft = "machine"
 [msg.b82d3334c2d2b26b]
 src = "OpenSSH format, encrypted with aes256-ctr and bcrypt-pbkdf (24 rounds) like ssh-keygen. Existing files are never overwritten. PuTTY (.ppk) export is not available yet."
 tgt = "Formato OpenSSH, criptografado com aes256-ctr e bcrypt-pbkdf (24 rodadas), como o ssh-keygen. Arquivos existentes nunca são sobrescritos. A exportação para PuTTY (.ppk) ainda não está disponível."
+draft = "machine"
+
+[msg.b83f031582b5025c]
+ctx = "tab areas"
+src = "New on the right"
+tgt = "Novo à direita"
 draft = "machine"
 
 [msg.b8450d1734692a32]
@@ -29527,6 +29709,14 @@ draft = "machine"
 [msg.c1974f89e4867cf5]
 src = "Verifying the host key of {who}…"
 tgt = "Verificando a chave de host de {who}…"
+draft = "machine"
+
+[msg.c199c0fdbecf8d1f]
+src_one = "{n} of them is pinned."
+src_other = "{n} of them are pinned."
+tgt_one = "{n} delas está fixada."
+tgt_many = "{n} delas estão fixadas."
+tgt_other = "{n} delas estão fixadas."
 draft = "machine"
 
 [msg.c1a9cb1c0cfc065b]
@@ -31503,6 +31693,11 @@ src = "Connect without encryption"
 tgt = "Conectar sem criptografia"
 draft = "machine"
 
+[msg.ce0317857bf8271e]
+src = "New tab area below"
+tgt = "Nova área de abas abaixo"
+draft = "machine"
+
 [msg.ce0fdc3fc3519e5c]
 ctx = "transfers"
 src = "Resume"
@@ -32035,6 +32230,12 @@ src = "Run this program for {manager}?"
 tgt = "Executar este programa para {manager}?"
 draft = "machine"
 
+[msg.d10ced294c36f388]
+ctx = "new tab area"
+src = "Above"
+tgt = "Acima"
+draft = "machine"
+
 [msg.d11db99b3261a17b]
 ctx = "commander bar"
 src = "Delete"
@@ -32220,6 +32421,12 @@ draft = "machine"
 [msg.d1f99b6d0e0c7c7f]
 src = "PROD: the password is sent to the production host {address}."
 tgt = "PROD: a senha é enviada ao host de produção {address}."
+draft = "machine"
+
+[msg.d20378720cf1e4aa]
+ctx = "tab areas"
+src = "One below the other"
+tgt = "Um abaixo do outro"
 draft = "machine"
 
 [msg.d209ba4cd4a2954c]
@@ -32624,6 +32831,11 @@ src = "a proxy command"
 tgt = "um comando de proxy"
 draft = "machine"
 
+[msg.d480080e8fa34961]
+src = "Tab areas are only in the main window"
+tgt = "Áreas de abas existem só na janela principal"
+draft = "machine"
+
 [msg.d484e96e6295b397]
 src = "on {ip}"
 tgt = "em {ip}"
@@ -32758,6 +32970,11 @@ draft = "machine"
 [msg.d53d8a741519027a]
 src = "Give the team and yourself a name."
 tgt = "Dê um nome à equipe e informe o seu."
+draft = "machine"
+
+[msg.d54163f09d3768e5]
+src = "Tab areas side by side"
+tgt = "Áreas de abas lado a lado"
 draft = "machine"
 
 [msg.d546c0d481f8799b]
@@ -33119,6 +33336,11 @@ draft = "machine"
 [msg.d7d5f64ee6d5042e]
 src = "{path} may be missing: then the old file is {old} and the new one {new}"
 tgt = "{path} pode estar faltando: nesse caso o arquivo antigo é {old} e o novo {new}"
+draft = "machine"
+
+[msg.d7dbc2a6625cc25f]
+src = "Equal tab area sizes"
+tgt = "Áreas de abas do mesmo tamanho"
 draft = "machine"
 
 [msg.d7fde5451e7009e0]

@@ -7,6 +7,7 @@
 //! 12 rows: a tab whose rows would pass that folds its two Copy rows into a "Copy ›" section. Shortcuts show only on
 //! the active tab's menu (on a background tab they would act on another tab).
 
+use crate::tab_areas::{Axis, Side};
 use myxterm_l10n::tr;
 
 /// What kind of tab the menu is for.
@@ -128,6 +129,19 @@ pub(crate) struct Facts {
     pub new_window: Result<(), &'static str>,
     /// The tab is in a detached window: "Move tab to main window" (`Err` greys it). `None` hides it.
     pub main_window: Option<Result<(), &'static str>>,
+    /// TERM-129: the main window's tab areas. `None` hides their rows (a detached window has none).
+    pub areas: Option<AreaFacts>,
+}
+
+/// The tab areas part of [`Facts`] (TERM-129).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AreaFacts {
+    /// "New tab area": `Err` greys it with the reason.
+    pub new: Result<(), &'static str>,
+    /// Moving to another area: `Err` greys it with the reason.
+    pub to: Result<(), &'static str>,
+    /// The other areas in reading order, each named by the tab it shows.
+    pub others: Vec<String>,
 }
 
 /// Which rows the open tab menu shows: its own, or one of its in-place sections (each with a Back row).
@@ -147,6 +161,12 @@ pub(crate) enum Section {
     Forwards(usize),
     /// Issue #335: one forward's controls (Copy, Stop, Start).
     Forward(FwdKey),
+    /// TERM-129: which side a new tab area goes to (a tab's menu, and a tab bar's).
+    NewArea,
+    /// TERM-129: the other tab areas this tab can move to.
+    ToArea,
+    /// TERM-129: how the tab areas lie (a tab bar's menu).
+    Arrange,
 }
 
 /// A row's action.
@@ -244,6 +264,18 @@ pub(crate) enum Action {
     ToNewWindow,
     /// Issue #342 step 2b: the tab from its detached window back to the main window.
     ToMainWindow,
+    /// TERM-129: opens the "New tab area" section, the "To another tab area" section, the "Arrange" section.
+    NewAreaMore,
+    ToAreaMore,
+    ArrangeMore,
+    /// TERM-129: a new tab area on this side; with this tab (a tab's menu) or with a new one (a tab bar's).
+    NewArea(Side),
+    /// TERM-129: this tab to the area at this place in `AreaFacts::others`.
+    ToArea(u8),
+    /// TERM-129: all areas side by side, or one below the other.
+    Arrange(Axis),
+    EqualAreas,
+    CloseArea,
 }
 
 impl Action {
@@ -256,6 +288,9 @@ impl Action {
                 | Action::GroupMore
                 | Action::ColourMore
                 | Action::CopyMore
+                | Action::NewAreaMore
+                | Action::ToAreaMore
+                | Action::ArrangeMore
                 | Action::ForwardsMore
                 | Action::ForwardsPage(_)
                 | Action::ForwardOpen(_)
@@ -807,6 +842,9 @@ pub(crate) fn section_rows(f: &Facts, s: Section) -> Vec<Row> {
         Section::Copy => copy_rows(f),
         Section::Forwards(from) => forward_rows(f, from),
         Section::Forward(k) => forward_detail_rows(f, k),
+        Section::NewArea => new_area_rows(),
+        Section::ToArea => to_area_rows(f),
+        Section::Arrange => arrange_rows(),
     }
 }
 
@@ -1032,6 +1070,29 @@ pub(crate) fn move_rows(f: &Facts) -> Vec<Row> {
             )
         });
     }
+    // TERM-129: the tab into another part of this window.
+    if let Some(g) = &f.areas {
+        out.push(Row {
+            enabled: g.new,
+            ..row(
+                Action::NewAreaMore,
+                tr!(ctx = "tab menu", "New tab area \u{203a}"),
+                "e",
+                1,
+            )
+        });
+        if !g.others.is_empty() {
+            out.push(Row {
+                enabled: g.to,
+                ..row(
+                    Action::ToAreaMore,
+                    tr!(ctx = "tab menu", "To another tab area \u{203a}"),
+                    "t",
+                    1,
+                )
+            });
+        }
+    }
     // Issue #342: the focused pane out into its own tab, and this tab into another tab's split. Nothing reconnects.
     if f.panes > 1 {
         out.push(Row {
@@ -1064,6 +1125,98 @@ pub(crate) fn move_rows(f: &Facts) -> Vec<Row> {
                     tab = label
                 ),
                 k,
+                3,
+            )
+        });
+    }
+    out
+}
+
+/// The "New tab area" section (TERM-129): the side it goes to.
+pub(crate) fn new_area_rows() -> Vec<Row> {
+    let to = |side, label: &'static str, k| row(Action::NewArea(side), label, k, 1);
+    vec![
+        row(Action::Back, tr!(ctx = "tab menu", "\u{2039} Back"), "b", 0),
+        to(Side::Right, tr!(ctx = "new tab area", "On the right"), "r"),
+        to(Side::Left, tr!(ctx = "new tab area", "On the left"), "l"),
+        to(Side::Above, tr!(ctx = "new tab area", "Above"), "a"),
+        to(Side::Below, tr!(ctx = "new tab area", "Below"), "e"),
+    ]
+}
+
+/// The "To another tab area" section (TERM-129): every other area, named by the tab it shows.
+pub(crate) fn to_area_rows(f: &Facts) -> Vec<Row> {
+    let mut out = vec![row(
+        Action::Back,
+        tr!(ctx = "tab menu", "\u{2039} Back"),
+        "b",
+        0,
+    )];
+    let others = f.areas.iter().flat_map(|g| &g.others);
+    for (n, (tab, k)) in (0u8..).zip(others.zip(JOIN_KEYS)) {
+        out.push(row(
+            Action::ToArea(n),
+            tr!(ctx = "tab menu", "Next to \u{201c}{tab}\u{201d}", tab = tab),
+            k,
+            1,
+        ));
+    }
+    out
+}
+
+/// The "Arrange tab areas" section (TERM-129).
+pub(crate) fn arrange_rows() -> Vec<Row> {
+    vec![
+        row(Action::Back, tr!(ctx = "tab menu", "\u{2039} Back"), "b", 0),
+        row(
+            Action::Arrange(Axis::Cols),
+            tr!(ctx = "tab areas", "Side by side"),
+            "s",
+            1,
+        ),
+        row(
+            Action::Arrange(Axis::Rows),
+            tr!(ctx = "tab areas", "One below the other"),
+            "o",
+            1,
+        ),
+        row(
+            Action::EqualAreas,
+            tr!(ctx = "tab areas", "Equal sizes"),
+            "e",
+            1,
+        ),
+    ]
+}
+
+/// What a tab bar's menu has about tab areas (TERM-129). `new`: an area with a new tab; `close`: this area, `None`
+/// while there is only one.
+pub(crate) fn strip_area_rows(
+    new: Result<(), &'static str>,
+    close: Option<Result<(), &'static str>>,
+) -> Vec<Row> {
+    let mut out = vec![Row {
+        enabled: new,
+        ..row(
+            Action::NewAreaMore,
+            tr!(ctx = "tab menu", "New tab area \u{203a}"),
+            "g",
+            3,
+        )
+    }];
+    if let Some(close) = close {
+        out.push(row(
+            Action::ArrangeMore,
+            tr!(ctx = "tab menu", "Arrange tab areas \u{203a}"),
+            "e",
+            3,
+        ));
+        out.push(Row {
+            enabled: close,
+            ..row(
+                Action::CloseArea,
+                tr!(ctx = "tab menu", "Close this tab area"),
+                "l",
                 3,
             )
         });
@@ -1511,7 +1664,66 @@ mod tests {
             moves: Ok(()),
             new_window: Ok(()),
             main_window: None,
+            areas: None,
         }
+    }
+
+    /// TERM-129: a tab's Move section and a tab bar's menu lead to the tab areas; no list passes the cap, and every
+    /// access key is there once.
+    #[test]
+    fn the_tab_areas_have_rows_in_both_menus() {
+        let sound = |rows: &[Row]| {
+            assert!(rows.len() <= MAX_ROWS, "{rows:?}");
+            let mut keys: Vec<_> = rows.iter().map(|r| r.key).collect();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), rows.len(), "{rows:?}");
+        };
+        let mut f = facts(TabKind::Local);
+        f.can_left = true;
+        f.can_right = true;
+        f.panes = 3;
+        f.join_targets = (0..9).map(|i| (format!("t{i}"), Ok(()))).collect();
+        assert!(
+            !move_rows(&f)
+                .iter()
+                .any(|r| r.action == Action::NewAreaMore)
+        );
+        f.areas = Some(AreaFacts {
+            new: Ok(()),
+            to: Ok(()),
+            others: Vec::new(),
+        });
+        let one = move_rows(&f);
+        assert!(one.iter().any(|r| r.action == Action::NewAreaMore));
+        assert!(
+            !one.iter().any(|r| r.action == Action::ToAreaMore),
+            "there is no other area"
+        );
+        sound(&one);
+        f.areas = Some(AreaFacts {
+            new: Err("six"),
+            to: Ok(()),
+            others: ["a", "b", "c", "d", "e"].map(String::from).to_vec(),
+        });
+        let rows = section_rows(&f, Section::Move);
+        sound(&rows);
+        let of = |a| rows.iter().find(|r| r.action == a).expect("a row").enabled;
+        assert_eq!(of(Action::NewAreaMore), Err("six"));
+        assert_eq!(of(Action::ToAreaMore), Ok(()));
+        let to = section_rows(&f, Section::ToArea);
+        sound(&to);
+        assert_eq!(to.len(), 6);
+        assert_eq!(to[2].action, Action::ToArea(1));
+        assert!(to[2].label.contains("\u{201c}b\u{201d}"), "{}", to[2].label);
+        sound(&section_rows(&f, Section::NewArea));
+        sound(&section_rows(&f, Section::Arrange));
+        // A tab bar's menu, at its longest.
+        let mut bar = strip_rows(1, Some(Ok(())));
+        bar.extend(strip_area_rows(Ok(()), Some(Err("Hosts"))));
+        sound(&bar);
+        assert_eq!(action_for_key(&bar, "l"), None, "the first area stays");
+        assert_eq!(strip_area_rows(Ok(()), None).len(), 1);
     }
 
     fn fwd(id: u64, line: &str) -> FwdRow {

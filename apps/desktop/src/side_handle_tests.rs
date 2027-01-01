@@ -434,6 +434,14 @@ fn widths_child(cx: &mut TestAppContext) {
     assert_eq!((state(&ws, cx).0, state(&ws, cx).2), (false, true));
     press_arrow(LIST_ARROW, cx);
     assert_eq!((state(&ws, cx).0, state(&ws, cx).2), (true, true));
+    // The list is open: its arrow is in the middle, whether the Files panel is hidden or not.
+    settle(cx);
+    let open = bounds(LIST_ARROW, cx);
+    press_arrow(FILES_ARROW, cx);
+    settle(cx);
+    let (a, b) = (bounds(LIST_ARROW, cx), bounds(FILES_ARROW, cx));
+    assert_eq!(a, open);
+    assert!(!a.intersects(&b), "{a:?} {b:?}");
 }
 
 child!(

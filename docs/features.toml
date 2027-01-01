@@ -3908,6 +3908,23 @@ acceptance = '''
 notes = "2026-12-19: implemented (review docs/reviews/ui/FABLE_TINT_ICONS_2026-12-19.md, local; A-M1..A-M9 applied: scope instead of strength, no per-session colour, one classifier, clamp extended to selection/search/composition, CIEDE2000 separation from PROD, highlight colours kept per pane). Clamped percent on MyXterm Night: PROD 10, STAGE/LAB/Blue/Violet/Green/Orange 7, Slate 6; Day 0 (no room); Sand PROD 3 only. Under a deuteranopia simulation STAGE, Green and Orange washes are within 0-2 of PROD: decoration only, the plate and band mark production. Tests: env_tint::tests::*, terminal_view::tint_tests::*, session_editor background_tint_none_is_picked_and_saved, app_settings env_tint_is_off_by_default_and_round_trips, sessions look::tests::*, look_is_written_only_when_set_and_keeps_newer_keys. 2026-12-25: the session's own background and cursor colour (issue #442; the review's no to a per-session colour is lifted at a user's request, with its contrast and separation rules kept). Not checked by hand: the look on screen in dark/light/HC, Windows and Linux."
 
 [[feature]]
+id = "TERM-129"
+name = "Tab areas: the window in parts, each with its own tab bar"
+area = "terminal"
+tier = "P1"
+status = "partial"
+test_status = "partial"
+mobaxterm = "none"
+source = "TERM-003 (P1: tab groups)"
+acceptance = '''
+1. A terminal tab moves into a new area on the right, on the left, above or below, and to any other area, from its menu; dragging it onto another area's bar moves it there. The session goes on: nothing reconnects. [all]
+2. One area is marked: the keyboard, new tabs, Next tab and every command mean that one. Whatever puts the keyboard into another area's terminal moves the mark with it. A session that ends in another area takes neither the keyboard nor the mark. [all]
+3. An area goes with its last tab and its space goes to its neighbour. The first area holds Hosts and stays. Closing an area asks as closing its tabs does. [all]
+4. The line between areas is dragged, and never leaves an area too small to use; the terminals get one size change per drag. [all]
+'''
+notes = "2026-12-24, first part, main window only: up to 6 areas, side by side, one below the other or nested. New tab area in a tab's menu (Move tab), in a tab bar's menu and in the palette; Next and Previous tab area; arrange side by side, one below the other or in equal sizes; Close this tab area. Hosts, Settings, the other pages, remote desktops, web pages and FTP sessions stay in the first area. With the tabs as a list at the side (APP-126) the list has every area under a heading, the marked one in the accent colour, and the areas have no bars of their own. A group of tabs (APP-126) is in one area. Missing: dragging a tab to the edge of a terminal for a new area, areas after a restart and in saved workspaces, areas in detached windows, resizing an area with the keyboard (equal sizes and arranging have commands)."
+
+[[feature]]
 id = "TERM-125"
 name = "Command history panel: commands typed in a tab, filterable, double-click to paste (WindTerm style)"
 area = "terminal"

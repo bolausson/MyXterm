@@ -40,7 +40,7 @@ impl Workspace {
 
     /// What the sidebar takes with its handle from the width of `window`: nothing in a window of its own (issue #342), which has none.
     pub(super) fn sidebar_space(&self, window: &Window) -> f32 {
-        if self.sidebar_drawn() && self.strip_in(window) == strips::MAIN_STRIP {
+        if self.sidebar_drawn() && !self.is_detached(self.strip_in(window)) {
             self.sidebar_w(window) + side_handle::W
         } else {
             0.0
@@ -59,7 +59,7 @@ impl Workspace {
     /// The left padding of strip `s`'s tab bar.
     pub(super) fn tab_bar_lead(&self, s: usize) -> f32 {
         let sidebar = self.sidebar_drawn() && !self.sidebar_right;
-        lead(s == strips::MAIN_STRIP, sidebar, self.top_inset())
+        lead(!self.is_detached(s), sidebar, self.top_inset())
     }
 
     /// The width a drag to `w` px gives.

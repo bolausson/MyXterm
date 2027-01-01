@@ -334,6 +334,12 @@ pub fn tracked_rows(
     tracked(id, outer, &handle, list)
 }
 
+/// Whether a press at `at` is one on the bar of what `handle` scrolls.
+pub fn bar_at(handle: &ScrollHandle, at: gpui::Point<Pixels>) -> bool {
+    let b = handle.bounds();
+    handle.max_offset().y >= px(1.0) && b.contains(&at) && at.x >= b.right() - px(HIT)
+}
+
 /// Free room at the right of rows that have buttons there, so the bar's strip never covers one.
 pub const ROOM: f32 = HIT;
 

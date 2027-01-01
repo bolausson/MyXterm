@@ -195,7 +195,7 @@ impl Workspace {
 
     /// The end of this run; [`Self::shutdown`] starts the next one.
     pub(super) fn settings_restart_now(&mut self, cx: &mut Context<Self>) {
-        let front = self.tabs.get(self.active_of(MAIN_STRIP));
+        let front = self.tabs.get(self.active_of(self.front_strip()));
         self.after_restart = if matches!(front, Some(Tab::Settings)) {
             SETTINGS
         } else {

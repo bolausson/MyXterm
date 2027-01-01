@@ -29,6 +29,8 @@ pub(crate) const DONE_ROW: f32 = 22.0;
 pub(crate) const LEAST: f32 = 2.0 * ROW + 4.0;
 /// "Taller / Shorter transfer list".
 pub(crate) const STEP: f32 = 40.0;
+/// Where the arrow begins on the strip.
+const ARROW_X: f32 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
@@ -135,6 +137,8 @@ pub(crate) struct Pane {
     was_folded: Option<bool>,
     /// The user uploaded files from here: a question about them is shown, also when the list is folded.
     pub uploaded: bool,
+    /// Where the strip was drawn last.
+    at: Rc<Cell<gpui::Bounds<Pixels>>>,
     /// The heights of the files above and of the rows when they were drawn last.
     above: Rc<Cell<f32>>,
     shown: Rc<Cell<f32>>,
@@ -158,6 +162,7 @@ impl Pane {
             drag: None,
             was_folded: None,
             uploaded: false,
+            at: Default::default(),
             above: Default::default(),
             shown: Default::default(),
         }
@@ -186,6 +191,18 @@ impl Pane {
     /// Only the title row is there.
     pub(crate) fn folded(&self, cx: &App) -> bool {
         self.drawn(cx).folded
+    }
+
+    /// Whether a press at `at` is on the strip, on its arrow or on the rows' bar: it brings no tab area to the front.
+    pub(crate) fn quiet_at(&self, at: Point<Pixels>, cx: &App) -> bool {
+        let strip = self.at.get();
+        let arrow = gpui::Bounds::new(
+            strip.origin + gpui::point(px(ARROW_X), px(0.0)),
+            gpui::size(px(side_handle::TARGET), px(side_handle::TARGET)),
+        );
+        strip.contains(&at)
+            || arrow.contains(&at)
+            || (!self.folded(cx) && crate::page_scroll::bar_at(&self.scroll, at))
     }
 
     fn drag_to(&mut self, h: f32, cx: &App) {
@@ -366,7 +383,7 @@ pub(crate) fn block<V: Host>(v: &V, least: f32, cx: &mut Context<V>) -> gpui::Di
         .flex_col()
         .min_h(px(W + FOOTER_H + least))
         .bg(c(color::SURFACE))
-        .child(handle(cx))
+        .child(handle(v.pane(), cx))
         .on_drag_move(cx.listener(|v, ev: &DragMoveEvent<HandleDrag>, _, cx| {
             let Some((from, was)) = v.pane().press.filter(|_| ev.drag(cx).0 == cx.entity_id())
             else {
@@ -466,7 +483,8 @@ pub(crate) fn shrinks<D: Styled>(mut d: D, by: f32) -> D {
     d
 }
 
-fn handle<V: Host>(cx: &mut Context<V>) -> impl IntoElement + use<V> {
+fn handle<V: Host>(p: &Pane, cx: &mut Context<V>) -> impl IntoElement + use<V> {
+    let at = p.at.clone();
     div()
         .id("transfers-handle")
         .debug_selector(|| "transfers-handle".into())
@@ -477,6 +495,11 @@ fn handle<V: Host>(cx: &mut Context<V>) -> impl IntoElement + use<V> {
         .flex_none()
         .bg(c(color::APP))
         .cursor(CursorStyle::ResizeUpDown)
+        .child(
+            canvas(move |b, _, _| at.set(b), |_, _, _, _| {})
+                .absolute()
+                .size_full(),
+        )
         .child(
             div()
                 .absolute()
