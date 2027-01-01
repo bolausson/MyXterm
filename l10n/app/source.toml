@@ -20412,6 +20412,11 @@ kind = "plain"
 src = "Fonts you added"
 files = ["apps/desktop/src/data_page.rs"]
 
+[msg.8a609aa015346fd6]
+kind = "plain"
+src = "Save or close the session editor in the main window first."
+files = ["apps/desktop/src/workspace.rs"]
+
 [msg.8a677edebb7c6da8]
 kind = "plain"
 src_one = "{n} SSH server key added."
@@ -22310,6 +22315,11 @@ files = ["apps/desktop/src/files_panel.rs"]
 kind = "plain"
 src = "Folders can't be edited: select a file"
 files = ["apps/desktop/src/commander.rs", "apps/desktop/src/files_panel.rs"]
+
+[msg.97c3aaa1ee2e0361]
+kind = "safety"
+src = "the session editor (its unsaved changes are lost)"
+files = ["apps/desktop/src/close_sheet.rs"]
 
 [msg.97ccc6ef5c2a4f54]
 kind = "safety"

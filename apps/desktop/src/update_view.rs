@@ -1411,7 +1411,9 @@ impl Workspace {
             .count();
         let text = crate::close_sheet::sheet(&crate::close_sheet::Scope::Quit, &live);
         // BUG-064: tunnels, transfers and file operations stop too; the sheet says so.
-        let sharing = self.quit_work(cx);
+        let mut sharing = self.quit_work(cx);
+        // The open editor has words of its own here.
+        sharing.unsaved_form = false;
         let work = sharing.phrase();
         let editing = self.editor.is_some();
         let revert = sheet.mode == SheetMode::Revert;
@@ -1808,5 +1810,24 @@ mod tests {
             ws.read_with(cx, |ws, _| ws.upd_sheet.is_some()),
             "still open"
         );
+        // A session form with something in it is named once, in the sheet's own words.
+        ws.update_in(cx, |ws, window, cx| {
+            let sheet = ws.upd_sheet.take();
+            ws.open_editor(None, Vec::new(), window, cx);
+            let ed = ws.editor.clone().expect("open");
+            ed.update(cx, |ed, cx| {
+                ed.set_kind_for_test(myxterm_sessions::Kind::Telnet, cx)
+            });
+            assert!(ws.quit_work(cx).unsaved_form);
+            ws.upd_sheet = sheet;
+            window.focus(&ws.close_focus, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes(crate::platform::key("cmd-c", "ctrl-c"));
+        let all = cx.read_from_clipboard().and_then(|c| c.text());
+        let all = all.expect("copied");
+        assert!(!all.contains("its unsaved changes are lost"), "{all}");
+        assert!(all.contains("ession editor"), "{all}");
     }
 }

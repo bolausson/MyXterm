@@ -20436,6 +20436,11 @@ src = "Fonts you added"
 tgt = "您添加的字体"
 draft = "machine"
 
+[msg.8a609aa015346fd6]
+src = "Save or close the session editor in the main window first."
+tgt = "请先保存或关闭主窗口中的会话编辑器。"
+draft = "machine"
+
 [msg.8a677edebb7c6da8]
 src_one = "{n} SSH server key added."
 src_other = "{n} SSH server keys added."
@@ -22343,6 +22348,11 @@ draft = "machine"
 [msg.97bfcf836b9e8bba]
 src = "Folders can't be edited: select a file"
 tgt = "无法编辑文件夹：请选择文件"
+draft = "machine"
+
+[msg.97c3aaa1ee2e0361]
+src = "the session editor (its unsaved changes are lost)"
+tgt = "会话编辑器（未保存的更改将丢失）"
 draft = "machine"
 
 [msg.97ccc6ef5c2a4f54]

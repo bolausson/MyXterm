@@ -56,6 +56,16 @@ fn pw_cancel_label() -> &'static str {
     tr!(button, ctx = "session editor question", "Cancel")
 }
 
+/// What the choices of the form say. The type, the environment, the icon and the star have places of their own, for a form
+/// that makes no session yet.
+type Chosen = (
+    Result<Entry, String>,
+    Kind,
+    Option<String>,
+    Option<String>,
+    bool,
+);
+
 /// "Change password" for the chosen credential (GitHub Discussion #87): two secret fields (wiped fixed buffers, never
 /// a `String`; BUG-074), shared with the quick "Change saved password…" sheet.
 type PasswordChange = crate::password_change::PasswordFields;
@@ -1435,6 +1445,12 @@ pub struct SessionEditor {
     confirm: Option<Vec<String>>,
     /// They were just put on screen: the second press of two quick ones doesn't confirm them.
     confirm_came_up: crate::held_key::CameUp,
+    /// Something was typed in one of the text fields.
+    typed: bool,
+    /// What the form held when it was opened ([`Self::mark_opened`]).
+    opened: Option<Chosen>,
+    /// [`Self::build`] takes an empty host for a filled one: only to compare the choices.
+    stand_in: std::cell::Cell<bool>,
     /// Logging page (TERM-014): `None` = the app setting.
     log_mode: LogMode,
     /// REC-001: "Record every connection".
@@ -1855,6 +1871,7 @@ impl SessionEditor {
                     this.error = None;
                     this.confirm = None;
                     this.copied = false;
+                    this.typed = true;
                     cx.notify();
                 }),
             );
@@ -2339,6 +2356,9 @@ impl SessionEditor {
             error: None,
             confirm: None,
             confirm_came_up: Default::default(),
+            typed: false,
+            opened: None,
+            stand_in: Default::default(),
             log_mode: base_log.mode,
             record: base_log.record,
             log_folder,
@@ -2721,6 +2741,28 @@ impl SessionEditor {
         self.build(cx)
     }
 
+    /// The form is complete: what it holds now is no change of the user's.
+    pub fn mark_opened(&mut self, cx: &App) {
+        self.opened = Some(self.chosen(cx));
+    }
+
+    fn chosen(&self, cx: &App) -> Chosen {
+        let (kind, env) = (self.kind, self.env.clone());
+        let (icon, favorite) = (self.icon.clone(), self.favorite);
+        self.stand_in.set(true);
+        let session = self.build(cx);
+        self.stand_in.set(false);
+        (session, kind, env, icon, favorite)
+    }
+
+    /// Whether something was typed or chosen in the form that is lost if it closes.
+    pub fn touched(&self, cx: &App) -> bool {
+        let typed = |f: &Entity<SecureInput>| !f.read(cx).is_empty();
+        let secret = (self.pw_change.as_ref()).is_some_and(|p| typed(&p.secret) || typed(&p.again))
+            || self.code_open_with_text(cx);
+        self.typed || secret || (self.opened.as_ref()).is_some_and(|was| *was != self.chosen(cx))
+    }
+
     /// Treat the loaded entry as a template for a new session (e.g. copying a read-only `~/.ssh/config` host).
     pub fn mark_new(&mut self) {
         self.is_new = true;
@@ -2728,6 +2770,9 @@ impl SessionEditor {
     }
 
     fn text(&self, f: &Entity<TextInput>, cx: &App) -> String {
+        if self.stand_in.get() && *f == self.host && f.read(cx).text().trim().is_empty() {
+            return "host.invalid".into(); // l10n: not-ui a name that no host has
+        }
         f.read(cx).text()
     }
 
@@ -8006,6 +8051,14 @@ impl SessionEditor {
 impl SessionEditor {
     pub(crate) fn error_for_test(&self) -> Option<String> {
         self.error.clone()
+    }
+
+    pub(crate) fn x11_for_test(&mut self) {
+        self.x11 = !self.x11;
+    }
+
+    pub(crate) fn set_kind_for_test(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        self.set_kind(kind, cx);
     }
 
     pub(crate) fn save_new_for_test(&mut self, host: &str, cx: &mut Context<Self>) {
