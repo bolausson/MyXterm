@@ -8,6 +8,7 @@ use gpui::{
     ScrollHandle, UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px,
 };
 use myxterm_l10n::tr;
+use myxterm_snippets::file::FROM_FILE;
 use myxterm_snippets::{MAX_LINES, MAX_NAME, MAX_TEXT, Refused, Snippet, Var, clean, fill};
 
 use crate::terminal_view::TerminalView;
@@ -30,12 +31,24 @@ pub enum SheetEvent {
         button: bool,
         /// The button presses Enter. `None`: not asked, because the administrator doesn't allow it.
         enter: Option<bool>,
+        /// Its text is in this file, and `text` is [`FROM_FILE`].
+        file: Option<Chosen>,
     },
+    /// "Open with text editor".
+    OpenFile(std::path::PathBuf),
     Remove(String),
     /// Keep this as the runbook of that session or folder (AUTO-106); empty: there is none any more.
     SaveRunbook(Owner, String),
     /// Filled in, for "Run command on hosts".
     RunOn(String),
+}
+
+/// A file chosen for a snippet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chosen {
+    pub path: String,
+    /// SHA-256 of what it held then.
+    pub sum: String,
 }
 
 /// Whose runbook it is.
@@ -118,6 +131,14 @@ enum Mode {
         button: bool,
         /// "The button presses Enter".
         enter: bool,
+        /// "From a file" instead of the lines, and the file.
+        from_file: bool,
+        file: Option<Chosen>,
+        /// Those two when the sheet opened.
+        had: (bool, Option<Chosen>),
+        /// The file chosen last is still being read, and Save waits for that (`true`). Each choice has a number.
+        reading: Option<(u64, bool)>,
+        choices: u64,
     },
     Fill {
         snippet: Snippet,
@@ -192,6 +213,11 @@ impl SnippetSheet {
                 leaving: false,
                 button,
                 enter: enter == Enter::Yes,
+                from_file: false,
+                file: None,
+                had: (false, None),
+                reading: None,
+                choices: 0,
             },
             cx,
         );
@@ -205,6 +231,154 @@ impl SnippetSheet {
             );
         }
         s
+    }
+
+    /// The snippet takes its text from `file`; `None`: none was chosen on this computer.
+    pub fn of_file(mut self, chosen: Option<Chosen>) -> SnippetSheet {
+        if let Mode::Edit {
+            from_file,
+            file,
+            had,
+            ..
+        } = &mut self.mode
+        {
+            (*from_file, *file) = (true, chosen.clone());
+            *had = (true, chosen);
+        }
+        self
+    }
+
+    /// The system's dialog, and then the file is read: what can't be used is said now and not at the first use.
+    fn choose_file(&mut self, cx: &mut Context<Self>) {
+        let options = gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        };
+        let rx = crate::grants::pick(options, cx);
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let Ok(Some(no)) = this.update(cx, |this, cx| this.reads_file(cx)) else {
+                return;
+            };
+            let got = crate::workspace::read_snippet_file(path.clone()).await;
+            let _ = this.update(cx, |this, cx| this.chosen(no, path, got.map(|g| g.sum), cx));
+        })
+        .detach();
+    }
+
+    /// Another file was chosen: only this one counts from now on. Its number.
+    fn reads_file(&mut self, cx: &mut Context<Self>) -> Option<u64> {
+        self.failed(tr!("Reading the file\u{2026}").into(), cx);
+        let Mode::Edit {
+            reading, choices, ..
+        } = &mut self.mode
+        else {
+            return None;
+        };
+        *choices += 1;
+        *reading = Some((*choices, false));
+        Some(*choices)
+    }
+
+    fn chosen(
+        &mut self,
+        no: u64,
+        path: std::path::PathBuf,
+        sum: Result<String, String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Mode::Edit { reading, .. } = &mut self.mode else {
+            return;
+        };
+        let Some((_, save)) = reading.take_if(|(n, _)| *n == no) else {
+            return;
+        };
+        cx.notify();
+        let sum = match sum {
+            Ok(sum) => sum,
+            Err(why) => return self.note = Some(why),
+        };
+        let Some(path) = path.to_str().map(str::to_owned) else {
+            return self.note =
+                Some(tr!("The name of this file can't be kept: rename it first.").into());
+        };
+        self.note = None;
+        if let Mode::Edit {
+            file,
+            from_file,
+            leaving,
+            ..
+        } = &mut self.mode
+        {
+            (*file, *from_file, *leaving) = (Some(Chosen { path, sum }), true, false);
+        }
+        if save {
+            self.save(cx);
+        }
+    }
+
+    fn set_from_file(&mut self, on: bool, cx: &mut Context<Self>) {
+        if let Mode::Edit {
+            from_file,
+            leaving,
+            reading,
+            ..
+        } = &mut self.mode
+        {
+            (*from_file, *leaving, *reading) = (on, false, None);
+        }
+        self.note = None;
+        cx.notify();
+    }
+
+    /// Something in it isn't saved.
+    fn changed(&self, cx: &App) -> bool {
+        let Mode::Edit {
+            opened,
+            from_file,
+            file,
+            had,
+            reading,
+            ..
+        } = &self.mode
+        else {
+            return false;
+        };
+        let typed = self.typed(cx);
+        // With a file the lines aren't there.
+        let text = match from_file {
+            true => typed.is_some_and(|(name, _)| name != opened.0),
+            false => typed.as_ref() != Some(opened),
+        };
+        text || reading.is_some() || (from_file, file) != (&had.0, &had.1)
+    }
+
+    fn open_file(&mut self, cx: &mut Context<Self>) {
+        if let Mode::Edit { file: Some(f), .. } = &self.mode {
+            cx.emit(SheetEvent::OpenFile(f.path.clone().into()));
+        }
+    }
+
+    /// The file would open in a tab. `true`: something here isn't saved, and that wasn't said yet, so the sheet stays.
+    pub fn stays_for_changes(&mut self, cx: &mut Context<Self>) -> bool {
+        let changed = self.changed(cx);
+        if let Mode::Edit { leaving, .. } = &mut self.mode
+            && (!changed || std::mem::replace(leaving, true))
+        {
+            return false;
+        }
+        self.note = Some(
+            tr!("The file opens in a tab. Press again to leave the snippet without saving.").into(),
+        );
+        cx.notify();
+        true
     }
 
     /// Writing the runbook of a session or folder, which is called `of`.
@@ -287,6 +461,7 @@ impl SnippetSheet {
                 {
                     (*removing, *leaving) = (false, false);
                 }
+                this.save_waits_no_more();
                 cx.notify();
             }));
     }
@@ -353,7 +528,26 @@ impl SnippetSheet {
             let owner = owner.clone();
             return self.save_runbook(owner, &text, cx);
         }
-        let (name, text) = match clean(&name, &text) {
+        if let Mode::Edit {
+            reading: Some((_, save)),
+            ..
+        } = &mut self.mode
+        {
+            // Saved as soon as it is read.
+            *save = true;
+            self.note = Some(tr!("Reading the file\u{2026}").into());
+            return cx.notify();
+        }
+        let chosen = match &self.mode {
+            Mode::Edit {
+                from_file: true,
+                file,
+                ..
+            } => Some(file.clone()),
+            _ => None,
+        };
+        let text = if chosen.is_some() { FROM_FILE } else { &text };
+        let (name, text) = match clean(&name, text) {
             Ok(both) => both,
             Err(why) => {
                 self.note = Some(match why {
@@ -375,6 +569,11 @@ impl SnippetSheet {
                 return;
             }
         };
+        if chosen == Some(None) {
+            self.note = Some(tr!("Choose the file first.").into());
+            return cx.notify();
+        }
+        let file = chosen.flatten();
         let Mode::Edit {
             id,
             warned,
@@ -399,13 +598,14 @@ impl SnippetSheet {
             return;
         }
         let (id, button) = (id.clone(), *button);
-        let enter = enter_lock().is_none().then_some(*enter);
+        let enter = (enter_lock().is_none()).then_some(*enter && file.is_none());
         cx.emit(SheetEvent::Save {
             id,
             name,
             text,
             button,
             enter,
+            file,
         });
     }
 
@@ -523,12 +723,22 @@ impl SnippetSheet {
         }
     }
 
-    fn escape(&mut self, cx: &mut Context<Self>) {
-        let typed = self.typed(cx);
+    /// What was pressed before the file was read: not what the user does now.
+    fn save_waits_no_more(&mut self) {
         if let Mode::Edit {
-            opened, leaving, ..
+            reading: Some((_, save)),
+            ..
         } = &mut self.mode
-            && typed.as_ref() != Some(opened)
+        {
+            *save = false;
+        }
+    }
+
+    fn escape(&mut self, cx: &mut Context<Self>) {
+        self.save_waits_no_more();
+        let changed = self.changed(cx);
+        if let Mode::Edit { leaving, .. } = &mut self.mode
+            && changed
             && !std::mem::replace(leaving, true)
         {
             self.note = Some(tr!("Esc again closes without saving.").into());
@@ -547,9 +757,10 @@ impl SnippetSheet {
                 name,
                 lines,
                 runbook,
+                from_file,
                 ..
             } => (runbook.is_none().then_some(name).into_iter())
-                .chain(lines)
+                .chain(lines.iter().filter(|_| !*from_file))
                 .cloned()
                 .collect(),
             Mode::Fill { vars, .. } => vars.iter().map(|(_, f)| f.clone()).collect(),
@@ -763,6 +974,8 @@ impl SnippetSheet {
             runbook,
             button,
             enter,
+            from_file,
+            file,
             ..
         } = &self.mode
         else {
@@ -771,11 +984,40 @@ impl SnippetSheet {
         if runbook.is_some() {
             return self.runbook_body(lines.len(), cx);
         }
-        let rows: Vec<_> = (0..lines.len())
-            .filter_map(|i| self.line_row(i, cx))
-            .collect();
-        let mut body = vec![
-            name.clone().into_any_element(),
+        let small = |text: String| {
+            div()
+                .text_size(px(size::CAPTION))
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(text)
+                .into_any_element()
+        };
+        let source = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(source(
+                "snippet-from-text",
+                tr!("Text"),
+                false,
+                *from_file,
+                cx,
+            ))
+            .child(source(
+                "snippet-from-file",
+                tr!("From a file"),
+                true,
+                *from_file,
+                cx,
+            ));
+        // Above the name: Tab still leads from that to the text.
+        let mut body = vec![source.into_any_element(), name.clone().into_any_element()];
+        if *from_file {
+            body.extend([self.file_row(file.as_ref(), cx), small(tr!("Read at each use and inserted as it is, without variables. Like the buttons, the file is not synced.").into())]);
+        } else {
+            let rows: Vec<_> = (0..lines.len())
+                .filter_map(|i| self.line_row(i, cx))
+                .collect();
+            body.extend([
             crate::page_scroll::tracked("snippet-lines-bar", div().w_full().min_h_0().flex().flex_col(), &self.scroll, div()
                 .id("snippet-lines")
                 .max_h(px(280.0))
@@ -791,21 +1033,22 @@ impl SnippetSheet {
                 .text_color(c(color::TEXT_TERTIARY))
                 .child(tr!("Enter adds a line. {asked} is asked for each time, {filled} comes with a value filled in.", asked = "{{name}}", filled = "{{name=value}}"))
                 .into_any_element(),
-            tick("snippet-in-bar", &self.button_focus, *button, tr!("Button in the snippet bar"), |m| {
+            ]);
+        }
+        body.push(tick(
+            "snippet-in-bar",
+            &self.button_focus,
+            *button,
+            tr!("Button in the snippet bar"),
+            |m| {
                 if let Mode::Edit { button, .. } = m {
                     *button = !*button;
                 }
-            }, cx),
-        ];
-        let small = |text: String| {
-            div()
-                .text_size(px(size::CAPTION))
-                .text_color(c(color::TEXT_TERTIARY))
-                .child(text)
-                .into_any_element()
-        };
+            },
+            cx,
+        ));
         let enter = match enter_lock() {
-            _ if !*button => Vec::new(),
+            _ if !*button || *from_file => Vec::new(),
             Some((origin, why)) => vec![small(tr!(
                 "Whether the button presses Enter is locked by {origin}: {why}",
                 origin = origin,
@@ -833,6 +1076,60 @@ impl SnippetSheet {
         };
         body.extend(enter);
         body
+    }
+
+    /// The file, and what can be done with it.
+    fn file_row(&self, file: Option<&Chosen>, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let path = match file {
+            Some(f) => f.path.clone(),
+            None => tr!("No file chosen on this computer").into(),
+        };
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .id("snippet-file")
+                    .debug_selector(|| "snippet-file".into())
+                    .flex_1()
+                    .min_w(px(200.0))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font(theme::mono_font())
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(match file {
+                        Some(_) => color::TEXT,
+                        None => color::TEXT_TERTIARY,
+                    }))
+                    .tooltip(crate::files_panel::tip(path.clone(), &[]))
+                    .child(path),
+            )
+            .child(
+                Workspace::button_kind(
+                    "snippet-file-choose",
+                    "",
+                    tr!(ctx = "snippet sheet", "Choose\u{2026}"),
+                    ButtonKind::Secondary,
+                )
+                .debug_selector(|| "snippet-file-choose".into())
+                .on_click(cx.listener(|this, _, _, cx| this.choose_file(cx))),
+            )
+            .when(file.is_some(), |d| {
+                d.child(
+                    Workspace::button_kind(
+                        "snippet-file-open",
+                        "",
+                        tr!("Open with text editor"),
+                        ButtonKind::Secondary,
+                    )
+                    .debug_selector(|| "snippet-file-open".into())
+                    .on_click(cx.listener(|this, _, _, cx| this.open_file(cx))),
+                )
+            })
+            .into_any_element()
     }
 
     fn fill_body(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
@@ -913,6 +1210,15 @@ impl SnippetSheet {
         ]
     }
 
+    /// Save, with the keyboard in the name.
+    #[cfg(test)]
+    pub fn save_from_name_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Mode::Edit { name, .. } = &self.mode {
+            window.focus(&name.focus_handle(cx), cx);
+        }
+        self.save(cx);
+    }
+
     #[cfg(test)]
     pub fn use_for_test(&mut self, cx: &mut Context<Self>) {
         self.use_it(cx);
@@ -932,6 +1238,44 @@ impl SnippetSheet {
     pub fn filled_for_test(&self, cx: &App) -> String {
         self.filled(cx).expect("filling in")
     }
+}
+
+/// "Text" or "From a file" (`file`), one of which is on.
+fn source(
+    id: &'static str,
+    label: &'static str,
+    file: bool,
+    from_file: bool,
+    cx: &mut Context<SnippetSheet>,
+) -> impl IntoElement + use<> {
+    let on = file == from_file;
+    focusable_flat(div().id(id))
+        .debug_selector(move || id.into())
+        .role(gpui::Role::RadioButton)
+        .aria_label(label)
+        .aria_toggled(if on {
+            gpui::Toggled::True
+        } else {
+            gpui::Toggled::False
+        })
+        .h(px(26.0))
+        .px(px(10.0))
+        .flex()
+        .items_center()
+        .rounded(px(size::R_MD))
+        .cursor_pointer()
+        .text_size(px(size::UI_SECONDARY))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(if on {
+            color::TEXT
+        } else {
+            color::TEXT_SECONDARY
+        }))
+        .border_1()
+        .border_color(c(if on { color::ACCENT } else { color::BORDER }))
+        .when(!on, |d| d.hover(|s| s.bg(c(color::HOVER))))
+        .on_click(cx.listener(move |this, _, _, cx| this.set_from_file(file, cx)))
+        .child(label)
 }
 
 /// A box to tick in the editor.

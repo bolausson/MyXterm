@@ -1351,6 +1351,11 @@ src = "Program"
 tgt = "Programm"
 draft = "machine"
 
+[msg.08927d269ea95674]
+src = "“Run command on hosts” takes one line, not a file."
+tgt = "„Befehl auf Hosts ausführen“ nimmt eine Zeile, keine Datei."
+draft = "machine"
+
 [msg.08948cdd72c95f97]
 src = "MyXterm sends the keys you press; the remote computer makes the characters with the layout chosen there. Right for a remote desktop inside this one. Used from the next connection. MyXterm tab only."
 tgt = "MyXterm sendet die gedrückten Tasten; der entfernte Computer macht daraus Zeichen, mit der dort gewählten Belegung. Richtig für einen Remotedesktop in diesem. Gilt ab der nächsten Verbindung. Nur im MyXterm-Tab."
@@ -3565,6 +3570,11 @@ src = "Not sent: the session ended"
 tgt = "Nicht gesendet: Die Sitzung wurde beendet"
 draft = "machine"
 
+[msg.189d451ada966a90]
+src = "From a file"
+tgt = "Aus einer Datei"
+draft = "machine"
+
 [msg.18b2aaa27abc86c6]
 src = "You are the only owner. When you leave, your key is deleted and nobody can change the list of people any more. Add a second owner first."
 tgt = "Sie sind der einzige Inhaber. Wenn Sie austreten, wird Ihr Schlüssel gelöscht, und niemand kann die Personenliste mehr ändern. Fügen Sie zuerst einen zweiten Inhaber hinzu."
@@ -3977,6 +3987,11 @@ draft = "machine"
 [msg.1b894b0d51b45ba9]
 src = "The file is now empty: uploading empties it on the server too."
 tgt = "Die Datei ist jetzt leer: Das Hochladen leert sie auch auf dem Server."
+draft = "machine"
+
+[msg.1b8d559ad10d29a7]
+src = "From a file, not chosen on this computer"
+tgt = "Aus einer Datei, auf diesem Computer nicht gewählt"
 draft = "machine"
 
 [msg.1b90f157635bc55c]
@@ -5839,6 +5854,11 @@ src = "Show it"
 tgt = "Anzeigen"
 draft = "machine"
 
+[msg.2730cc850cbd40fe]
+src = "{path}, changed {when}."
+tgt = "{path}, geändert {when}."
+draft = "machine"
+
 [msg.27341a8abf125146]
 src = "Bring back the last sync…"
 tgt = "Letzten Sync-Stand zurückholen…"
@@ -7589,6 +7609,11 @@ src = "your Downloads folder"
 tgt = "Ihren Ordner „Downloads“"
 draft = "machine"
 
+[msg.32df55be8d4f90aa]
+src = "No file chosen on this computer"
+tgt = "Auf diesem Computer ist keine Datei gewählt"
+draft = "machine"
+
 [msg.32e20e0fac359b2e]
 src = "“{name}” is no longer on {host}"
 tgt = "„{name}“ ist nicht mehr auf {host}"
@@ -7624,6 +7649,11 @@ draft = "machine"
 [msg.32ee3f1efc332d75]
 src = "baud rate"
 tgt = "Baudrate"
+draft = "machine"
+
+[msg.32f02184bb327603]
+src = "The name of this file can't be kept: rename it first."
+tgt = "Der Name dieser Datei kann nicht gespeichert werden: Benennen Sie sie zuerst um."
 draft = "machine"
 
 [msg.32f7e8619bd4976f]
@@ -8110,6 +8140,11 @@ src = "Templates"
 tgt = "Vorlagen"
 draft = "machine"
 
+[msg.368f50bc8e75e267]
+src = "Open with text editor"
+tgt = "Mit Texteditor öffnen"
+draft = "machine"
+
 [msg.369c0a8b57f344df]
 ctx = "file dialog"
 src = "Send"
@@ -8508,6 +8543,13 @@ draft = "machine"
 [msg.397e74feedce695f]
 src = "Tell me when it appears"
 tgt = "Melden, wenn es auftaucht"
+draft = "machine"
+
+[msg.39929be7165f9646]
+src_one = "{n} line is not shown here: open the file to see all of it."
+src_other = "{n} lines are not shown here: open the file to see all of it."
+tgt_one = "{n} Zeile wird hier nicht gezeigt: Öffnen Sie die Datei, um alles zu sehen."
+tgt_other = "{n} Zeilen werden hier nicht gezeigt: Öffnen Sie die Datei, um alles zu sehen."
 draft = "machine"
 
 [msg.399aa441adc9c335]
@@ -9011,6 +9053,11 @@ draft = "machine"
 [msg.3d4480b5e53d7abc]
 src = "Nothing to save. {skipped}"
 tgt = "Nichts zu speichern. {skipped}"
+draft = "machine"
+
+[msg.3d4dfedce0351f3e]
+src = "Long lines are cut here: open the file to see all of it."
+tgt = "Lange Zeilen sind hier abgeschnitten: Öffnen Sie die Datei, um alles zu sehen."
 draft = "machine"
 
 [msg.3d531b631ecab5bb]
@@ -10077,6 +10124,11 @@ draft = "machine"
 [msg.43f60d45b1e976e2]
 src = "{host}, not reached"
 tgt = "{host}, nicht erreicht"
+draft = "machine"
+
+[msg.43fab8ef07bf2ca5]
+src = "Choose the file first."
+tgt = "Wählen Sie zuerst die Datei."
 draft = "machine"
 
 [msg.43fcdc2c46587dc9]
@@ -13554,6 +13606,11 @@ src = "Permissions work on one item: select just that one."
 tgt = "Berechtigungen gehen nur für ein Element: Wählen Sie nur dieses aus."
 draft = "machine"
 
+[msg.5a134abb8633d32b]
+src = "{file} is larger than {mb} MB."
+tgt = "{file} ist größer als {mb} MB."
+draft = "machine"
+
 [msg.5a175b85af95ba79]
 src = "Open folders in MyXterm…"
 tgt = "Ordner in MyXterm öffnen…"
@@ -13980,6 +14037,11 @@ src = "Type it instead"
 tgt = "Stattdessen eintippen"
 draft = "machine"
 
+[msg.5cd4fe11adb27418]
+src = "Read at each use and inserted as it is, without variables. Like the buttons, the file is not synced."
+tgt = "Wird bei jeder Verwendung gelesen und so eingefügt, wie sie ist, ohne Variablen. Wie die Schaltflächen wird die Datei nicht synchronisiert."
+draft = "machine"
+
 [msg.5ce717c5e7ab32d9]
 ctx = "details toggle"
 src = "▾ Details"
@@ -14006,6 +14068,11 @@ draft = "machine"
 [msg.5d0332a9e533dab3]
 src = "Stopped: this computer was asleep, and may be in another network now."
 tgt = "Beendet: Dieser Computer war im Ruhezustand und ist jetzt vielleicht in einem anderen Netz."
+draft = "machine"
+
+[msg.5d08b84817c97776]
+src = "Text"
+tgt = "Text"
 draft = "machine"
 
 [msg.5d21bb130173e21e]
@@ -16658,6 +16725,11 @@ src = "Continue without NLA"
 tgt = "Ohne NLA fortfahren"
 draft = "machine"
 
+[msg.6fdf6970088c18f1]
+src = "{name} has changed since you last used it"
+tgt = "{name} wurde seit der letzten Verwendung geändert"
+draft = "machine"
+
 [msg.6fe1bdefc6c00eaa]
 src = "Empty: TigerVNC, RealVNC, TightVNC, UltraVNC or TurboVNC if installed"
 tgt = "Leer: TigerVNC, RealVNC, TightVNC, UltraVNC oder TurboVNC, sofern installiert"
@@ -18824,6 +18896,12 @@ tgt_one = "{n} Sitzung hinzugefügt"
 tgt_other = "{n} Sitzungen hinzugefügt"
 draft = "machine"
 
+[msg.7d4661e2d49b8e40]
+ctx = "changed file"
+src = "Send the new version"
+tgt = "Neue Version senden"
+draft = "machine"
+
 [msg.7d4e913fedc3acff]
 src = "Yes, delete"
 tgt = "Ja, löschen"
@@ -19083,6 +19161,11 @@ draft = "machine"
 [msg.7ee7968572733235]
 src = "No sound"
 tgt = "Kein Ton"
+draft = "machine"
+
+[msg.7eeb9242a5d2471d]
+src = "Nothing was inserted: {why}"
+tgt = "Nichts wurde eingefügt: {why}"
 draft = "machine"
 
 [msg.7eee86108cd40510]
@@ -20121,6 +20204,11 @@ src_one = "longer than {n} second, the most that is allowed here"
 src_other = "longer than {n} seconds, the most that is allowed here"
 tgt_one = "länger als {n} Sekunde, hier das Höchste"
 tgt_other = "länger als {n} Sekunden, hier das Höchste"
+draft = "machine"
+
+[msg.8637bbe85c307cd8]
+src = "{file} is not there."
+tgt = "{file} ist nicht da."
 draft = "machine"
 
 [msg.863e1e882473ec2b]
@@ -25728,6 +25816,12 @@ src = "Connection details"
 tgt = "Verbindungsdetails"
 draft = "machine"
 
+[msg.ac03c8ff15ae02e9]
+ctx = "changed file"
+src = "Open with text editor"
+tgt = "Mit Texteditor öffnen"
+draft = "machine"
+
 [msg.ac0c0dac570aa225]
 src_one = "{names} and {n} more"
 src_other = "{names} and {n} more"
@@ -27853,6 +27947,11 @@ tgt_one = "{n} getipptes Zeichen wurde nicht gesendet: Während des Verbindens w
 tgt_other = "{n} getippte Zeichen wurden nicht gesendet: Während des Verbindens wurde mehr getippt, als gespeichert wird."
 draft = "machine"
 
+[msg.ba23fb266e92e35a]
+src = "{file} is empty."
+tgt = "{file} ist leer."
+draft = "machine"
+
 [msg.ba2463142d92fa05]
 src = "The host stopped answering."
 tgt = "Der Host antwortet nicht mehr."
@@ -29767,6 +29866,11 @@ src = "The system asked for an entry that wasn't dragged; nothing was saved."
 tgt = "Das System hat einen Eintrag angefordert, der nicht gezogen wurde; nichts wurde gespeichert."
 draft = "machine"
 
+[msg.c650d4cf1c95f33c]
+src = "The file of “{name}” is being read…"
+tgt = "Die Datei von „{name}“ wird gelesen…"
+draft = "machine"
+
 [msg.c67254db7ef3c67b]
 src = "Tailscale didn't answer."
 tgt = "Tailscale hat nicht geantwortet."
@@ -30620,6 +30724,11 @@ src = "That can't be a user name."
 tgt = "Das kann kein Benutzername sein."
 draft = "machine"
 
+[msg.cba54e03d6529f7e]
+src = "{file} can't be read: {e}"
+tgt = "{file} kann nicht gelesen werden: {e}"
+draft = "machine"
+
 [msg.cbb8d55834fd1af1]
 src = "{name}: {detail}"
 tgt = "{name}: {detail}"
@@ -31093,6 +31202,11 @@ draft = "machine"
 [msg.ced0d204c5fe01a4]
 src = "Force to end"
 tgt = "Beenden erzwingen"
+draft = "machine"
+
+[msg.ced39d5cd01a3b19]
+src = "The file opens in a tab. Press again to leave the snippet without saving."
+tgt = "Die Datei öffnet sich in einem Tab. Drücken Sie noch einmal, um das Snippet ohne Speichern zu verlassen."
 draft = "machine"
 
 [msg.ceed8731521157ab]
@@ -33187,6 +33301,11 @@ src = "The key can't be replaced here: the host's name can't be written into kno
 tgt = "Der Schlüssel kann hier nicht ersetzt werden: Der Name des Hosts lässt sich nicht in known_hosts schreiben."
 draft = "machine"
 
+[msg.dc454b37b7584958]
+src = "Choose the file of “{name}” on this computer first: edit the snippet."
+tgt = "Wählen Sie zuerst die Datei von „{name}“ auf diesem Computer: Bearbeiten Sie das Snippet."
+draft = "machine"
+
 [msg.dc45ab8a3d518895]
 src = "Open a terminal tab first, then start logging."
 tgt = "Öffnen Sie zuerst einen Terminal-Tab, dann starten Sie die Protokollierung."
@@ -33977,6 +34096,11 @@ draft = "machine"
 [msg.e18016946879fdb7]
 src = "kubectl isn't on this computer, or not where MyXterm looks: the folders of PATH and the usual places."
 tgt = "kubectl ist nicht auf diesem Computer oder nicht dort, wo MyXterm sucht: in den Ordnern von PATH und an den üblichen Orten."
+draft = "machine"
+
+[msg.e18a45d5abf5b22b]
+src = "{file} is not a text file in UTF-8."
+tgt = "{file} ist keine Textdatei in UTF-8."
 draft = "machine"
 
 [msg.e195dd6e8570d94f]
@@ -36106,6 +36230,11 @@ src = "No saved SSH session matches. Type user@host to use a server directly."
 tgt = "Keine gespeicherte SSH-Sitzung passt. Geben Sie user@host ein, um einen Server direkt zu verwenden."
 draft = "machine"
 
+[msg.ee9a567fc2ae79ca]
+src = "Nothing was inserted: the terminal was closed, its session ended or MyXterm was locked while the file was read."
+tgt = "Nichts wurde eingefügt: Während die Datei gelesen wurde, wurde das Terminal geschlossen, seine Sitzung beendet oder MyXterm gesperrt."
+draft = "machine"
+
 [msg.ee9f51027dbc62f2]
 ctx = "icon list"
 src = "Cancel"
@@ -36339,6 +36468,12 @@ draft = "machine"
 [msg.f03298aac5e32dc7]
 src = "It is written as root. Owner, group and permissions stay as they are."
 tgt = "Sie wird als root geschrieben. Besitzer, Gruppe und Rechte bleiben, wie sie sind."
+draft = "machine"
+
+[msg.f034c8114de4fef4]
+ctx = "snippet sheet"
+src = "Choose…"
+tgt = "Wählen…"
 draft = "machine"
 
 [msg.f037ff4e7ad78308]
@@ -37866,6 +38001,12 @@ draft = "machine"
 ctx = "sharp rdp picture"
 src = "Always"
 tgt = "Immer"
+draft = "machine"
+
+[msg.f99cbb3a5f19f159]
+ctx = "changed file"
+src = "Cancel"
+tgt = "Abbrechen"
 draft = "machine"
 
 [msg.f9ae1fdcaa6da43c]

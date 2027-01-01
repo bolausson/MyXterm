@@ -9,6 +9,22 @@ terminal in front of that window.
 - Buttons that don't fit are in the menu behind **»**.
 - A button types into one terminal only, also in a multi-input group. A card in that pane says so while the line waits.
 
+## Text from a file
+
+A snippet can take its text from a file, for example your `.bashrc` or `tmux.conf`: choose **From a file** in the snippet, then
+**Choose…**. **Open with text editor** opens it where F4 opens files (**Settings > Files**).
+
+- The file is read at each use and inserted as it is: nothing in it is a variable, and MyXterm presses no Enter behind it. For
+  more than one line MyXterm asks first, as for every paste. It also asks when you typed something while the file was being read.
+- It has to be a text file in UTF-8 of at most 1 MB.
+- **If the file has changed** since you last used it, the terminal asks first and shows the new text. **Send the new version**
+  sends what is shown there and remembers it; **Cancel** sends nothing. Of a long file the card shows the beginning:
+  **Open with text editor** closes the card and shows all of it; then press the button again.
+- Which file it is is kept in the settings, so [sync](SYNC.md) doesn't carry it, like the buttons: choose it once on each computer.
+  When another computer renamed the snippet, choose it again. A [backup](BACKUP.md) has the file's name; after a restore MyXterm asks
+  if the file holds something else than it did then.
+- **Run command on hosts** and [runbooks](RUNBOOKS.md) don't take a file.
+
 ## Buttons that press Enter
 
 A button only inserts its text; you press Enter. Tick **The button presses Enter** in the snippet to have it pressed for you. A
@@ -53,4 +69,5 @@ back: the one at which you typed last.
 - MyXterm knows the usual ways to another computer (`ssh`, `mosh`, `telnet`, `tsh ssh`, `Enter-PSSession` and more) and sees another
   name behind the `@` of the prompt, but not every way there is. Don't tick Enter for a button that would do harm there.
 
-Which snippets have a button, and which buttons press Enter, is kept on this computer and not synced.
+Which snippets have a button, which buttons press Enter and which file a snippet takes its text from is kept on this computer and not
+synced.

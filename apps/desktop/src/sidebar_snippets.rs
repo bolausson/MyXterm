@@ -6,7 +6,7 @@
 
 use super::sidebar_history::Side;
 use super::*;
-use crate::snippet_sheet::{SheetEvent, SnippetSheet, Target, Use};
+use crate::snippet_sheet::{Chosen, SheetEvent, SnippetSheet, Target, Use};
 use crate::text_input::TextInput;
 use gpui::{UniformListScrollHandle, uniform_list};
 use myxterm_l10n::tr;
@@ -20,7 +20,10 @@ pub(super) struct SnippetsPanel {
     filter: Entity<TextInput>,
     selected: Option<String>,
     scroll: UniformListScrollHandle,
-    note: Option<String>,
+    pub note: Option<String>,
+    /// The files that are being read for a terminal, and how many there were.
+    pub reading: Vec<snippet_file::Reading>,
+    pub reads: u64,
     /// The snippet the last click was on: a double-click counts only for one.
     pressed: Option<String>,
     pub sheet: Option<(Entity<SnippetSheet>, Option<gpui::FocusHandle>)>,
@@ -40,6 +43,8 @@ impl SnippetsPanel {
             selected: None,
             scroll: UniformListScrollHandle::new(),
             note: None,
+            reading: Vec::new(),
+            reads: 0,
             pressed: None,
             sheet: None,
             win: strips::WinId::MAIN,
@@ -222,6 +227,9 @@ impl Workspace {
             );
             return;
         };
+        if s.is_file() {
+            return self.use_snippet_file(s, target, window, cx);
+        }
         if alone {
             target.enter = self.snippet_bar.enter_of(&s);
         }
@@ -258,7 +266,17 @@ impl Workspace {
 
     /// In the panel when it is in sight, else at the bottom of the window.
     pub(super) fn snippet_says(&mut self, why: String, window: &Window, cx: &mut Context<Self>) {
-        if self.side_shown(Side::Snippets) && self.strip_in(window) == MAIN_STRIP {
+        self.snippet_tells(why, self.strips[self.strip_in(window)].win, cx);
+    }
+
+    /// The same, for what was pressed in window `win`.
+    pub(super) fn snippet_tells(
+        &mut self,
+        why: String,
+        win: strips::WinId,
+        cx: &mut Context<Self>,
+    ) {
+        if self.side_shown(Side::Snippets) && win == strips::WinId::MAIN {
             self.snip.note = Some(why);
         } else {
             self.info = Some(why);
@@ -266,12 +284,16 @@ impl Workspace {
         cx.notify();
     }
 
-    fn run_snippet_on(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn run_snippet_on(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.snip.note = None;
         self.sync_looked(myxterm_sync::item::What::Snippet, id, cx);
         let Some(s) = self.snip.get(id).cloned() else {
             return;
         };
+        if s.is_file() {
+            let why = tr!("\u{201c}Run command on hosts\u{201d} takes one line, not a file.");
+            return self.snippet_says(why.into(), window, cx);
+        }
         // Written by hand, a line can have a break at its end.
         let text = myxterm_snippets::without_end(&s.text);
         if text.contains(['\n', '\r']) {
@@ -333,7 +355,15 @@ impl Workspace {
             id.is_some_and(|id| self.snippet_bar.has(id)),
             (old.as_ref()).map_or(Enter::No, |s| self.snippet_bar.enter_of(s)),
         );
+        let file = (old.as_ref()).and_then(|s| self.snippet_bar.file_of(s));
+        let file = file.map(|f| Chosen {
+            path: f.path.clone(),
+            sum: f.sum.clone(),
+        });
         self.open_snippet_sheet(window, cx, move |w, cx| match old {
+            Some(s) if s.is_file() => {
+                SnippetSheet::edit(Some(s.id), &s.name, "", button, w, cx).of_file(file)
+            }
             Some(s) => SnippetSheet::edit(Some(s.id), &s.name, &s.text, button, w, cx),
             None => SnippetSheet::edit(None, "", &text, (false, Enter::No), w, cx),
         });
@@ -391,6 +421,10 @@ impl Workspace {
                 (self.snippets()).and_then(|s| s.remove(id).map_err(|e| not_saved(&e)))
             }
             SheetEvent::SaveRunbook(owner, text) => self.save_runbook(owner, text, cx),
+            SheetEvent::OpenFile(path) => {
+                let win = self.strips[self.strip_in(window)].win;
+                return self.open_snippet_file(path.clone(), Some(sheet), win, cx);
+            }
             // Said before anything is written.
             SheetEvent::Save {
                 id, button: true, ..
@@ -418,16 +452,21 @@ impl Workspace {
             }),
         };
         match ev {
-            SheetEvent::Remove(id) if done.is_ok() => self.set_snippet_button(id, false),
+            SheetEvent::Remove(id) if done.is_ok() => {
+                self.set_snippet_button(id, false);
+                self.set_snippet_file(id, "", None);
+            }
             SheetEvent::Save {
                 button,
                 enter,
                 name,
                 text,
+                file,
                 ..
             } => {
                 if let Some(id) = &saved {
                     self.set_snippet_button(id, *button);
+                    self.set_snippet_file(id, name, file.clone());
                     if let Some(on) = enter {
                         self.set_snippet_enter(id, *on, name, text);
                     }
@@ -615,13 +654,14 @@ impl Workspace {
                 let s = self.snip.get(rows.get(row)?)?;
                 let id = s.id.clone();
                 let selected = self.snip.selected.as_ref() == Some(&id) || (first && row == 0);
-                let first = s.text.lines().next().unwrap_or_default().to_owned();
+                let shown = self.snippet_shown(s);
+                let first = shown.lines().next().unwrap_or_default().to_owned();
                 Some(
                     div()
                         .id(("side-snippet-row", row))
                         .debug_selector(move || format!("side-snippet-row-{row}"))
                         .role(gpui::Role::ListItem)
-                        .aria_label(format!("{}: {}", s.name, s.text)) // l10n: not-ui the user's own words
+                        .aria_label(format!("{}: {shown}", s.name)) // l10n: not-ui the user's own words
                         .h(px(ROW))
                         .px_1()
                         .flex()
@@ -631,7 +671,7 @@ impl Workspace {
                         .cursor_pointer()
                         .when(selected, |d| d.bg(c(color::SELECTED)))
                         .when(!selected, |d| d.hover(|s| s.bg(c(color::HOVER))))
-                        .tooltip(crate::files_panel::tip(s.text.clone(), &[]))
+                        .tooltip(crate::files_panel::tip(shown, &[]))
                         .child(
                             div()
                                 .max_w(gpui::relative(0.6))

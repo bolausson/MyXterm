@@ -135,7 +135,10 @@ use crate::help_view::HelpAt;
 pub(crate) use sidebar_tree::folders_n;
 #[path = "snippet_bar.rs"]
 mod snippet_bar;
+#[path = "snippet_file.rs"]
+mod snippet_file;
 pub(crate) use snippet_bar::{Enter, enter_lock, only_at_prompt};
+pub(crate) use snippet_file::read_file as read_snippet_file;
 #[path = "status_monitor.rs"]
 mod status_monitor;
 pub(crate) use drop_terminal::{SETTING as DROP_SETTING, SWITCH as DROP_SWITCH};
@@ -12599,6 +12602,7 @@ impl Workspace {
             snippet_bar: self.snippet_bar.on,
             snippet_buttons: self.snippet_bar.saved(),
             snippet_enter: self.snippet_bar.enter.clone(),
+            snippet_files: self.snippet_bar.files.clone(),
             snippet_enter_prompt: self.enter_at_prompt(),
             home_list: self.home_list,
             highlight_output: self.highlight,
@@ -15317,7 +15321,8 @@ impl Workspace {
                     PaletteItem::Snippet(id) => {
                         match self.palette_snippets().iter().find(|s| s.id == *id) {
                             Some(s) => {
-                                let first = s.text.lines().next().unwrap_or_default();
+                                let shown = self.snippet_shown(s);
+                                let first = shown.lines().next().unwrap_or_default();
                                 ("terminal".into(), s.name.clone(), first.to_owned(), None)
                             }
                             None => continue,

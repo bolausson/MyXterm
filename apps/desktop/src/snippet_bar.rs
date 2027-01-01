@@ -8,13 +8,15 @@
 //!
 //! A button can press Enter, too, if that was ticked for it. The tick is for the snippet as it was then: the settings keep
 //! a hash of its name and text. Once another computer or program changed the snippet, a click only inserts it, until the
-//! user ticked it again.
+//! user ticked it again. In the same way the settings keep the file of a snippet that has its text in one (snippet_file.rs).
 
 use super::*;
-use crate::snippet_sheet::SnippetSheet;
+use crate::app_settings::SnippetFile;
+use crate::snippet_sheet::{Chosen, SnippetSheet};
 use gpui::SharedString;
 use myxterm_l10n::tr;
 use myxterm_paths::store::Fingerprint;
+use myxterm_snippets::file::FROM_FILE;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -52,6 +54,8 @@ pub(super) struct SnippetBar {
     rest: Vec<String>,
     /// The buttons that press Enter, by id: [`seal`] of the snippet for which that was ticked.
     pub enter: BTreeMap<String, String>,
+    /// The files that snippets take their text from, by id.
+    pub files: BTreeMap<String, SnippetFile>,
     /// The open menu of the buttons that didn't fit.
     menu: Option<More>,
     drawn: RefCell<Option<Drawn>>,
@@ -74,6 +78,15 @@ fn seal(name: &str, text: &str) -> String {
         .chain_update([0])
         .chain_update(text);
     sum.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The file of `s` in `files` ([`SnippetBar::file_of`]).
+pub(super) fn file_in<'a>(
+    files: &'a BTreeMap<String, SnippetFile>,
+    s: &myxterm_snippets::Snippet,
+) -> Option<&'a SnippetFile> {
+    let file = files.get(&s.id).filter(|_| s.is_file())?;
+    (!file.path.is_empty() && file.of == seal(&s.name, &s.text)).then_some(file)
 }
 
 /// The buttons as they are drawn. The bar is in every frame of a terminal's output, so nothing is searched, measured or
@@ -169,6 +182,7 @@ impl SnippetBar {
             buttons: ids.by_ref().take(myxterm_snippets::MAX_SNIPPETS).collect(),
             rest: ids.collect(),
             enter: settings.snippet_enter.clone(),
+            files: settings.snippet_files.clone(),
             menu: None,
             drawn: RefCell::default(),
         }
@@ -182,10 +196,25 @@ impl SnippetBar {
     /// Whether the button of this snippet presses Enter. A lock by the administrator counts as "no".
     pub fn enter_of(&self, s: &myxterm_snippets::Snippet) -> Enter {
         match self.enter.get(&s.id) {
+            // A file can have any number of lines.
+            _ if s.is_file() => Enter::No,
             Some(_) if enter_lock().is_some() => Enter::No,
             Some(old) if *old == seal(&s.name, &s.text) => Enter::Yes,
             Some(_) => Enter::Changed,
             None => Enter::No,
+        }
+    }
+
+    /// The file of this snippet, if it was chosen on this computer and for the snippet as it is now.
+    pub fn file_of(&self, s: &myxterm_snippets::Snippet) -> Option<&SnippetFile> {
+        file_in(&self.files, s)
+    }
+
+    /// The files as the disk has them: another MyXterm can have chosen one.
+    pub fn files_read(&mut self, files: BTreeMap<String, SnippetFile>) {
+        if self.files != files {
+            self.files = files;
+            self.drawn.take();
         }
     }
 
@@ -243,6 +272,7 @@ impl Workspace {
         if let Some(store) = read {
             (self.snippet_bar.buttons).retain(|b| b == id || store.get(b).is_some());
             (self.snippet_bar.enter).retain(|b, _| b == id || store.get(b).is_some());
+            (self.snippet_bar.files).retain(|b, _| b == id || store.get(b).is_some());
         }
         if on {
             self.snippet_bar.buttons.push(id.to_owned());
@@ -264,6 +294,25 @@ impl Workspace {
         match new {
             Some(seal) => bar.enter.insert(id.to_owned(), seal),
             None => bar.enter.remove(id),
+        };
+        bar.drawn.take();
+        self.save_settings();
+    }
+
+    /// The file of snippet `id`, which is called `name`; `None`: it has a text again, or is gone.
+    pub(super) fn set_snippet_file(&mut self, id: &str, name: &str, file: Option<Chosen>) {
+        let bar = &mut self.snippet_bar;
+        let new = file.map(|f| SnippetFile {
+            path: f.path,
+            sum: f.sum,
+            of: seal(name, FROM_FILE),
+        });
+        if new.as_ref() == bar.files.get(id) {
+            return;
+        }
+        match new {
+            Some(file) => bar.files.insert(id.to_owned(), file),
+            None => bar.files.remove(id),
         };
         bar.drawn.take();
         self.save_settings();
@@ -310,7 +359,7 @@ impl Workspace {
                 let new = self.sync_mark(myxterm_sync::item::What::Snippet, &s.id);
                 let enter = self.snippet_bar.enter_of(s) == Enter::Yes;
                 let tip = match (enter, only_at_prompt()) {
-                    (false, _) => s.text.clone(),
+                    (false, _) => self.snippet_shown(s),
                     (_, true) => {
                         let says = tr!("A click presses Enter, too, if an empty prompt waits.");
                         format!("{}\n{says}", s.text)

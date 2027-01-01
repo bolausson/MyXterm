@@ -32,6 +32,9 @@ use unicode_width::UnicodeWidthChar;
 
 #[path = "compose.rs"]
 mod compose;
+#[path = "file_change.rs"]
+mod file_change;
+pub(crate) use file_change::{Before, FileChange};
 #[path = "paste_kept.rs"]
 mod paste_kept;
 pub(crate) use paste_kept::Kept;
@@ -1416,6 +1419,10 @@ struct PendingPaste {
     compose: bool,
     /// For this pane only: multi-input doesn't get it (AUTO-001, [`TerminalView::insert_here`]).
     alone: bool,
+    /// It comes from a file that changed: asked about with buttons of its own (file_change.rs).
+    changed: Option<file_change::Asked>,
+    /// The card came up by itself, after a file was read: no answer before typing pauses.
+    came_up: Option<crate::held_key::CameUp>,
 }
 
 /// A line that a button runs.
@@ -2945,6 +2952,7 @@ impl TerminalView {
             .as_ref()
             .is_some_and(|a| a.read(cx).needs_attention())
             || self.zmodem_attention()
+            || self.file_card()
     }
 
     /// Until a built-in-engine shell is open, typed input is dropped, never queued for the remote shell (a password
@@ -3363,6 +3371,7 @@ impl TerminalView {
                 v.tell_focus(window, cx);
             }));
         (self.mouse_subs).push(cx.on_focus(&self.focus, window, |v, window, cx| {
+            v.file_card_seen(cx);
             v.tell_focus(window, cx)
         }));
         self.mouse_subs
@@ -3535,6 +3544,8 @@ impl TerminalView {
                 edit: None,
                 compose: false,
                 alone: false,
+                changed: None,
+                came_up: None,
             });
             cx.emit(TerminalEvent::Attention);
             cx.notify();
@@ -3735,6 +3746,11 @@ impl TerminalView {
     #[cfg(test)]
     pub(crate) fn take_drawn_frames(&mut self) -> Vec<((u16, u16), (u16, u16))> {
         std::mem::take(&mut self.drawn_frames)
+    }
+
+    /// Another one after each reconnect.
+    pub(crate) fn session_no(&self) -> u64 {
+        self.sessions
     }
 
     pub fn grid_size(&self) -> (u16, u16) {
@@ -4152,6 +4168,11 @@ impl TerminalView {
             if !crate::held_key::held(ev, cx) {
                 self.link_key(k, cx);
             }
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if self.change_key(ev, cx) {
             cx.stop_propagation();
             cx.notify();
             return;
@@ -6231,6 +6252,14 @@ impl TerminalView {
         alone: bool,
         cx: &mut Context<Self>,
     ) -> Result<(), &'static str> {
+        self.may_insert(cx)?;
+        self.held_key.arm();
+        self.paste_from(Some(text.to_string()), false, alone, cx);
+        Ok(())
+    }
+
+    /// Whether a text that wasn't typed can go in now, else why not.
+    fn may_insert(&mut self, cx: &mut Context<Self>) -> Result<(), &'static str> {
         if self.exited {
             return Err(myxterm_l10n::tr!(
                 "That terminal has ended: nothing was inserted."
@@ -6271,8 +6300,6 @@ impl TerminalView {
                 "A paste waits for your answer in that terminal: nothing was inserted."
             ));
         }
-        self.held_key.arm();
-        self.paste_from(Some(text.to_string()), false, alone, cx);
         Ok(())
     }
 
@@ -6534,6 +6561,8 @@ impl TerminalView {
                 edit: None,
                 compose: false,
                 alone,
+                changed: None,
+                came_up: None,
             });
         } else {
             self.session.scroll_to_bottom();
@@ -7774,27 +7803,44 @@ impl TerminalView {
                 p.editable.is_some(),
             );
             original = card.original.map(|o| (o.title, o.body));
-            let hint = match p.edit {
-                Some(_) if p.compose => compose::hint(),
-                Some(_) => crate::admin::paste_edit_hint(),
-                None => card.text.hint,
-            };
-            let title = if p.compose {
-                if let Some((t, _)) = &mut original {
-                    *t = "Compose text".into(); // l10n: not-ui the English original
-                }
-                myxterm_l10n::tr!(ctx = "card", "Compose text").to_owned()
+            if let Some(a) = &p.changed {
+                let m = myxterm_l10n::modal(|| a.words());
+                let strict = crate::admin::strict_paste(p.prod, p.admin);
+                let asks = p.check.needs_confirm(strict);
+                // What the paste card would say, if it would ask about this text.
+                let both = |(title, body): (String, String), card: &str| match asks {
+                    true => (title, crate::lang::sentences(&body, card)),
+                    false => (title, body),
+                };
+                original = m.original.map(|o| {
+                    let card = original.as_ref().map_or("", |(_, b)| b.as_str());
+                    both(o, card)
+                });
+                let (title, body) = both(m.text, &card.text.body);
+                (title, body, None, String::new())
             } else {
-                card.text.title
-            };
-            // Nothing to warn about: the box needs no words of the paste card.
-            let body = if p.compose && !p.prod && !p.admin && !self.member {
-                original = None;
-                String::new()
-            } else {
-                card.text.body
-            };
-            (title, body, None, hint)
+                let hint = match p.edit {
+                    Some(_) if p.compose => compose::hint(),
+                    Some(_) => crate::admin::paste_edit_hint(),
+                    None => card.text.hint,
+                };
+                let title = if p.compose {
+                    if let Some((t, _)) = &mut original {
+                        *t = "Compose text".into(); // l10n: not-ui the English original
+                    }
+                    myxterm_l10n::tr!(ctx = "card", "Compose text").to_owned()
+                } else {
+                    card.text.title
+                };
+                // Nothing to warn about: the box needs no words of the paste card.
+                let body = if p.compose && !p.prod && !p.admin && !self.member {
+                    original = None;
+                    String::new()
+                } else {
+                    card.text.body
+                };
+                (title, body, None, hint)
+            }
         } else {
             return None;
         };
@@ -7860,7 +7906,10 @@ impl TerminalView {
             parts.extend(words);
             parts.extend(preview);
         }
-        parts.push(hint.into_any_element());
+        match self.change_buttons(cx).filter(|_| self.link_card.is_none()) {
+            Some(buttons) => parts.push(buttons),
+            None => parts.push(hint.into_any_element()),
+        }
         // No part gives way: the card scrolls instead.
         let parts = parts.into_iter().map(|p| div().flex_none().child(p));
         Some(

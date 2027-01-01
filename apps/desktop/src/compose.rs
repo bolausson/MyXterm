@@ -55,6 +55,8 @@ impl TerminalView {
             editable: Some((lines, false)),
             edit: None,
             compose: true,
+            changed: None,
+            came_up: None,
             alone: false,
         });
         self.start_paste_edit(window, cx);

@@ -71,7 +71,8 @@ New sessions and snippets come without a question. They are marked **New** (the 
 or their editor yourself; opening a whole folder doesn't count. AI agents can't use a session while it is new.
 
 Which snippets have a [button](SNIPPET_BAR.md) is not synced. A button that presses Enter stops doing that when another computer
-changed its snippet, until you tick it again.
+changed its snippet, until you tick it again. A snippet that takes its text from a file comes without the file, which is kept in
+the settings like the buttons: choose it on each computer.
 
 **Take back…** undoes the last changes that came in; what was new is deleted again, on every computer. After **Keep mine** it does
 the opposite: it brings the version you turned down. The question says which of the two it is. Sessions that sync deleted are also under Settings › Backups › Recently

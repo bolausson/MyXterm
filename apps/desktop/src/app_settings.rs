@@ -13,6 +13,17 @@ use myxterm_l10n::tr;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// The file behind a snippet.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SnippetFile {
+    pub path: String,
+    /// SHA-256 of what it held when it was chosen or sent last. Another one, or none: the next use asks first.
+    pub sum: String,
+    /// The snippet it was chosen for (snippet_bar.rs): one that changed elsewhere has no file here.
+    pub of: String,
+}
+
 /// User's theme choice. `System` follows the OS light/dark appearance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -425,6 +436,10 @@ pub struct Settings {
     /// Written also when it is empty: only a table is merged by its keys, so no window brings back what another took away.
     #[serde(default)]
     pub snippet_enter: std::collections::BTreeMap<String, String>,
+    /// The files that snippets take their text from, by the id of the snippet (AUTO-001). Chosen on this computer, and never
+    /// synced. Written also when it is empty, as the table above.
+    #[serde(default)]
+    pub snippet_files: std::collections::BTreeMap<String, SnippetFile>,
     /// They do so only where an empty line waits at a prompt.
     #[serde(default = "yes")]
     pub snippet_enter_prompt: bool,
@@ -1051,6 +1066,7 @@ impl Default for Settings {
             snippet_bar: false,
             snippet_buttons: Vec::new(),
             snippet_enter: Default::default(),
+            snippet_files: Default::default(),
             snippet_enter_prompt: true,
             sidebar_right: false,
             files_left: false,
@@ -1474,6 +1490,21 @@ pub fn load() -> (Settings, Option<String>) {
     let (f, s, notice) = SettingsFile::open(p);
     *FILE.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
     (s, notice)
+}
+
+/// The files of snippets as they are saved now: another MyXterm can have chosen one (read only). `None`: unreadable.
+pub fn saved_snippet_files() -> Option<std::collections::BTreeMap<String, SnippetFile>> {
+    let text = std::fs::read_to_string(path()?).ok()?;
+    let table = text.parse::<toml::Table>().ok()?;
+    Some(lenient(&table).0.snippet_files)
+}
+
+/// The workspace goes on with `files`, as they are on the disk: the next save doesn't take them for a change made here.
+pub fn snippet_files_read(files: &std::collections::BTreeMap<String, SnippetFile>) {
+    let mut file = FILE.lock().unwrap_or_else(|e| e.into_inner());
+    if let (Some(f), Ok(v)) = (file.as_mut(), toml::Value::try_from(files)) {
+        f.base.insert("snippet_files".into(), v);
+    }
 }
 
 /// The theme saved on disk (read only, for "follow system" re-checks). Defaults on any problem.

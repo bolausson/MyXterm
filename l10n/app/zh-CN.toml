@@ -1336,6 +1336,11 @@ src = "Program"
 tgt = "程序"
 draft = "machine"
 
+[msg.08927d269ea95674]
+src = "“Run command on hosts” takes one line, not a file."
+tgt = "“在主机上运行命令”只接受一行文本，不接受文件。"
+draft = "machine"
+
 [msg.08948cdd72c95f97]
 src = "MyXterm sends the keys you press; the remote computer makes the characters with the layout chosen there. Right for a remote desktop inside this one. Used from the next connection. MyXterm tab only."
 tgt = "MyXterm 发送您按下的按键，由远程计算机按其所选布局生成字符。适合在此远程桌面中再打开远程桌面。从下次连接起生效。仅限 MyXterm 标签页。"
@@ -3525,6 +3530,11 @@ src = "Not sent: the session ended"
 tgt = "未发送：会话已结束"
 draft = "machine"
 
+[msg.189d451ada966a90]
+src = "From a file"
+tgt = "来自文件"
+draft = "machine"
+
 [msg.18b2aaa27abc86c6]
 src = "You are the only owner. When you leave, your key is deleted and nobody can change the list of people any more. Add a second owner first."
 tgt = "您是唯一的所有者。您离开后，您的密钥会被删除，之后再没有人能更改人员名单。请先添加第二位所有者。"
@@ -3933,6 +3943,11 @@ draft = "machine"
 [msg.1b894b0d51b45ba9]
 src = "The file is now empty: uploading empties it on the server too."
 tgt = "文件现在是空的：上传会同时清空服务器上的文件。"
+draft = "machine"
+
+[msg.1b8d559ad10d29a7]
+src = "From a file, not chosen on this computer"
+tgt = "来自文件，此计算机上尚未选择"
 draft = "machine"
 
 [msg.1b90f157635bc55c]
@@ -5778,6 +5793,11 @@ src = "Show it"
 tgt = "显示"
 draft = "machine"
 
+[msg.2730cc850cbd40fe]
+src = "{path}, changed {when}."
+tgt = "{path}，修改于 {when}。"
+draft = "machine"
+
 [msg.27341a8abf125146]
 src = "Bring back the last sync…"
 tgt = "恢复到上次同步…"
@@ -7508,6 +7528,11 @@ src = "your Downloads folder"
 tgt = "您的“下载”文件夹"
 draft = "machine"
 
+[msg.32df55be8d4f90aa]
+src = "No file chosen on this computer"
+tgt = "此计算机上尚未选择文件"
+draft = "machine"
+
 [msg.32e20e0fac359b2e]
 src = "“{name}” is no longer on {host}"
 tgt = "“{name}”已不在 {host} 上"
@@ -7543,6 +7568,11 @@ draft = "machine"
 [msg.32ee3f1efc332d75]
 src = "baud rate"
 tgt = "波特率"
+draft = "machine"
+
+[msg.32f02184bb327603]
+src = "The name of this file can't be kept: rename it first."
+tgt = "无法保存此文件的名称：请先重命名。"
 draft = "machine"
 
 [msg.32f7e8619bd4976f]
@@ -8025,6 +8055,11 @@ src = "Templates"
 tgt = "模板"
 draft = "machine"
 
+[msg.368f50bc8e75e267]
+src = "Open with text editor"
+tgt = "用文本编辑器打开"
+draft = "machine"
+
 [msg.369c0a8b57f344df]
 ctx = "file dialog"
 src = "Send"
@@ -8420,6 +8455,12 @@ draft = "machine"
 [msg.397e74feedce695f]
 src = "Tell me when it appears"
 tgt = "出现时通知我"
+draft = "machine"
+
+[msg.39929be7165f9646]
+src_one = "{n} line is not shown here: open the file to see all of it."
+src_other = "{n} lines are not shown here: open the file to see all of it."
+tgt_other = "此处未显示 {n} 行：打开文件可查看全部内容。"
 draft = "machine"
 
 [msg.399aa441adc9c335]
@@ -8918,6 +8959,11 @@ draft = "machine"
 [msg.3d4480b5e53d7abc]
 src = "Nothing to save. {skipped}"
 tgt = "没有可保存的内容。{skipped}"
+draft = "machine"
+
+[msg.3d4dfedce0351f3e]
+src = "Long lines are cut here: open the file to see all of it."
+tgt = "长行在此处被截断：打开文件可查看全部内容。"
 draft = "machine"
 
 [msg.3d531b631ecab5bb]
@@ -9971,6 +10017,11 @@ draft = "machine"
 [msg.43f60d45b1e976e2]
 src = "{host}, not reached"
 tgt = "{host}，未到达"
+draft = "machine"
+
+[msg.43fab8ef07bf2ca5]
+src = "Choose the file first."
+tgt = "请先选择文件。"
 draft = "machine"
 
 [msg.43fcdc2c46587dc9]
@@ -13420,6 +13471,11 @@ src = "Permissions work on one item: select just that one."
 tgt = "权限只能作用于一个项目：请只选择该项目。"
 draft = "machine"
 
+[msg.5a134abb8633d32b]
+src = "{file} is larger than {mb} MB."
+tgt = "{file} 大于 {mb} MB。"
+draft = "machine"
+
 [msg.5a175b85af95ba79]
 src = "Open folders in MyXterm…"
 tgt = "在 MyXterm 中打开文件夹…"
@@ -13840,6 +13896,11 @@ src = "Type it instead"
 tgt = "改为手动输入"
 draft = "machine"
 
+[msg.5cd4fe11adb27418]
+src = "Read at each use and inserted as it is, without variables. Like the buttons, the file is not synced."
+tgt = "每次使用时读取并按原样插入，不使用变量。与按钮一样，该文件不会同步。"
+draft = "machine"
+
 [msg.5ce717c5e7ab32d9]
 ctx = "details toggle"
 src = "▾ Details"
@@ -13866,6 +13927,11 @@ draft = "machine"
 [msg.5d0332a9e533dab3]
 src = "Stopped: this computer was asleep, and may be in another network now."
 tgt = "已停止：此计算机曾进入睡眠，现在可能处于另一个网络。"
+draft = "machine"
+
+[msg.5d08b84817c97776]
+src = "Text"
+tgt = "文本"
 draft = "machine"
 
 [msg.5d21bb130173e21e]
@@ -16487,6 +16553,11 @@ src = "Continue without NLA"
 tgt = "不使用 NLA 继续"
 draft = "machine"
 
+[msg.6fdf6970088c18f1]
+src = "{name} has changed since you last used it"
+tgt = "自上次使用以来，{name} 已更改"
+draft = "machine"
+
 [msg.6fe1bdefc6c00eaa]
 src = "Empty: TigerVNC, RealVNC, TightVNC, UltraVNC or TurboVNC if installed"
 tgt = "留空：使用已安装的 TigerVNC、RealVNC、TightVNC、UltraVNC 或 TurboVNC"
@@ -18632,6 +18703,12 @@ src_other = "{n} sessions added"
 tgt_other = "已添加 {n} 个会话"
 draft = "machine"
 
+[msg.7d4661e2d49b8e40]
+ctx = "changed file"
+src = "Send the new version"
+tgt = "发送新版本"
+draft = "machine"
+
 [msg.7d4e913fedc3acff]
 src = "Yes, delete"
 tgt = "是，删除"
@@ -18890,6 +18967,11 @@ draft = "machine"
 [msg.7ee7968572733235]
 src = "No sound"
 tgt = "没有声音"
+draft = "machine"
+
+[msg.7eeb9242a5d2471d]
+src = "Nothing was inserted: {why}"
+tgt = "未插入任何内容：{why}"
 draft = "machine"
 
 [msg.7eee86108cd40510]
@@ -19922,6 +20004,11 @@ draft = "machine"
 src_one = "longer than {n} second, the most that is allowed here"
 src_other = "longer than {n} seconds, the most that is allowed here"
 tgt_other = "超过 {n} 秒，即此处允许的上限"
+draft = "machine"
+
+[msg.8637bbe85c307cd8]
+src = "{file} is not there."
+tgt = "{file} 不存在。"
 draft = "machine"
 
 [msg.863e1e882473ec2b]
@@ -25477,6 +25564,12 @@ src = "Connection details"
 tgt = "连接详情"
 draft = "machine"
 
+[msg.ac03c8ff15ae02e9]
+ctx = "changed file"
+src = "Open with text editor"
+tgt = "用文本编辑器打开"
+draft = "machine"
+
 [msg.ac0c0dac570aa225]
 src_one = "{names} and {n} more"
 src_other = "{names} and {n} more"
@@ -27580,6 +27673,11 @@ src_other = "{n} typed characters were not sent: more was typed while connecting
 tgt_other = "有 {n} 个键入的字符未发送：连接期间键入的内容超过了可保留的数量。"
 draft = "machine"
 
+[msg.ba23fb266e92e35a]
+src = "{file} is empty."
+tgt = "{file} 为空。"
+draft = "machine"
+
 [msg.ba2463142d92fa05]
 src = "The host stopped answering."
 tgt = "主机停止了回应。"
@@ -29471,6 +29569,11 @@ src = "The system asked for an entry that wasn't dragged; nothing was saved."
 tgt = "系统请求了未被拖动的项目，未保存任何内容。"
 draft = "machine"
 
+[msg.c650d4cf1c95f33c]
+src = "The file of “{name}” is being read…"
+tgt = "正在读取“{name}”的文件…"
+draft = "machine"
+
 [msg.c67254db7ef3c67b]
 src = "Tailscale didn't answer."
 tgt = "Tailscale 没有响应。"
@@ -30318,6 +30421,11 @@ src = "That can't be a user name."
 tgt = "这不能用作用户名。"
 draft = "machine"
 
+[msg.cba54e03d6529f7e]
+src = "{file} can't be read: {e}"
+tgt = "无法读取 {file}：{e}"
+draft = "machine"
+
 [msg.cbb8d55834fd1af1]
 src = "{name}: {detail}"
 tgt = "{name}：{detail}"
@@ -30785,6 +30893,11 @@ draft = "machine"
 [msg.ced0d204c5fe01a4]
 src = "Force to end"
 tgt = "强制结束"
+draft = "machine"
+
+[msg.ced39d5cd01a3b19]
+src = "The file opens in a tab. Press again to leave the snippet without saving."
+tgt = "文件将在标签页中打开。再按一次可不保存代码片段而离开。"
 draft = "machine"
 
 [msg.ceed8731521157ab]
@@ -32855,6 +32968,11 @@ src = "The key can't be replaced here: the host's name can't be written into kno
 tgt = "无法在此替换密钥：该主机名无法写入 known_hosts。"
 draft = "machine"
 
+[msg.dc454b37b7584958]
+src = "Choose the file of “{name}” on this computer first: edit the snippet."
+tgt = "请先在此计算机上选择“{name}”的文件：编辑该代码片段。"
+draft = "machine"
+
 [msg.dc45ab8a3d518895]
 src = "Open a terminal tab first, then start logging."
 tgt = "请先打开一个终端标签页，再开始记录日志。"
@@ -33640,6 +33758,11 @@ draft = "machine"
 [msg.e18016946879fdb7]
 src = "kubectl isn't on this computer, or not where MyXterm looks: the folders of PATH and the usual places."
 tgt = "此电脑上没有 kubectl，或不在 MyXterm 查找的位置：PATH 中的文件夹和常用位置。"
+draft = "machine"
+
+[msg.e18a45d5abf5b22b]
+src = "{file} is not a text file in UTF-8."
+tgt = "{file} 不是 UTF-8 文本文件。"
 draft = "machine"
 
 [msg.e195dd6e8570d94f]
@@ -35746,6 +35869,11 @@ src = "No saved SSH session matches. Type user@host to use a server directly."
 tgt = "没有匹配的已保存 SSH 会话。键入 user@host 可直接使用服务器。"
 draft = "machine"
 
+[msg.ee9a567fc2ae79ca]
+src = "Nothing was inserted: the terminal was closed, its session ended or MyXterm was locked while the file was read."
+tgt = "未插入任何内容：读取文件期间，终端已关闭、其会话已结束或 MyXterm 已锁定。"
+draft = "machine"
+
 [msg.ee9f51027dbc62f2]
 ctx = "icon list"
 src = "Cancel"
@@ -35979,6 +36107,12 @@ draft = "machine"
 [msg.f03298aac5e32dc7]
 src = "It is written as root. Owner, group and permissions stay as they are."
 tgt = "以 root 身份写入。所有者、组和权限保持不变。"
+draft = "machine"
+
+[msg.f034c8114de4fef4]
+ctx = "snippet sheet"
+src = "Choose…"
+tgt = "选择…"
 draft = "machine"
 
 [msg.f037ff4e7ad78308]
@@ -37488,6 +37622,12 @@ draft = "machine"
 ctx = "sharp rdp picture"
 src = "Always"
 tgt = "始终"
+draft = "machine"
+
+[msg.f99cbb3a5f19f159]
+ctx = "changed file"
+src = "Cancel"
+tgt = "取消"
 draft = "machine"
 
 [msg.f9ae1fdcaa6da43c]

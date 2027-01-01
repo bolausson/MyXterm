@@ -80,6 +80,10 @@ front tab's figures.
 Snippets (amendment 2026-12-25, AUTO-001; `apps/desktop/src/sidebar_snippets.rs`): a snippet is a paste: the paste guard and the PROD paste rules apply,
 no Enter is added and there is no "run" button. The sheet that asks for variables names its terminal with the PROD tag and writes only into that one,
 whatever tab is in front by then. In the command box a snippet is never preselected. For hosts it only fills in the command of "Run command on hosts".
+A snippet from a file (`snippet_file.rs`) is read at each use, off the UI thread, and goes as it is, without variables and without an Enter of ours, into
+the terminal of the click; after 0.7 s a note says that it is being read. When the file isn't what was chosen or sent last, one card in that pane asks
+instead of the paste card: path, time of the change, the text, "Cancel" (has the keyboard) and "Send the new version"; where the
+text is cut, it says so and has "Open with text editor", which closes the card. Keys count after the usual pause, on the plain paste card of a file, too.
 Command suggestions (amendment 2026-12-25, TERM-147; `apps/desktop/src/suggest_view.rs`): off by default, a policy lock means off. A PROD or ADMIN pane
 never shows a suggestion as grey text, because one stray arrow key would take it; the list opens only on its key and only types the chosen command,
 through the paste guard, without Enter. Commands never cross from one host to another, and nothing is offered where the shell may be on another host.

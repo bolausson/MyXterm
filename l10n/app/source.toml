@@ -1327,6 +1327,11 @@ ctx = "program card"
 src = "Program"
 files = ["apps/desktop/src/credentials_view.rs"]
 
+[msg.08927d269ea95674]
+kind = "plain"
+src = "“Run command on hosts” takes one line, not a file."
+files = ["apps/desktop/src/sidebar_snippets.rs"]
+
 [msg.08948cdd72c95f97]
 kind = "plain"
 src = "MyXterm sends the keys you press; the remote computer makes the characters with the layout chosen there. Right for a remote desktop inside this one. Used from the next connection. MyXterm tab only."
@@ -2361,7 +2366,7 @@ files = ["apps/desktop/src/tray_view.rs"]
 [msg.10b212f6dee6223e]
 kind = "plain"
 src = "Reading the file…"
-files = ["apps/desktop/src/agent_tab_view/file_block.rs", "apps/desktop/src/compare_view.rs", "apps/desktop/src/editor_view.rs", "apps/desktop/src/preview_view.rs"]
+files = ["apps/desktop/src/agent_tab_view/file_block.rs", "apps/desktop/src/compare_view.rs", "apps/desktop/src/editor_view.rs", "apps/desktop/src/preview_view.rs", "apps/desktop/src/snippet_sheet.rs"]
 
 [msg.10cce85cd2f2b07b]
 kind = "plain"
@@ -3516,6 +3521,11 @@ kind = "plain"
 src = "Not sent: the session ended"
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.189d451ada966a90]
+kind = "plain"
+src = "From a file"
+files = ["apps/desktop/src/snippet_sheet.rs"]
+
 [msg.18b2aaa27abc86c6]
 kind = "safety"
 src = "You are the only owner. When you leave, your key is deleted and nobody can change the list of people any more. Add a second owner first."
@@ -3925,6 +3935,11 @@ files = ["apps/desktop/src/nettools_capture.rs"]
 kind = "safety"
 src = "The file is now empty: uploading empties it on the server too."
 files = ["apps/desktop/src/editor_view.rs", "apps/desktop/src/files_panel.rs"]
+
+[msg.1b8d559ad10d29a7]
+kind = "plain"
+src = "From a file, not chosen on this computer"
+files = ["apps/desktop/src/snippet_file.rs"]
 
 [msg.1b90f157635bc55c]
 kind = "plain"
@@ -5766,6 +5781,11 @@ kind = "plain"
 src = "Show it"
 files = ["apps/desktop/src/rdp_view/monitors.rs"]
 
+[msg.2730cc850cbd40fe]
+kind = "safety"
+src = "{path}, changed {when}."
+files = ["apps/desktop/src/file_change.rs"]
+
 [msg.27341a8abf125146]
 kind = "button"
 src = "Bring back the last sync…"
@@ -7497,6 +7517,11 @@ kind = "plain"
 src = "your Downloads folder"
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.32df55be8d4f90aa]
+kind = "plain"
+src = "No file chosen on this computer"
+files = ["apps/desktop/src/snippet_sheet.rs"]
+
 [msg.32e20e0fac359b2e]
 kind = "safety"
 src = "“{name}” is no longer on {host}"
@@ -7533,6 +7558,11 @@ files = ["apps/desktop/src/nettools_capture.rs"]
 kind = "plain"
 src = "baud rate"
 files = ["apps/desktop/src/session_editor.rs"]
+
+[msg.32f02184bb327603]
+kind = "plain"
+src = "The name of this file can't be kept: rename it first."
+files = ["apps/desktop/src/snippet_sheet.rs"]
 
 [msg.32f7e8619bd4976f]
 kind = "plain"
@@ -8014,6 +8044,11 @@ kind = "plain"
 src = "Templates"
 files = ["apps/desktop/src/workspaces_view.rs"]
 
+[msg.368f50bc8e75e267]
+kind = "plain"
+src = "Open with text editor"
+files = ["apps/desktop/src/snippet_sheet.rs"]
+
 [msg.369c0a8b57f344df]
 kind = "plain"
 ctx = "file dialog"
@@ -8410,6 +8445,12 @@ files = ["apps/desktop/src/ftp_card.rs"]
 kind = "plain"
 src = "Tell me when it appears"
 files = ["apps/desktop/src/own_rules.rs"]
+
+[msg.39929be7165f9646]
+kind = "safety"
+src_one = "{n} line is not shown here: open the file to see all of it."
+src_other = "{n} lines are not shown here: open the file to see all of it."
+files = ["apps/desktop/src/file_change.rs"]
 
 [msg.399aa441adc9c335]
 kind = "plain"
@@ -8908,6 +8949,11 @@ files = ["apps/desktop/src/keys_view.rs"]
 kind = "plain"
 src = "Nothing to save. {skipped}"
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.3d4dfedce0351f3e]
+kind = "safety"
+src = "Long lines are cut here: open the file to see all of it."
+files = ["apps/desktop/src/file_change.rs"]
 
 [msg.3d531b631ecab5bb]
 kind = "plain"
@@ -9946,6 +9992,11 @@ files = ["apps/desktop/src/agents_page.rs"]
 kind = "plain"
 src = "{host}, not reached"
 files = ["apps/desktop/src/conn_details.rs"]
+
+[msg.43fab8ef07bf2ca5]
+kind = "plain"
+src = "Choose the file first."
+files = ["apps/desktop/src/snippet_sheet.rs"]
 
 [msg.43fcdc2c46587dc9]
 kind = "plain"
@@ -13389,6 +13440,11 @@ kind = "plain"
 src = "Permissions work on one item: select just that one."
 files = ["apps/desktop/src/files_panel.rs"]
 
+[msg.5a134abb8633d32b]
+kind = "plain"
+src = "{file} is larger than {mb} MB."
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.5a175b85af95ba79]
 kind = "plain"
 src = "Open folders in MyXterm…"
@@ -13809,6 +13865,11 @@ kind = "button"
 src = "Type it instead"
 files = ["apps/desktop/src/auth_card.rs"]
 
+[msg.5cd4fe11adb27418]
+kind = "plain"
+src = "Read at each use and inserted as it is, without variables. Like the buttons, the file is not synced."
+files = ["apps/desktop/src/snippet_sheet.rs"]
+
 [msg.5ce717c5e7ab32d9]
 kind = "plain"
 ctx = "details toggle"
@@ -13836,6 +13897,11 @@ files = ["apps/desktop/src/zmodem_card.rs"]
 kind = "plain"
 src = "Stopped: this computer was asleep, and may be in another network now."
 files = ["apps/desktop/src/servers_stand.rs"]
+
+[msg.5d08b84817c97776]
+kind = "plain"
+src = "Text"
+files = ["apps/desktop/src/snippet_sheet.rs"]
 
 [msg.5d21bb130173e21e]
 kind = "plain"
@@ -16459,6 +16525,11 @@ kind = "safety"
 src = "Continue without NLA"
 files = ["apps/desktop/src/rdp_view.rs"]
 
+[msg.6fdf6970088c18f1]
+kind = "safety"
+src = "{name} has changed since you last used it"
+files = ["apps/desktop/src/file_change.rs"]
+
 [msg.6fe1bdefc6c00eaa]
 kind = "plain"
 src = "Empty: TigerVNC, RealVNC, TightVNC, UltraVNC or TurboVNC if installed"
@@ -18605,6 +18676,12 @@ src_one = "{n} session added"
 src_other = "{n} sessions added"
 files = ["apps/desktop/src/add_many.rs", "apps/desktop/src/import_view.rs"]
 
+[msg.7d4661e2d49b8e40]
+kind = "safety"
+ctx = "changed file"
+src = "Send the new version"
+files = ["apps/desktop/src/file_change.rs"]
+
 [msg.7d4e913fedc3acff]
 kind = "plain"
 src = "Yes, delete"
@@ -18864,6 +18941,11 @@ files = ["apps/desktop/src/terminal_view.rs"]
 kind = "plain"
 src = "No sound"
 files = ["apps/desktop/src/rdp_view.rs"]
+
+[msg.7eeb9242a5d2471d]
+kind = "plain"
+src = "Nothing was inserted: {why}"
+files = ["apps/desktop/src/snippet_file.rs"]
 
 [msg.7eee86108cd40510]
 kind = "plain"
@@ -19897,6 +19979,11 @@ kind = "plain"
 src_one = "longer than {n} second, the most that is allowed here"
 src_other = "longer than {n} seconds, the most that is allowed here"
 files = ["apps/desktop/src/speed_rows.rs"]
+
+[msg.8637bbe85c307cd8]
+kind = "plain"
+src = "{file} is not there."
+files = ["apps/desktop/src/snippet_file.rs"]
 
 [msg.863e1e882473ec2b]
 kind = "plain"
@@ -25443,6 +25530,12 @@ ctx = "command and its list"
 src = "Connection details"
 files = ["apps/desktop/src/conn_details_view.rs", "apps/desktop/src/palette.rs"]
 
+[msg.ac03c8ff15ae02e9]
+kind = "safety"
+ctx = "changed file"
+src = "Open with text editor"
+files = ["apps/desktop/src/file_change.rs"]
+
 [msg.ac0c0dac570aa225]
 kind = "plain"
 src_one = "{names} and {n} more"
@@ -27546,6 +27639,11 @@ src_one = "{n} typed character was not sent: more was typed while connecting tha
 src_other = "{n} typed characters were not sent: more was typed while connecting than is kept."
 files = ["apps/desktop/src/terminal_view.rs"]
 
+[msg.ba23fb266e92e35a]
+kind = "plain"
+src = "{file} is empty."
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.ba2463142d92fa05]
 kind = "plain"
 src = "The host stopped answering."
@@ -29438,6 +29536,11 @@ ctx = "drag out"
 src = "The system asked for an entry that wasn't dragged; nothing was saved."
 files = ["apps/desktop/src/drag_out.rs"]
 
+[msg.c650d4cf1c95f33c]
+kind = "plain"
+src = "The file of “{name}” is being read…"
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.c67254db7ef3c67b]
 kind = "plain"
 src = "Tailscale didn't answer."
@@ -30280,6 +30383,11 @@ kind = "plain"
 src = "That can't be a user name."
 files = ["apps/desktop/src/who.rs"]
 
+[msg.cba54e03d6529f7e]
+kind = "plain"
+src = "{file} can't be read: {e}"
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.cbb8d55834fd1af1]
 kind = "plain"
 src = "{name}: {detail}"
@@ -30748,6 +30856,11 @@ files = ["apps/desktop/src/rdp_view/gateway.rs"]
 kind = "button"
 src = "Force to end"
 files = ["apps/desktop/src/processes_view.rs"]
+
+[msg.ced39d5cd01a3b19]
+kind = "plain"
+src = "The file opens in a tab. Press again to leave the snippet without saving."
+files = ["apps/desktop/src/snippet_sheet.rs"]
 
 [msg.ceed8731521157ab]
 kind = "plain"
@@ -32817,6 +32930,11 @@ kind = "safety"
 src = "The key can't be replaced here: the host's name can't be written into known_hosts."
 files = ["apps/desktop/src/auth_card/replace.rs"]
 
+[msg.dc454b37b7584958]
+kind = "plain"
+src = "Choose the file of “{name}” on this computer first: edit the snippet."
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.dc45ab8a3d518895]
 kind = "plain"
 src = "Open a terminal tab first, then start logging."
@@ -33603,6 +33721,11 @@ files = ["apps/desktop/src/tunnels_view.rs"]
 kind = "plain"
 src = "kubectl isn't on this computer, or not where MyXterm looks: the folders of PATH and the usual places."
 files = ["apps/desktop/src/kube_view.rs"]
+
+[msg.e18a45d5abf5b22b]
+kind = "plain"
+src = "{file} is not a text file in UTF-8."
+files = ["apps/desktop/src/snippet_file.rs"]
 
 [msg.e195dd6e8570d94f]
 kind = "plain"
@@ -35710,6 +35833,11 @@ kind = "plain"
 src = "No saved SSH session matches. Type user@host to use a server directly."
 files = ["apps/desktop/src/tunnels_view.rs"]
 
+[msg.ee9a567fc2ae79ca]
+kind = "plain"
+src = "Nothing was inserted: the terminal was closed, its session ended or MyXterm was locked while the file was read."
+files = ["apps/desktop/src/snippet_file.rs"]
+
 [msg.ee9f51027dbc62f2]
 kind = "button"
 ctx = "icon list"
@@ -35944,6 +36072,12 @@ files = ["apps/desktop/src/keys_view.rs"]
 kind = "safety"
 src = "It is written as root. Owner, group and permissions stay as they are."
 files = ["apps/desktop/src/root_panel.rs"]
+
+[msg.f034c8114de4fef4]
+kind = "plain"
+ctx = "snippet sheet"
+src = "Choose…"
+files = ["apps/desktop/src/snippet_sheet.rs"]
 
 [msg.f037ff4e7ad78308]
 kind = "button"
@@ -37453,6 +37587,12 @@ kind = "plain"
 ctx = "sharp rdp picture"
 src = "Always"
 files = ["apps/desktop/src/session_editor.rs", "apps/desktop/src/settings_page.rs"]
+
+[msg.f99cbb3a5f19f159]
+kind = "safety"
+ctx = "changed file"
+src = "Cancel"
+files = ["apps/desktop/src/file_change.rs"]
 
 [msg.f9ae1fdcaa6da43c]
 kind = "plain"

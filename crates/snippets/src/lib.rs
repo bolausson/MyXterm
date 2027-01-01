@@ -3,6 +3,7 @@
 //! No UI and no terminal here: what a snippet is, what its variables are, and `snippets.toml`. The file is plain text
 //! and holds what the user typed into the editor, so the app warns when that looks like a password.
 
+pub mod file;
 pub mod store;
 mod vars;
 
