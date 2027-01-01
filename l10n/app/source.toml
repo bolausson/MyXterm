@@ -1484,6 +1484,11 @@ kind = "button"
 src = "Open tab"
 files = ["apps/desktop/src/board_view.rs"]
 
+[msg.09de1d77c617a5bf]
+kind = "plain"
+src = "Close a tab with a middle click"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.09e102d953c6f99a]
 kind = "plain"
 src = "this computer has no folder for MyXterm's data"
@@ -16004,6 +16009,12 @@ ctx = "plus button tooltip"
 src = "New session…"
 files = ["apps/desktop/src/tab_menu_view.rs"]
 
+[msg.6e2828153b3e9053]
+kind = "plain"
+ctx = "setting search words"
+src = "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+files = ["apps/desktop/src/settings_page.rs"]
+
 [msg.6e2a516e0bed7f14]
 kind = "plain"
 src = "Couldn't record the network forwards on this computer: {e}"
@@ -24105,6 +24116,11 @@ files = ["apps/desktop/src/nettools_view.rs"]
 kind = "plain"
 src = "Check the link address shown, then click again"
 files = ["apps/desktop/src/terminal_view.rs"]
+
+[msg.a56f0bf255fbdae2]
+kind = "plain"
+src = "On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab."
+files = ["apps/desktop/src/settings_page.rs"]
 
 [msg.a584fff7ee348981]
 kind = "plain"

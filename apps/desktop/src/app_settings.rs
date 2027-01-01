@@ -542,6 +542,9 @@ pub struct Settings {
     /// "Close the tab when you end the session" (SESS-138, discussion #464). Off by default.
     #[serde(default)]
     pub close_tab_on_exit: bool,
+    /// "Close a tab with a middle click" (SESS-139). On by default. Off: a middle click on a tab does nothing.
+    #[serde(default = "yes")]
+    pub middle_click_closes_tab: bool,
     /// "Click a connected session to go to its tab" (issue #466). On by default. A single click in the Sessions sidebar
     /// never connects; off: it only selects.
     #[serde(default = "yes")]
@@ -1071,6 +1074,7 @@ impl Default for Settings {
             shift_arrows: false,
             confirm_close_live: true,
             close_tab_on_exit: false,
+            middle_click_closes_tab: true,
             click_goes_to_tab: true,
             ctrl_c_copies: false,
             ctrl_v_pastes: false,
@@ -1689,6 +1693,9 @@ mod tests {
         assert!(!s.confirm_close_live);
         let back: Settings = toml::from_str(&toml::to_string(&s).expect("ser")).expect("de");
         assert!(!back.confirm_close_live);
+        assert!(s.middle_click_closes_tab, "a file without it");
+        let s: Settings = toml::from_str("middle_click_closes_tab = false").expect("off");
+        assert!(!s.middle_click_closes_tab);
     }
 
     /// Discussion #90: copy on select and mouse paste are opt-in on every OS and round-trip.

@@ -1516,6 +1516,11 @@ src = "Open tab"
 tgt = "Открыть вкладку"
 draft = "machine"
 
+[msg.09de1d77c617a5bf]
+src = "Close a tab with a middle click"
+tgt = "Закрывать вкладку щелчком средней кнопки"
+draft = "machine"
+
 [msg.09e102d953c6f99a]
 src = "this computer has no folder for MyXterm's data"
 tgt = "на этом компьютере нет папки для данных MyXterm"
@@ -16341,6 +16346,12 @@ src = "New session…"
 tgt = "Новая сессия…"
 draft = "machine"
 
+[msg.6e2828153b3e9053]
+ctx = "setting search words"
+src = "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+tgt = "средняя кнопка, колесо мыши, щелчок колесом, закрыть вкладку, мышь, случайно"
+draft = "machine"
+
 [msg.6e2a516e0bed7f14]
 src = "Couldn't record the network forwards on this computer: {e}"
 tgt = "Не удалось записать сетевые перенаправления на этом компьютере: {e}"
@@ -24593,6 +24604,11 @@ draft = "machine"
 [msg.a56bba52ea3068ae]
 src = "Check the link address shown, then click again"
 tgt = "Проверьте показанный адрес ссылки и щёлкните ещё раз"
+draft = "machine"
+
+[msg.a56f0bf255fbdae2]
+src = "On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab."
+tgt = "Вкл.: щелчок средней кнопкой по вкладке закрывает её, как в браузере. Выкл.: он ничего не делает, и щелчок, предназначенный терминалу, не закроет вкладку."
 draft = "machine"
 
 [msg.a584fff7ee348981]

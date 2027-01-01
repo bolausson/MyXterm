@@ -1431,6 +1431,8 @@ pub struct Workspace {
     confirm_close: bool,
     /// "Close the tab when you end the session" (SESS-138).
     close_on_exit: bool,
+    /// "Close a tab with a middle click" (SESS-139).
+    middle_click_closes_tab: bool,
     /// A single click on an open session in the sidebar goes to its tab (issue #466).
     click_goes_to_tab: bool,
     /// "Ctrl+C copies the selection" and "Ctrl+V pastes" (TERM-127), app-wide, both off by default.
@@ -2135,6 +2137,7 @@ impl Workspace {
             },
             confirm_close: settings.confirm_close_live,
             close_on_exit: settings.close_tab_on_exit,
+            middle_click_closes_tab: settings.middle_click_closes_tab,
             click_goes_to_tab: settings.click_goes_to_tab,
             ctrl_c_copies: {
                 crate::terminal_view::set_ctrl_c_copies(settings.ctrl_c_copies);
@@ -8264,12 +8267,13 @@ impl Workspace {
                 ))
             })
             .when(!home, |d| {
-                // Middle-click closes, through the same close guard as every close.
+                // Middle-click closes, through the same close guard as every close, unless the user turned it off.
                 d.on_mouse_down(
                     MouseButton::Middle,
                     cx.listener(move |ws, _, window, cx| {
                         // Not a pinned tab: it takes more than one slip of the wheel (APP-126).
                         if let Some(i) = ws.tab_index(key)
+                            && ws.middle_click_closes_tab
                             && !ws.groups.is_pinned(key)
                         {
                             ws.request_close(vec![i], window, cx);
@@ -12534,6 +12538,7 @@ impl Workspace {
             shift_arrows: self.shift_arrows,
             confirm_close_live: self.confirm_close,
             close_tab_on_exit: self.close_on_exit,
+            middle_click_closes_tab: self.middle_click_closes_tab,
             click_goes_to_tab: self.click_goes_to_tab,
             ctrl_c_copies: self.ctrl_c_copies,
             ctrl_v_pastes: self.ctrl_v_pastes,
@@ -18668,6 +18673,75 @@ mod middle_click_ui_tests {
         cx.simulate_mouse_down(at, MouseButton::Middle, Modifiers::none());
         cx.simulate_mouse_up(at, MouseButton::Middle, Modifiers::none());
         cx.run_until_parked();
+    }
+
+    #[test]
+    fn a_middle_click_on_a_tab_closes_it_unless_turned_off() {
+        in_profile("workspace::middle_click_ui_tests::middle_click_closes");
+    }
+
+    /// SESS-139: the setting's own switch; off, not even a tab that closes without a question goes.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by a_middle_click_on_a_tab_closes_it_unless_turned_off"]
+    fn middle_click_closes(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let about = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+            ws.update_in(cx, |ws, window, cx| ws.open_about(window, cx));
+            cx.run_until_parked();
+        };
+        let tabs = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.tabs.len())
+        };
+        about(&ws, cx);
+        assert_eq!(tabs(&ws, cx), 2);
+        middle_click(cx, "tab-pill-1");
+        assert_eq!(tabs(&ws, cx), 1, "on by default");
+
+        // In the bar and in the list at the side (APP-126).
+        for (on, side) in [(false, false), (true, false), (false, true), (true, true)] {
+            ws.update(cx, |ws, cx| {
+                // The notes of the first start lie over the switch.
+                ws.toasts.clear();
+                ws.set_tabs_side(side, cx);
+            });
+            ws.update_in(cx, |ws, window, cx| ws.open_settings(window, cx));
+            cx.run_until_parked();
+            // Into the search field.
+            cx.simulate_input("wheel click");
+            cx.run_until_parked();
+            let at = cx
+                .debug_bounds("set-middle-click-closes-tab")
+                .expect("the switch")
+                .center();
+            cx.simulate_click(at, Modifiers::none());
+            cx.run_until_parked();
+            assert_eq!(
+                crate::app_settings::load().0.middle_click_closes_tab,
+                on,
+                "saved"
+            );
+            about(&ws, cx);
+            assert_eq!(cx.debug_bounds("tab-list").is_some(), side);
+            let (n, front) = ws.read_with(cx, |ws, _| (ws.tabs.len(), ws.active_of(MAIN_STRIP)));
+            middle_click(cx, &format!("tab-pill-{}", n - 1));
+            assert_eq!(tabs(&ws, cx), if on { n - 1 } else { n });
+            if !on {
+                // Nor does it change the tab in front.
+                middle_click(cx, "tab-pill-1");
+                assert_eq!(ws.read_with(cx, |ws, _| ws.active_of(MAIN_STRIP)), front);
+            }
+        }
+        // A pinned tab stays, whatever the setting says.
+        about(&ws, cx);
+        let n = tabs(&ws, cx);
+        ws.update(cx, |ws, cx| {
+            let i = ws.active_of(MAIN_STRIP);
+            ws.toggle_pin(i, cx);
+            assert!(ws.groups.is_pinned(ws.tabs[1].key()));
+        });
+        cx.run_until_parked();
+        middle_click(cx, "tab-pill-1");
+        assert_eq!(tabs(&ws, cx), n);
     }
 
     /// Back to the Hosts page (tab 0), as a user would click it.

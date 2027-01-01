@@ -4687,6 +4687,20 @@ acceptance = '''
 notes = "apps/desktop/src/side_handle.rs. Tests: side_handle_tests.rs, files_auto the_dock_keeps_the_users_width_and_leaves_the_terminal_room."
 
 [[feature]]
+id = "SESS-139"
+name = "Setting: a middle click on a tab closes it, or does nothing"
+area = "sessions"
+tier = "P2"
+status = "implemented"
+test_status = "partial"
+source = "User request, 2026-12-29"
+acceptance = '''
+1. Settings > Terminal > "Close a tab with a middle click" is on by default: the tab closes, through the same question as every close, in the tab bar and in the list of tabs at the side. A pinned tab stays (APP-126). [all]
+2. Off, a middle click on a tab does nothing, in every window. Pasting with the middle button in a terminal and opening a session with it don't change. [all]
+'''
+notes = "For people who paste with the middle button: a click that misses the terminal closed a tab whose session had ended, or any tab with \"Confirm closing live sessions\" off. Test: workspace a_middle_click_on_a_tab_closes_it_unless_turned_off."
+
+[[feature]]
 id = "SESS-134"
 name = "Import WindTerm sessions (user.sessions)"
 area = "sessions"

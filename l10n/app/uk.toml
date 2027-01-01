@@ -1527,6 +1527,11 @@ src = "Open tab"
 tgt = "Відкрити вкладку"
 draft = "machine"
 
+[msg.09de1d77c617a5bf]
+src = "Close a tab with a middle click"
+tgt = "Закривати вкладку клацанням середньої кнопки"
+draft = "machine"
+
 [msg.09e102d953c6f99a]
 src = "this computer has no folder for MyXterm's data"
 tgt = "на цьому комп’ютері немає папки для даних MyXterm"
@@ -16358,6 +16363,12 @@ src = "New session…"
 tgt = "Новий сеанс…"
 draft = "machine"
 
+[msg.6e2828153b3e9053]
+ctx = "setting search words"
+src = "middle button, mouse wheel, wheel click, close tab, mouse, accident"
+tgt = "середня кнопка, коліщатко миші, клацання коліщатком, закрити вкладку, миша, випадково"
+draft = "machine"
+
 [msg.6e2a516e0bed7f14]
 src = "Couldn't record the network forwards on this computer: {e}"
 tgt = "Не вдалося записати мережеві переспрямування на цьому комп’ютері: {e}"
@@ -24610,6 +24621,11 @@ draft = "machine"
 [msg.a56bba52ea3068ae]
 src = "Check the link address shown, then click again"
 tgt = "Перевірте показану адресу посилання, потім клацніть ще раз"
+draft = "machine"
+
+[msg.a56f0bf255fbdae2]
+src = "On: a middle click on a tab closes it, as in a browser. Off: it does nothing, so a click meant for the terminal closes no tab."
+tgt = "Увімк.: клацання середньою кнопкою по вкладці закриває її, як у браузері. Вимк.: воно нічого не робить, тож клацання, призначене терміналу, не закриє вкладку."
 draft = "machine"
 
 [msg.a584fff7ee348981]
