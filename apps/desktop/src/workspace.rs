@@ -3913,7 +3913,7 @@ impl Workspace {
                         && view.read(cx).tmux().is_none()
                         && let Some(left) = view.read(cx).left_by_user()
                     {
-                        if ws.files_need(view, left, cx) {
+                        if ws.files_need(view, Some(left), cx) {
                             view.clone().update(cx, |v, cx| v.stays_open(cx));
                         } else {
                             crate::held_key::rest(cx);
@@ -3941,6 +3941,7 @@ impl Workspace {
                         ws.close_pane_of(view, window, cx)
                     }
                 }
+                TerminalEvent::LeftEnded => ws.leave_ended(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
                 TerminalEvent::Pasted { text, mouse } => {
                     ws.mirror(view, cx, |v, cx| v.send_paste(text, *mouse, cx))

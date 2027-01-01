@@ -3630,6 +3630,259 @@ pub(super) mod ui_tests {
         }
 
         #[test]
+        fn the_next_ctrl_d_or_exit_closes_the_ended_tab() {
+            in_profile("workspace::tab_window::ui_tests::leaving::ended_tab");
+        }
+
+        /// The switch is off, so the tab stays when its session ends. Ctrl+D or `exit` once more closes it: not a key that is
+        /// held from the end, not before the bar can have been seen, and no other line.
+        #[gpui::test]
+        #[ignore = "runs in a throw-away profile, started by the_next_ctrl_d_or_exit_closes_the_ended_tab"]
+        fn ended_tab(cx: &mut TestAppContext) {
+            cx.executor().allow_parking();
+            cx.update(|cx| {
+                crate::bindings(cx);
+                crate::held_key::watch_keys(cx);
+            });
+            let (ws, cx) = open(cx, 0);
+            let next = scripted_tab(&ws, cx);
+            let ended = |cx: &mut VisualTestContext| {
+                let s = scripted_tab(&ws, cx);
+                type_in(&ws, &s.view, cx);
+                cx.update(|_, cx| crate::held_key::rested(cx));
+                key_down("ctrl-d", false, cx);
+                end(&s.view, Exited, "exit code 0", cx);
+                s
+            };
+            let seen = |s: &Scripted, cx: &mut VisualTestContext| {
+                cx.run_until_parked();
+                s.view.update(cx, |v, _| v.age_bar_for_test());
+            };
+            let s = ended(cx);
+            key_up("ctrl-d", cx);
+            press("ctrl-d", cx);
+            assert!(is_open(&ws, &s.view, cx), "at once: still for the shell");
+            seen(&s, cx);
+            crate::held_key::hold("d", true, cx);
+            for line in [
+                "enter",
+                "e x i enter",
+                "e x i t s enter",
+                "s u space e x i t enter",
+            ] {
+                // Enter after typing is no answer to the bar either.
+                seen(&s, cx);
+                cx.simulate_keystrokes("x");
+                cx.simulate_keystrokes("backspace");
+                cx.simulate_keystrokes(line);
+                cx.run_until_parked();
+                assert!(is_open(&ws, &s.view, cx), "{line}");
+                assert_eq!(
+                    s.opened.load(Ordering::SeqCst),
+                    1,
+                    "{line}: connected again"
+                );
+            }
+            seen(&s, cx);
+            press("ctrl-d", cx);
+            assert!(!is_open(&ws, &s.view, cx));
+            // The rest of what was typed is not for the tab that is in front now.
+            press("ctrl-d", cx);
+            press("enter", cx);
+            assert_eq!(got(&next, cx), "");
+            for line in [
+                "e x i t enter",
+                "l o g o u t enter",
+                "e x i t space 3 enter",
+            ] {
+                let s = ended(cx);
+                key_up("ctrl-d", cx);
+                seen(&s, cx);
+                cx.simulate_keystrokes(line);
+                cx.run_until_parked();
+                assert!(!is_open(&ws, &s.view, cx), "{line}");
+            }
+            // The connection goes while a script is typed or pasted: the rest of it, also an `exit` in it and the Ctrl+D at its
+            // end, is no answer to the bar.
+            let s = scripted_tab(&ws, cx);
+            type_in(&ws, &s.view, cx);
+            cx.update(|_, cx| crate::held_key::rested(cx));
+            cx.simulate_keystrokes("c a t space > space x enter");
+            s.view.update(cx, |v, cx| v.drop_for_test(cx));
+            cx.run_until_parked();
+            seen(&s, cx);
+            for rest in [
+                "a enter e x i t space 1 enter ctrl-d",
+                "e enter e x i t enter ctrl-d",
+            ] {
+                cx.simulate_keystrokes(rest);
+                cx.run_until_parked();
+                assert!(is_open(&ws, &s.view, cx), "{rest}");
+            }
+            // After a pause it is one, also from a button of the bar.
+            seen(&s, cx);
+            cx.simulate_keystrokes("tab");
+            seen(&s, cx);
+            press("ctrl-d", cx);
+            assert!(!is_open(&ws, &s.view, cx), "from the bar");
+            got(&next, cx);
+            // An early Ctrl+D is typing for Enter, so it doesn't connect again; Ctrl+C and Ctrl+U take a typed `exit` back.
+            let s = ended(cx);
+            key_up("ctrl-d", cx);
+            seen(&s, cx);
+            cx.simulate_keystrokes("x ctrl-d enter r");
+            for back in ["ctrl-c", "ctrl-u"] {
+                seen(&s, cx);
+                cx.simulate_keystrokes("e x i t");
+                cx.simulate_keystrokes(back);
+                cx.simulate_keystrokes("enter");
+            }
+            cx.run_until_parked();
+            assert!(is_open(&ws, &s.view, cx));
+            assert_eq!(s.opened.load(Ordering::SeqCst), 1, "connected again");
+            seen(&s, cx);
+            press("ctrl-d", cx);
+            assert!(!is_open(&ws, &s.view, cx));
+            got(&next, cx);
+            // If its files lose something, it stays and says so, as with the setting. Close on its bar is as it was.
+            for what in ["upload", "kept", "edited"] {
+                let (_, v) = quiet_tab(&ws, cx);
+                let conn = files_at_work(&ws, &v, cx);
+                conn.update(cx, |c, _| match what {
+                    "upload" => {}
+                    "kept" => {
+                        c.transfers.active.clear();
+                        c.interrupted_for_test(40 << 30);
+                    }
+                    _ => {
+                        c.transfers.active.clear();
+                        let origin = crate::edit_copy::Origin {
+                            host: c.label.clone(),
+                            server_name: None,
+                        };
+                        c.edits
+                            .start("/etc/a.conf", "a.conf", origin)
+                            .expect("copy");
+                    }
+                });
+                type_in(&ws, &v, cx);
+                cx.update(|_, cx| crate::held_key::rested(cx));
+                v.update(cx, |v, cx| v.drop_for_test(cx));
+                for keys in ["ctrl-d", "e x i t enter"] {
+                    cx.run_until_parked();
+                    v.update(cx, |v, _| v.age_bar_for_test());
+                    cx.simulate_keystrokes(keys);
+                    cx.run_until_parked();
+                    assert!(is_open(&ws, &v, cx), "{what}: {keys}");
+                    let asks = ws.read_with(cx, |ws, _| {
+                        ws.pending_close.is_some() || ws.edits_guard.is_some()
+                    });
+                    assert!(!asks, "{what}: nor does it ask");
+                    let note = v.read_with(cx, |v, _| v.strip_note_for_test());
+                    assert!(note.is_some_and(|n| n.starts_with("Still open")), "{what}");
+                }
+            }
+            // What the end itself cut off counts, too, also a moment before the terminal says that it ended (the built-in
+            // engine), with the setting on or off. Copied well before is no reason to stay.
+            for what in [
+                "cut", "waits", "delete", "again", "in place", "folder", "done",
+            ] {
+                for setting in [false, true] {
+                    let (_, v) = quiet_tab(&ws, cx);
+                    let conn = files_at_work(&ws, &v, cx);
+                    let gone = || myxterm_files::Event::Unavailable {
+                        reason: "the SSH connection ended".into(),
+                    };
+                    conn.update(cx, |c, cx| {
+                        match what {
+                            "cut" => {}
+                            "waits" => {
+                                c.transfers.active.clear();
+                                c.in_place.push(crate::file_conn::InPlaceAsk {
+                                    id: 1,
+                                    name: "a.cfg".into(),
+                                    target: "/cfg/a.cfg".into(),
+                                    reason: "SCP writes straight onto the file name".into(),
+                                    local: "a.cfg".into(),
+                                    remote_dir: "/cfg".into(),
+                                });
+                            }
+                            "delete" => {
+                                c.transfers.active.clear();
+                                c.deletes_for_test();
+                            }
+                            // Cut off by the connection before this one, and not tried again. A write in place, for one, has
+                            // no Retry.
+                            "again" | "in place" => {
+                                let from = std::path::PathBuf::from("image.iso");
+                                let to = "/srv".to_string();
+                                let again = crate::file_conn::Again::Upload(from, to);
+                                if what == "again" {
+                                    c.transfers.remember(1, again);
+                                }
+                                c.event_for_test(gone(), cx);
+                                c.event_for_test(
+                                    myxterm_files::Event::Ready { home: "/".into() },
+                                    cx,
+                                );
+                            }
+                            // One of its files couldn't be read.
+                            "folder" => {
+                                let done = myxterm_files::Event::FolderDone {
+                                    id: 1,
+                                    name: "logs".into(),
+                                    upload: true,
+                                    at: "/srv/logs".into(),
+                                    summary: myxterm_files::FolderSummary {
+                                        files: 3,
+                                        folders: 1,
+                                        failed: 1,
+                                        ..Default::default()
+                                    },
+                                };
+                                c.event_for_test(done, cx);
+                            }
+                            _ => {
+                                c.transfers.active.clear();
+                                c.transfers.last_end = Some(std::time::Instant::now());
+                            }
+                        }
+                        c.event_for_test(gone(), cx);
+                    });
+                    type_in(&ws, &v, cx);
+                    ws.update(cx, |ws, _| ws.close_on_exit = setting);
+                    cx.update(|_, cx| crate::held_key::rested(cx));
+                    v.update(cx, |v, cx| v.drop_for_test(cx));
+                    for word in [false, true] {
+                        cx.run_until_parked();
+                        v.update(cx, |v, _| v.age_bar_for_test());
+                        if word {
+                            cx.simulate_keystrokes("e x i t enter");
+                            key_up("enter", cx);
+                        } else {
+                            press("ctrl-d", cx);
+                        }
+                        if what == "done" {
+                            assert!(!is_open(&ws, &v, cx), "nothing to lose");
+                            break;
+                        }
+                        assert!(is_open(&ws, &v, cx), "{what}, word: {word}");
+                        let note = v.read_with(cx, |v, _| v.strip_note_for_test());
+                        assert!(note.is_some_and(|n| n.starts_with("Still open")), "{what}");
+                    }
+                }
+            }
+            ws.update(cx, |ws, _| ws.close_on_exit = false);
+            got(&next, cx);
+            // Held since the shell ended.
+            let s = ended(cx);
+            seen(&s, cx);
+            key_down("ctrl-d", true, cx);
+            assert!(is_open(&ws, &s.view, cx), "a held key");
+            assert_eq!(got(&next, cx), "");
+        }
+
+        #[test]
         fn what_is_typed_on_goes_nowhere() {
             in_profile("workspace::tab_window::ui_tests::leaving::typed_on");
         }

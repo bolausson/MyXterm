@@ -295,6 +295,7 @@ impl Workspace {
                         ws.request_close(vec![i], window, cx)
                     }
                 }
+                TerminalEvent::LeftEnded => ws.leave_ended(pane, window, cx),
                 TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(pane, req, cx),
                 TerminalEvent::ConnectionDetails => ws.open_conn_details_of(pane, window, cx),
                 TerminalEvent::OpenCredentials => ws.open_credentials(window, cx),

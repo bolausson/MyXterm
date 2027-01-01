@@ -319,23 +319,45 @@ impl Workspace {
 
     /// The user left `view`'s session at `left`, and its Files need the tab: something is still copied, or stopped or
     /// ended since then (the connection can go before the terminal says so); an interrupted download waits for Retry; a
-    /// file is open in a local editor.
+    /// file is open in a local editor. The same for the connection of a files-only tab. `None`: the session has
+    /// ended before, and whatever was cut off, then or a moment earlier, is still to be seen.
     pub(super) fn files_need(
         &self,
         view: &Entity<TerminalView>,
-        left: std::time::Instant,
+        left: Option<std::time::Instant>,
         cx: &App,
     ) -> bool {
-        let Some(ti) = self.tab_of_view(view) else {
-            return false;
+        let (ti, pane) = match (self.tab_of_view(view), self.files_tab_of_pane(view)) {
+            (Some(ti), _) => (ti, Some(view)),
+            (None, Some((ti, _))) => (ti, None),
+            (None, None) => return false,
         };
-        !self.closing_work(&[ti], Some(view), cx).is_empty()
-            || self.file_conns_of(&[ti], Some(view), cx).iter().any(|c| {
+        !self.closing_work(&[ti], pane, cx).is_empty()
+            || self.files_work_of(&[ti], cx) > 0
+            || self.file_conns_of(&[ti], pane, cx).iter().any(|c| {
                 let c = c.read(cx);
-                c.transfers.last_end.is_some_and(|at| at >= left)
-                    || !c.edits.items.is_empty()
-                    || c.keeps_downloads()
+                let ended = |left| c.transfers.last_end.is_some_and(|at| at >= left);
+                left.map_or(c.cut_off(), ended) || !c.edits.items.is_empty() || c.keeps_downloads()
             })
+    }
+
+    /// Ctrl+D or `exit` in the ended pane `view`: it closes as with its bar's Close, but only if its Files lose nothing by
+    /// that. Else it stays and says why, as with "Close the tab when you end the session".
+    pub(super) fn leave_ended(
+        &mut self,
+        view: &Entity<TerminalView>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.files_need(view, None, cx) {
+            return view.update(cx, |v, cx| v.stays_open(cx));
+        }
+        // What is typed on was meant for this pane, not for the one that comes to the front.
+        crate::held_key::rest(cx);
+        match self.files_tab_of_pane(view) {
+            Some((i, _)) => self.request_close(vec![i], window, cx),
+            None => self.request_close_pane(view.clone(), window, cx),
+        }
     }
 
     /// Before a quit, a tab close or a pane close: when the connections it ends hold changed copies, the card asks

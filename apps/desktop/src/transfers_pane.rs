@@ -9,7 +9,7 @@
 //! Dragged to where less than half of the least height would be left, or by a click on the arrow at the strip's left end,
 //! the list is folded to its title row, which then says what waits and what went wrong. The height stays for the next time.
 
-use crate::file_conn::{Outcome, TransferModel};
+use crate::file_conn::TransferModel;
 use crate::files_panel::{FOOTER_H, tip};
 use crate::theme::{c, color};
 use crate::workspace::side_handle::{self, Seen, UNSTEADY, W};
@@ -298,15 +298,7 @@ pub(crate) fn unseen<V: Host>(
     left: usize,
     cx: &mut Context<V>,
 ) -> Vec<AnyElement> {
-    let bad = (tm.history.iter())
-        .filter(|f| {
-            f.lost
-                || matches!(
-                    f.outcome,
-                    Outcome::Failed(_) | Outcome::Unknown { .. } | Outcome::Rename(..)
-                )
-        })
-        .count();
+    let bad = (tm.history.iter()).filter(|f| f.went_wrong()).count();
     let changed = (tm.history.iter()).filter(|f| f.changed.is_some()).count();
     let mut out = Vec::new();
     let mut say = |id: &'static str, glyph, text: String, colour, cx: &mut Context<V>| {

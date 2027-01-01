@@ -506,6 +506,8 @@ pub enum TerminalEvent {
     OpenCredentials,
     Exited,
     CloseRequested,
+    /// Ctrl+D, or `exit` and Enter, in a pane that has ended.
+    LeftEnded,
     /// User input in a pane that is a multi-input member: the workspace forwards it to the other members.
     Input(Vec<u8>),
     /// A confirmed paste in a multi-input member; each receiver applies its own bracketed-paste mode.
@@ -889,6 +891,8 @@ pub struct TerminalView {
     cut: Option<std::time::Instant>,
     /// Keeps typed text away from the reconnect bar.
     bar_guard: crate::reconnect::KeyGuard,
+    /// `exit`, typed in the ended pane ([`Self::leaves_ended`]).
+    exit_typed: crate::reconnect::ExitTyped,
     /// The transcript before the first automatic try of this run (Fable code review S13): every try starts from it,
     /// so tries that fail add no lines or markers. Dropped once the pane is acknowledged or restarted by the user.
     auto_base: Option<String>,
@@ -1713,6 +1717,7 @@ impl TerminalView {
             dropped_at: None,
             cut: None,
             bar_guard: Default::default(),
+            exit_typed: Default::default(),
             auto_base: None,
             #[cfg(test)]
             end_for_test: None,
@@ -2442,7 +2447,11 @@ impl TerminalView {
             return;
         };
         let k = &ev.keystroke;
-        if k.modifiers.platform || k.modifiers.control || k.modifiers.alt {
+        if self.leaves_ended(ev, cx)
+            || k.modifiers.platform
+            || k.modifiers.control
+            || k.modifiers.alt
+        {
             return;
         }
         match k.key.as_str() {
@@ -2481,6 +2490,31 @@ impl TerminalView {
         self.bar_guard.gone();
         cx.notify();
         req
+    }
+
+    /// Ctrl+D, or `exit` and Enter, go on where the shell and the connection have ended already: the pane closes. Not the rest
+    /// of what was typed when the connection went, nor a key that is still down. True: the key is used, also a Ctrl+D that
+    /// comes too early; pressed again after a second it counts.
+    fn leaves_ended(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) -> bool {
+        let (k, m) = (&ev.keystroke, &ev.keystroke.modifiers);
+        let (now, held) = (std::time::Instant::now(), crate::held_key::held(ev, cx));
+        let ctrl_d = k.key == "d" && m.control && !(m.shift || m.alt || m.platform || m.function);
+        let left = if ctrl_d {
+            self.bar_guard.admits_ctrl_d(now) && !held
+        } else if m.control || m.alt || m.platform || m.function {
+            // Ctrl+C or Ctrl+U takes a line back.
+            self.exit_typed = Default::default();
+            false
+        } else {
+            (self.exit_typed).key(&k.key, self.bar_guard.quiet(now) && !held, now)
+        };
+        if left {
+            cx.emit(TerminalEvent::LeftEnded);
+        }
+        if left || ctrl_d {
+            cx.stop_propagation();
+        }
+        left || ctrl_d
     }
 
     /// A key in the ended pane, by its name or as committed text. Only one that isn't part of typing reaches the bar
@@ -4205,6 +4239,9 @@ impl TerminalView {
             self.sb_poke(cx);
             cx.stop_propagation();
             cx.notify();
+            return;
+        }
+        if self.exited && self.leaves_ended(ev, cx) {
             return;
         }
         if self.exited {
